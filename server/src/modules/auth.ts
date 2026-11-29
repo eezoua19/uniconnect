@@ -1,0 +1,438 @@
+import { spamGuard } from '../lib/antispam.ts';
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import QRCode from 'qrcode';
+import { z } from 'zod';
+import { all, get, run, tx, now } from '../db.ts';
+import { config } from '../config.ts';
+import {
+  hashPassword, verifyPassword, DUMMY_HASH, passwordIssues, randomToken, sha256,
+  newTotpSecret, verifyTotp, otpauthUrl, sealSecret, openSecret, isSealed,
+} from '../lib/security.ts';
+import {
+  createSession, setSessionCookie, SESSION_COOKIE, requireAuth, loadPermissions, isSensitive,
+} from '../lib/auth.ts';
+import { HttpError, parse, badRequest, text, optId, optText } from '../lib/http.ts';
+import { audit } from '../lib/audit.ts';
+import { notify, queueMail, NOTIFICATION_CATEGORIES } from '../lib/notify.ts';
+import { publish } from '../lib/bus.ts';
+import { issueCode, checkCode, CODE_TTL_MIN } from '../lib/codes.ts';
+
+export const router = Router();
+
+const isTest = process.env.NODE_ENV === 'test';
+const authLimiter = rateLimit({ windowMs: 15 * 60_000, limit: isTest ? 1000 : 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } } });
+
+export const LOGIN_FAILED = 'Identifiants incorrects, ou compte temporairement verrouillé après plusieurs échecs.';
+const LOCK_AFTER = 5;
+const LOCK_MINUTES = 15;
+
+function meResponse(userId: number, sessionMfaVerified: boolean) {
+  const u = get<any>(
+    `SELECT u.id, u.email, u.first_name, u.last_name, u.matricule, u.status, u.program_id, u.level_id, u.group_id, u.department_id,
+            u.academic_year_id, u.avatar_file_id, u.bio, u.phone, u.show_online, u.mfa_enabled, u.onboarded_at, u.created_at,
+            p.name AS program_name, p.code AS program_code, l.code AS level_code, l.name AS level_name, g.name AS group_name,
+            d.name AS department_name, ay.label AS academic_year
+     FROM users u LEFT JOIN programs p ON p.id = u.program_id LEFT JOIN levels l ON l.id = u.level_id
+     LEFT JOIN class_groups g ON g.id = u.group_id LEFT JOIN departments d ON d.id = u.department_id
+     LEFT JOIN academic_years ay ON ay.id = u.academic_year_id WHERE u.id = ?`,
+    userId,
+  );
+  const { roles, perms } = loadPermissions(userId);
+  const mfaRequired = isSensitive(roles);
+  return {
+    user: u,
+    roles,
+    primaryRole: roles[0] ?? 'student',
+    permissions: [...perms].sort(),
+    mfa: { required: mfaRequired, enabled: !!u.mfa_enabled, verified: sessionMfaVerified },
+  };
+}
+
+// Référentiels publics nécessaires au formulaire d'inscription (aucune donnée personnelle)
+router.get('/public-refs', (_req, res) => {
+  res.json({
+    open: config.allowRegistration,
+    programs: all('SELECT id, code, name FROM programs ORDER BY name'),
+    levels: all('SELECT id, code, name FROM levels ORDER BY ord'),
+    groups: all(
+      `SELECT g.id, g.name, g.program_id, g.level_id FROM class_groups g JOIN academic_years ay ON ay.id = g.academic_year_id WHERE ay.is_current = 1 ORDER BY g.name`,
+    ),
+  });
+});
+
+// ── Inscription : uniquement des comptes étudiants ; aucun champ de rôle n'est accepté ──
+const registerSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Adresse e-mail invalide').max(160),
+  password: z.string().max(200),
+  first_name: text(1, 80),
+  last_name: text(1, 80),
+  matricule: z.string().trim().regex(/^[A-Za-z0-9-]{4,20}$/, 'Matricule invalide (4 à 20 caractères alphanumériques)'),
+  program_id: z.coerce.number().int().positive(),
+  level_id: z.coerce.number().int().positive(),
+  group_id: optId,
+});
+
+const PENDING_BODY = { pending: true, message: `Si cette adresse peut être utilisée, un code à 6 chiffres vient d'être envoyé (valable ${CODE_TTL_MIN} minutes). Saisissez-le pour activer votre compte.` };
+
+function sendVerification(userId: number, email: string, firstName: string) {
+  const code = issueCode(userId, 'verify');
+  if (!code) return;   // un code vient d'être envoyé : on n'en renvoie pas (la réponse reste identique)
+  queueMail(email, `Votre code de confirmation UniConnect : ${code}`,
+    `Bonjour ${firstName},\n\nVotre code de confirmation UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Saisissez-le sur la page de confirmation pour activer votre compte.\nNe le communiquez à personne : l'équipe UniConnect ne vous le demandera jamais.\n\nSi vous n'êtes pas à l'origine de cette inscription, ignorez ce message : aucun compte ne sera activé.`);
+}
+
+router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PENDING_BODY), { timing: true }), (req, res) => {
+  if (!config.allowRegistration) throw new HttpError(403, 'Les inscriptions sont fermées', 'registration_closed');
+  const body = parse(registerSchema, req.body);
+  if (config.registrationDomain && !body.email.endsWith('@' + config.registrationDomain)) {
+    throw badRequest(`Utilisez votre adresse institutionnelle (@${config.registrationDomain})`);
+  }
+  const issues = passwordIssues(body.password);
+  if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { password: `Il doit contenir ${issues.join(', ')}` });
+  const verify = config.requireEmailVerification;
+  const matricule = body.matricule.toUpperCase();
+  const program = get<any>('SELECT * FROM programs WHERE id = ?', body.program_id);
+  const level = get<any>('SELECT * FROM levels WHERE id = ?', body.level_id);
+  if (!program || !level) throw badRequest('Filière ou niveau inconnu');
+  const year = get<any>('SELECT id FROM academic_years WHERE is_current = 1');
+  if (body.group_id) {
+    const g = get<any>('SELECT * FROM class_groups WHERE id = ?', body.group_id);
+    if (!g || g.program_id !== program.id || g.level_id !== level.id) throw badRequest('Le groupe ne correspond pas à la filière et au niveau');
+  }
+  const hash = hashPassword(body.password); // toujours calculé : la durée ne révèle pas si le compte existe déjà
+  const byEmail = get<any>('SELECT id, status, email, first_name FROM users WHERE email = ?', body.email);
+  const byMatricule = get<any>('SELECT id, status FROM users WHERE matricule = ?', matricule);
+  if (!verify) {
+    if (byEmail) throw new HttpError(409, 'Un compte existe déjà avec cette adresse', 'conflict', { email: 'Adresse déjà utilisée' });
+    if (byMatricule) throw new HttpError(409, 'Ce matricule est déjà associé à un compte', 'conflict', { matricule: 'Matricule déjà utilisé' });
+  } else {
+    // Un compte jamais confirmé ne bloque personne : l'inscription suivante le remplace (sinon on pourrait « squatter » l'adresse ou le matricule d'autrui).
+    for (const e of [byEmail, byMatricule]) if (e && e.status === 'pending') run('DELETE FROM users WHERE id = ? AND status = ?', e.id, 'pending');
+    const taken = (byEmail && byEmail.status !== 'pending') || (byMatricule && byMatricule.status !== 'pending');
+    if (taken) {
+      // Réponse identique à une inscription réussie : on ne révèle pas que l'adresse ou le matricule existent. Le titulaire est prévenu.
+      if (byEmail && byEmail.status === 'active') queueMail(byEmail.email, 'Tentative d\'inscription avec votre adresse',
+        `Bonjour ${byEmail.first_name},\n\nQuelqu'un vient d'essayer de créer un compte UniConnect avec votre adresse. Vous en avez déjà un : connectez-vous, ou utilisez « Mot de passe oublié ».\nSi ce n'était pas vous, ignorez ce message.`);
+      audit(req, 'auth.register_duplicate', null, null, null, 'warning');
+      return res.status(202).json(PENDING_BODY);
+    }
+  }
+  const userId = tx(() => {
+    const r = run(
+      `INSERT INTO users(email, password_hash, first_name, last_name, status, matricule, program_id, level_id, group_id, department_id, academic_year_id, password_changed_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      body.email, hash, body.first_name, body.last_name, verify ? 'pending' : 'active', matricule,
+      program.id, level.id, body.group_id, program.department_id, year?.id ?? null, now(),
+    );
+    run("INSERT INTO user_roles(user_id, role_id) SELECT ?, id FROM roles WHERE code = 'student'", r.id);
+    return r.id;
+  });
+  audit(req, 'auth.register', 'user', userId);
+  if (verify) {
+    sendVerification(userId, body.email, body.first_name);
+    return res.status(202).json(PENDING_BODY);
+  }
+  const s = createSession(userId, req, true, ['student']);
+  setSessionCookie(res, s.token, s.expires);
+  res.status(201).json(meResponse(userId, true));
+});
+
+const INVALID_CODE = "Code incorrect ou expiré. Vérifiez le code reçu par e-mail ou demandez-en un nouveau.";
+router.post('/verify-email', authLimiter, (req, res) => {
+  const { email, code } = parse(z.object({ email: z.string().trim().toLowerCase().max(160), code: z.string().trim().regex(/^\d{6}$/, 'Le code comporte 6 chiffres') }), req.body);
+  const u = get<any>("SELECT id FROM users WHERE email = ? AND status = 'pending'", email);
+  // même réponse que le compte existe ou non : pas d'énumération des comptes
+  if (!u || !checkCode(u.id, 'verify', code)) throw new HttpError(400, INVALID_CODE, 'invalid_code');
+  run("UPDATE users SET status = 'active', email_verified_at = ? WHERE id = ? AND status = 'pending'", now(), u.id);
+  audit(req, 'auth.email_verified', 'user', u.id);
+  res.json({ ok: true });
+});
+
+const SENT_AGAIN = { ok: true, message: `Si un compte en attente de confirmation existe pour cette adresse, un nouveau code vient d'être envoyé (un seul envoi par minute, valable ${CODE_TTL_MIN} minutes).` };
+router.post('/resend-verification', authLimiter, spamGuard((res) => res.json(SENT_AGAIN)), (req, res) => {
+  const { email } = parse(z.object({ email: z.string().trim().toLowerCase().max(160) }), req.body);
+  const u = get<any>("SELECT id, email, first_name FROM users WHERE email = ? AND status = 'pending'", email);
+  if (u) sendVerification(u.id, u.email, u.first_name);
+  res.json(SENT_AGAIN);
+});
+
+// ── Connexion ──
+const loginSchema = z.object({ email: z.string().trim().toLowerCase().max(160), password: z.string().max(200) });
+
+router.post('/login', authLimiter, (req, res) => {
+  const { email, password } = parse(loginSchema, req.body);
+  const u = get<any>('SELECT * FROM users WHERE email = ?', email);
+  const ua = String(req.headers['user-agent'] ?? '').slice(0, 300);
+  // Réponse strictement identique (statut, message, durée) pour : compte inconnu, mauvais mot de passe ET compte verrouillé,
+  // afin qu'on ne puisse pas deviner quels comptes existent ou lesquels viennent d'être verrouillés.
+  const fail = (reason: string, userId: number | null = null) => {
+    run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,0,?,?,?)', userId, email, reason, req.ip, ua);
+    throw new HttpError(401, LOGIN_FAILED, 'invalid_credentials');
+  };
+  if (!u) {
+    verifyPassword(password, DUMMY_HASH);
+    return fail('unknown_email');
+  }
+  if (u.locked_until && u.locked_until > now()) {
+    verifyPassword(password, DUMMY_HASH); // même coût qu'une vérification réelle
+    return fail('locked', u.id);
+  }
+  if (!verifyPassword(password, u.password_hash)) {
+    const attempts = u.failed_logins + 1;
+    if (attempts >= LOCK_AFTER) {
+      run('UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ?', new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString(), u.id);
+      audit(req, 'auth.locked', 'user', u.id, { attempts }, 'warning');
+      publish('security.alert', { userId: u.id, title: 'Compte verrouillé temporairement', body: `${LOCK_AFTER} tentatives de connexion échouées.` });
+    } else run('UPDATE users SET failed_logins = ? WHERE id = ?', attempts, u.id);
+    return fail('bad_password', u.id);
+  }
+  if (u.status === 'pending') {
+    run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,0,?,?,?)', u.id, email, 'email_not_verified', req.ip, ua);
+    throw new HttpError(403, "Adresse e-mail non confirmée. Saisissez le code reçu par e-mail, ou demandez-en un nouveau.", 'email_not_verified');
+  }
+  if (u.status !== 'active') {
+    run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,0,?,?,?)', u.id, email, 'suspended', req.ip, ua);
+    throw new HttpError(403, 'Ce compte est suspendu. Contactez la scolarité.', 'suspended');
+  }
+  run('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', u.id);
+  const { roles } = loadPermissions(u.id);
+  const sensitive = isSensitive(roles);
+  const s = createSession(u.id, req, !sensitive, roles);
+  setSessionCookie(res, s.token, s.expires);
+  run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,1,?,?,?)', u.id, email, sensitive ? 'password_ok_mfa_pending' : 'ok', req.ip, ua);
+  if (sensitive) return res.json({ mfa: u.mfa_enabled ? 'verify' : 'enroll' });
+  res.json(meResponse(u.id, true));
+});
+
+// ── MFA (TOTP) : enrôlement puis vérification ──
+function requireSession(req) {
+  if (!req.user) throw new HttpError(401, 'Authentification requise', 'unauthenticated');
+}
+
+router.post('/mfa/setup', async (req, res) => {
+  requireSession(req);
+  const u = get<any>('SELECT mfa_enabled, email FROM users WHERE id = ?', req.user!.id);
+  // Un secret actif ne peut être remplacé que depuis une session déjà vérifiée et réauthentifiée
+  if (u.mfa_enabled && !(req.user!.mfaVerified && req.user!.reauthAt && Date.now() - Date.parse(req.user!.reauthAt) < 10 * 60_000)) {
+    throw new HttpError(409, 'La vérification en deux étapes est déjà active', 'mfa_already_enabled');
+  }
+  const secret = newTotpSecret();
+  run('UPDATE users SET mfa_secret = ?, mfa_enabled = 0 WHERE id = ?', sealSecret(secret), req.user!.id);
+  const url = otpauthUrl(secret, u.email);
+  const qr = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  audit(req, 'auth.mfa_setup_started', 'user', req.user!.id);
+  res.json({ secret, otpauth: url, qrSvg: qr });
+});
+
+router.post('/mfa/verify', authLimiter, (req, res) => {
+  requireSession(req);
+  const { code } = parse(z.object({ code: z.string().trim() }), req.body);
+  const u = get<any>('SELECT mfa_secret, mfa_enabled FROM users WHERE id = ?', req.user!.id);
+  if (!u.mfa_secret) throw badRequest("Configurez d'abord la vérification en deux étapes");
+  const plainSecret = openSecret(u.mfa_secret);
+  if (!verifyTotp(plainSecret, code)) {
+    audit(req, 'auth.mfa_failed', 'user', req.user!.id, null, 'warning');
+    throw new HttpError(401, 'Code invalide ou expiré', 'invalid_code');
+  }
+  tx(() => {
+    if (!u.mfa_enabled) run('UPDATE users SET mfa_enabled = 1 WHERE id = ?', req.user!.id);
+    if (!isSealed(u.mfa_secret)) run('UPDATE users SET mfa_secret = ? WHERE id = ?', sealSecret(plainSecret), req.user!.id); // migration des anciens secrets en clair
+    run('UPDATE sessions SET mfa_verified = 1, reauth_at = ? WHERE id = ?', now(), req.user!.sessionId);
+  });
+  audit(req, u.mfa_enabled ? 'auth.mfa_verified' : 'auth.mfa_enabled', 'user', req.user!.id);
+  if (req.user!.mfaRequired) audit(req, 'auth.admin_login', 'user', req.user!.id, { roles: req.user!.roles });
+  res.json(meResponse(req.user!.id, true));
+});
+
+// ── Session courante ──
+// Sonde utilisée au chargement de l'interface : répond 200 aussi quand personne n'est connecté (visiteur des pages publiques),
+// pour ne pas produire d'erreur 401 dans la console du navigateur à chaque première visite. /me reste strict (401 sans session).
+router.get('/session', (req, res) => {
+  if (!req.user) return res.json({ anonymous: true });
+  res.json(meResponse(req.user.id, req.user.mfaVerified || !req.user.mfaRequired));
+});
+
+router.get('/me', (req, res) => {
+  if (!req.user) throw new HttpError(401, 'Authentification requise', 'unauthenticated');
+  res.json(meResponse(req.user.id, req.user.mfaVerified || !req.user.mfaRequired));
+});
+
+router.post('/logout', (req, res) => {
+  if (req.user) run('UPDATE sessions SET revoked_at = ? WHERE id = ?', now(), req.user.sessionId);
+  res.clearCookie(SESSION_COOKIE, { path: '/' });
+  res.json({ ok: true });
+});
+
+// ── Réauthentification (opérations sensibles) ──
+router.post('/reauth', requireAuth, authLimiter, (req, res) => {
+  const { password } = parse(z.object({ password: z.string().max(200) }), req.body);
+  const u = get<any>('SELECT password_hash FROM users WHERE id = ?', req.user!.id);
+  if (!verifyPassword(password, u.password_hash)) {
+    audit(req, 'auth.reauth_failed', 'user', req.user!.id, null, 'warning');
+    throw new HttpError(401, 'Mot de passe incorrect', 'invalid_credentials');
+  }
+  run('UPDATE sessions SET reauth_at = ? WHERE id = ?', now(), req.user!.sessionId);
+  res.json({ ok: true, validUntil: new Date(Date.now() + 10 * 60_000).toISOString() });
+});
+
+// ── Mot de passe oublié / réinitialisation ──
+const FORGOT_BODY = { ok: true, message: `Si un compte correspond à cette adresse, un code à 6 chiffres vient d'être envoyé (valable ${CODE_TTL_MIN} minutes).` };
+router.post('/forgot', authLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (req, res) => {
+  const { email } = parse(z.object({ email: z.string().trim().toLowerCase().max(160) }), req.body);
+  const u = get<any>("SELECT id, email FROM users WHERE email = ? AND status = 'active'", email);
+  if (u) {
+    const code = issueCode(u.id, 'reset');
+    if (code) {
+      queueMail(u.email, `Code pour réinitialiser votre mot de passe UniConnect : ${code}`,
+        `Votre code pour choisir un nouveau mot de passe UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Ne le communiquez à personne.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne change pas.`);
+      audit(req, 'auth.reset_requested', 'user', u.id);
+    }
+  }
+  // Réponse identique que le compte existe ou non (pas d'énumération des comptes)
+  res.json(FORGOT_BODY);
+});
+
+router.post('/reset', authLimiter, (req, res) => {
+  const { email, code, password } = parse(z.object({ email: z.string().trim().toLowerCase().max(160), code: z.string().trim().regex(/^\d{6}$/, 'Le code comporte 6 chiffres'), password: z.string().max(200) }), req.body);
+  const issues = passwordIssues(password);
+  if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { password: `Il doit contenir ${issues.join(', ')}` });   // avant le code : un mot de passe refusé ne consomme pas d'essai
+  const u = get<any>("SELECT id FROM users WHERE email = ? AND status = 'active'", email);
+  if (!u || !checkCode(u.id, 'reset', code)) throw new HttpError(400, INVALID_CODE, 'invalid_code');
+  tx(() => {
+    run('UPDATE users SET password_hash = ?, password_changed_at = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', hashPassword(password), now(), u.id);
+    run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', now(), u.id);
+  });
+  audit(req, 'auth.password_reset', 'user', u.id, null, 'warning');
+  publish('security.alert', { userId: u.id, title: 'Mot de passe réinitialisé', body: 'Toutes vos sessions ont été fermées.' });
+  res.json({ ok: true });
+});
+
+router.post('/password', requireAuth, authLimiter, (req, res) => {
+  const { current, next } = parse(z.object({ current: z.string().max(200), next: z.string().max(200) }), req.body);
+  const u = get<any>('SELECT password_hash FROM users WHERE id = ?', req.user!.id);
+  if (!verifyPassword(current, u.password_hash)) throw new HttpError(401, 'Mot de passe actuel incorrect', 'invalid_credentials');
+  const issues = passwordIssues(next);
+  if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { next: `Il doit contenir ${issues.join(', ')}` });
+  tx(() => {
+    run('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?', hashPassword(next), now(), req.user!.id);
+    run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL', now(), req.user!.id, req.user!.sessionId);
+  });
+  audit(req, 'auth.password_changed', 'user', req.user!.id);
+  publish('security.alert', { userId: req.user!.id, title: 'Mot de passe modifié', body: 'Vos autres sessions ont été fermées.' });
+  res.json({ ok: true });
+});
+
+// ── Sessions et historique de connexion ──
+router.get('/sessions', requireAuth, (req, res) => {
+  const rows = all<any>(
+    `SELECT id, created_at, last_used_at, expires_at, ip, user_agent FROM sessions
+     WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_used_at DESC`,
+    req.user!.id, now(),
+  );
+  res.json(rows.map((s) => ({ ...s, id: s.id.slice(0, 16), current: s.id === req.user!.sessionId })));
+});
+
+router.delete('/sessions/:prefix', requireAuth, (req, res) => {
+  const prefix = String(req.params.prefix).replace(/[^a-f0-9]/g, '');
+  if (prefix.length !== 16) throw badRequest('Session invalide');
+  const r = run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND substr(id,1,16) = ? AND revoked_at IS NULL', now(), req.user!.id, prefix);
+  audit(req, 'auth.session_revoked', 'user', req.user!.id);
+  res.json({ ok: r.changes > 0 });
+});
+
+router.get('/history', requireAuth, (req, res) => {
+  res.json(all('SELECT success, reason, ip, user_agent, created_at FROM login_history WHERE user_id = ? ORDER BY id DESC LIMIT 30', req.user!.id));
+});
+
+// ── Profil ──
+const profileSchema = z.object({
+  first_name: text(1, 80).optional(),
+  last_name: text(1, 80).optional(),
+  bio: optText(500),
+  phone: optText(30),
+  show_online: z.boolean().optional(),
+  avatar_file_id: optId.optional(),
+});
+
+// Un étudiant dont la filière n'a jamais été renseignée peut la choisir une fois (comme à l'inscription) ; ensuite seule l'administration la modifie.
+router.post('/profile/academic', requireAuth, (req, res) => {
+  const u = get<any>('SELECT program_id FROM users WHERE id = ?', req.user!.id);
+  if (u.program_id != null) throw new HttpError(409, "Votre filière est déjà renseignée : demandez un changement à la scolarité.", 'already_set');
+  if (!(req.user!.roles.length === 1 && req.user!.roles[0] === 'student')) throw new HttpError(403, 'Réservé aux comptes étudiants', 'forbidden');
+  const b = parse(z.object({ program_id: z.coerce.number().int().positive(), level_id: z.coerce.number().int().positive(), group_id: optId }), req.body);
+  const program = get<any>('SELECT * FROM programs WHERE id = ?', b.program_id);
+  const level = get<any>('SELECT * FROM levels WHERE id = ?', b.level_id);
+  if (!program || !level) throw badRequest('Filière ou niveau inconnu');
+  if (b.group_id) {
+    const g = get<any>('SELECT * FROM class_groups WHERE id = ?', b.group_id);
+    if (!g || g.program_id !== program.id || g.level_id !== level.id) throw badRequest('Le groupe ne correspond pas à la filière et au niveau');
+  }
+  const year = get<any>('SELECT id FROM academic_years WHERE is_current = 1');
+  run('UPDATE users SET program_id = ?, level_id = ?, group_id = ?, department_id = ?, academic_year_id = COALESCE(academic_year_id, ?), updated_at = ? WHERE id = ? AND program_id IS NULL',
+    program.id, level.id, b.group_id ?? null, program.department_id, year?.id ?? null, now(), req.user!.id);
+  audit(req, 'auth.academic_set', 'user', req.user!.id, { program: program.id, level: level.id, group: b.group_id ?? null });
+  res.json(meResponse(req.user!.id, true));
+});
+
+router.patch('/profile', requireAuth, (req, res) => {
+  const b = parse(profileSchema, req.body);
+  if (b.avatar_file_id) {
+    const f = get<any>('SELECT * FROM files WHERE id = ? AND owner_id = ? AND scope = ?', b.avatar_file_id, req.user!.id, 'avatar');
+    if (!f) throw badRequest('Photo invalide');
+    run('UPDATE files SET scope_id = ? WHERE id = ?', req.user!.id, f.id);
+  }
+  const fields = Object.entries(b).filter(([, v]) => v !== undefined);
+  if (fields.length) {
+    run(
+      `UPDATE users SET ${fields.map(([k]) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+      ...fields.map(([, v]) => v), now(), req.user!.id,
+    );
+  }
+  res.json(meResponse(req.user!.id, true));
+});
+
+router.post('/onboarding', requireAuth, (req, res) => {
+  const { done } = parse(z.object({ done: z.boolean() }), req.body);
+  run('UPDATE users SET onboarded_at = ? WHERE id = ?', done ? now() : null, req.user!.id);
+  res.json({ ok: true });
+});
+
+// ── Préférences de notification ──
+router.get('/notification-prefs', requireAuth, (req, res) => {
+  const rows = new Map(all<any>('SELECT * FROM notification_prefs WHERE user_id = ?', req.user!.id).map((r) => [r.category, r]));
+  res.json(Object.entries(NOTIFICATION_CATEGORIES).map(([category, label]) => ({
+    category, label, in_app: rows.get(category)?.in_app ?? 1, email: rows.get(category)?.email ?? 0, push: rows.get(category)?.push ?? 1, digest: rows.get(category)?.digest ?? 0, locked: category === 'security',
+  })));
+});
+
+// Plages de silence et plafond de notifications push par heure
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+router.get('/notification-settings', requireAuth, (req, res) => {
+  res.json(get<any>('SELECT quiet_from, quiet_to, utc_offset_min, push_max_per_hour FROM notification_settings WHERE user_id = ?', req.user!.id) ?? { quiet_from: null, quiet_to: null, utc_offset_min: 0, push_max_per_hour: 6 });
+});
+router.put('/notification-settings', requireAuth, (req, res) => {
+  const b = parse(z.object({
+    quiet_from: z.string().regex(HHMM, 'Heure invalide (HH:MM)').nullable(), quiet_to: z.string().regex(HHMM, 'Heure invalide (HH:MM)').nullable(),
+    utc_offset_min: z.number().int().min(-720).max(840).default(0), push_max_per_hour: z.number().int().min(1).max(30).default(6),
+  }).refine((v) => (v.quiet_from === null) === (v.quiet_to === null), 'Indiquez le début ET la fin de la plage de silence'), req.body);
+  run(`INSERT INTO notification_settings(user_id, quiet_from, quiet_to, utc_offset_min, push_max_per_hour) VALUES (?,?,?,?,?)
+       ON CONFLICT(user_id) DO UPDATE SET quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, utc_offset_min = excluded.utc_offset_min, push_max_per_hour = excluded.push_max_per_hour`,
+    req.user!.id, b.quiet_from, b.quiet_to, b.utc_offset_min, b.push_max_per_hour);
+  res.json({ ok: true });
+});
+
+router.put('/notification-prefs', requireAuth, (req, res) => {
+  const items = parse(z.array(z.object({ category: z.string(), in_app: z.boolean(), email: z.boolean(), push: z.boolean().default(true), digest: z.boolean().default(false) })).max(30), req.body);
+  tx(() => {
+    for (const p of items) {
+      if (!(p.category in NOTIFICATION_CATEGORIES)) continue;
+      run(
+        `INSERT INTO notification_prefs(user_id, category, in_app, email, push, digest) VALUES (?,?,?,?,?,?)
+         ON CONFLICT(user_id, category) DO UPDATE SET in_app = excluded.in_app, email = excluded.email, push = excluded.push, digest = excluded.digest`,
+        req.user!.id, p.category, p.category === 'security' ? 1 : p.in_app ? 1 : 0, p.email ? 1 : 0, p.category === 'security' ? 1 : p.push ? 1 : 0, p.category === 'security' ? 0 : p.digest ? 1 : 0,
+      );
+    }
+  });
+  res.json({ ok: true });
+});

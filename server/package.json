@@ -1,0 +1,44 @@
+{
+  "name": "@uniconnect/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.ts",
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "migrate": "node --env-file-if-exists=.env src/cli/migrate.ts",
+    "seed": "node --env-file-if-exists=.env src/cli/seed.ts",
+    "bootstrap:superadmin": "node --env-file-if-exists=.env src/cli/bootstrap-superadmin.ts",
+    "backup": "node --env-file-if-exists=.env src/cli/backup.ts",
+    "ai:setup": "node src/cli/ai-setup.ts",
+    "ai:check": "node --env-file-if-exists=.env src/cli/ai-check.ts",
+    "test": "node --test --test-concurrency=2 \"test/*.test.ts\" && node --test test-perf/perf.test.ts",
+    "test:fast": "node --test --test-concurrency=2 \"test/*.test.ts\"",
+    "test:perf": "node --test test-perf/perf.test.ts",
+    "typecheck": "tsc --noEmit",
+    "restore": "node --env-file-if-exists=.env src/cli/restore.ts"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.1",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.2",
+    "nodemailer": "^10.6.1",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1",
+    "web-push": "^4.0.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.3.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.5",
+    "socket.io-client": "^4.8.1",
+    "typescript": "^5.9.2"
+  }
+}

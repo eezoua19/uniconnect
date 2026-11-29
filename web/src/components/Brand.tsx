@@ -1,0 +1,35 @@
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+
+/** Logo de l'établissement : image personnalisée par le Super Administrateur, sinon le motif d'origine (deux anneaux). */
+export function useBrand() {
+  return useQuery({ queryKey: ['brand'], queryFn: () => api.get('/brand') as Promise<{ custom: boolean; version: string | null }>, staleTime: 60_000, retry: false });
+}
+
+export function BrandMark() {
+  const { data } = useBrand();
+  return data?.custom
+    ? <img className="brand-mark brand-img" src={`/icons/icon-192.png?v=${data.version}`} alt="" width={30} height={30} />
+    : <span className="brand-mark" />;
+}
+
+/** Met à jour l'icône de l'onglet et l'icône d'écran d'accueil iOS quand le logo change (la page n'est pas rechargée). */
+export function BrandSync() {
+  const { data } = useBrand();
+  useEffect(() => {
+    const set = (rel: string, href: string, type?: string) => {
+      let l = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+      if (!l) { l = document.createElement('link'); l.rel = rel; document.head.appendChild(l); }
+      l.href = href; if (type) l.type = type;
+    };
+    if (data?.custom) {
+      set('icon', `/icons/icon-192.png?v=${data.version}`, 'image/png');
+      set('apple-touch-icon', `/icons/apple-touch-icon.png?v=${data.version}`);
+    } else if (data) {
+      set('icon', '/icons/icon.svg', 'image/svg+xml');
+      set('apple-touch-icon', '/icons/apple-touch-icon.png');
+    }
+  }, [data?.custom, data?.version]);
+  return null;
+}

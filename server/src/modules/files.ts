@@ -1,0 +1,57 @@
+import { Router } from 'express';
+import fs from 'node:fs';
+import { z } from 'zod';
+import { requireAuth } from '../lib/auth.ts';
+import { parse, badRequest } from '../lib/http.ts';
+import { upload, registerUpload, assertFileAccess, filePath, IMAGE_EXT, registerFileScope } from '../lib/files.ts';
+import { config } from '../config.ts';
+
+export const router = Router();
+
+// Photos de profil : visibles de tout utilisateur connecté, mais seulement une fois rattachées à un profil (scope_id défini)
+registerFileScope('avatar', () => true);
+
+const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event']);
+
+// Téléversement en deux temps : on obtient un file_id, puis on le rattache à l'entité lors de sa création.
+router.post('/', requireAuth, upload.single('file'), (req, res) => {
+  if (!req.file) throw badRequest('Aucun fichier reçu');
+  const { scope } = parse(z.object({ scope: z.string() }), req.body);
+  if (!SCOPES.has(scope)) {
+    fs.rmSync(filePath({ stored_name: req.file.filename }), { force: true });
+    throw badRequest('Catégorie de fichier inconnue');
+  }
+  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar');
+  res.status(201).json(meta);
+});
+
+// Image d'illustration (annonces, événements) : images uniquement
+router.post('/image', requireAuth, upload.single('file'), (req, res) => {
+  if (!req.file) throw badRequest('Aucun fichier reçu');
+  const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost']) }), req.body);
+  res.status(201).json(registerUpload(req.file, req.user!, scope, true));
+});
+
+function send(req: any, res: any, disposition: 'inline' | 'attachment') {
+  const id = Number(req.params.id);
+  if (!id) throw badRequest('Fichier invalide');
+  const f = assertFileAccess(req.user!, id);
+  const full = filePath(f);
+  if (!fs.existsSync(full)) throw badRequest('Fichier introuvable sur le stockage');
+  // En-têtes de sécurité : pas d'exécution, téléchargement contrôlé
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  fs.createReadStream(full).pipe(res);
+}
+
+// Aperçu inline (PDF et images affichables dans le navigateur)
+router.get('/:id/preview', requireAuth, (req, res) => send(req, res, 'inline'));
+// Téléchargement
+router.get('/:id', requireAuth, (req, res) => send(req, res, 'attachment'));
+
+router.get('/limits/info', requireAuth, (_req, res) => {
+  res.json({ maxMb: config.maxUploadMb, imageExtensions: [...IMAGE_EXT] });
+});

@@ -1,0 +1,95 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { rateLimit } from 'express-rate-limit';
+import { all, get, run, tx, now } from '../db.ts';
+import { requireAuth, SESSION_COOKIE } from '../lib/auth.ts';
+import { parse, HttpError } from '../lib/http.ts';
+import { audit } from '../lib/audit.ts';
+import { hashPassword, verifyPassword, randomToken } from '../lib/security.ts';
+import { config } from '../config.ts';
+
+/**
+ * Droits des personnes : export de ses propres données et demande de suppression du compte.
+ * La suppression est une ANONYMISATION : l'identité et les données personnelles sont effacées, mais les écritures
+ * académiques (copies, notes, présences, résultats) sont conservées sans lien nominatif, car l'établissement doit
+ * pouvoir justifier un résultat ; les messages envoyés restent visibles des autres membres sous « Compte supprimé ».
+ */
+export const router = Router();
+
+const limiter = rateLimit({
+  windowMs: 15 * 60_000, limit: config.env === 'test' ? 1000 : 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } },
+});
+
+// Tables dont chaque ligne appartient à l'utilisateur : [clé de l'export, table, colonne propriétaire]
+const OWNED: [string, string, string][] = [
+  ['notifications', 'notifications', 'user_id'],
+  ['preferences_notifications', 'notification_prefs', 'user_id'],
+  ['favoris', 'favorites', 'user_id'],
+  ['objectifs', 'goals', 'user_id'],
+  ['activite', 'activity_log', 'user_id'],
+  ['depots', 'submissions', 'student_id'],
+  ['presences', 'attendance_records', 'student_id'],
+  ['resultats_officiels', 'official_results', 'student_id'],
+  ['inscriptions_evenements', 'event_registrations', 'user_id'],
+  ['alertes_opportunites', 'opportunity_alerts', 'user_id'],
+  ['objets_declares', 'lost_items', 'reporter_id'],
+  ['demandes_support', 'tickets', 'requester_id'],
+  ['messages_envoyes', 'messages', 'sender_id'],
+  ['historique_connexions', 'login_history', 'user_id'],
+];
+
+router.get('/export', requireAuth, limiter, (req, res) => {
+  const id = req.user!.id;
+  const profile = get<any>(
+    `SELECT id, email, first_name, last_name, status, matricule, department_id, program_id, level_id, group_id, bio, phone, show_online, mfa_enabled, onboarded_at, created_at, last_seen_at
+     FROM users WHERE id = ?`, id);
+  const out: Record<string, unknown> = {
+    genere_le: now(),
+    notice: "Export de vos données personnelles dans UniConnect. Les messages d'autres personnes, les notes internes du personnel et les secrets de sécurité (mot de passe, double authentification) n'y figurent pas.",
+    profil: profile,
+    roles: all('SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?', id).map((r: any) => r.code),
+  };
+  for (const [key, table, col] of OWNED) out[key] = all(`SELECT * FROM ${table} WHERE ${col} = ?`, id);
+  out.messages_support = all('SELECT id, ticket_id, body, created_at FROM ticket_messages WHERE author_id = ? AND internal = 0', id);
+  out.conversations_assistant = all<any>('SELECT * FROM assistant_conversations WHERE user_id = ?', id).map((c) => ({
+    ...c, messages: all('SELECT role, content, created_at FROM assistant_messages WHERE conversation_id = ? ORDER BY id', c.id),
+  }));
+  audit(req, 'privacy.export', 'user', id);
+  res.setHeader('Content-Disposition', 'attachment; filename="mes-donnees-uniconnect.json"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(out);
+});
+
+router.post('/delete-account', requireAuth, limiter, (req, res) => {
+  const u = req.user!;
+  const b = parse(z.object({ password: z.string().max(200), confirmation: z.literal('SUPPRIMER') }), req.body);
+  const row = get<any>('SELECT password_hash FROM users WHERE id = ?', u.id);
+  if (!verifyPassword(b.password, row.password_hash)) {
+    audit(req, 'privacy.delete_refused', 'user', u.id, { reason: 'mot de passe' }, 'warning');
+    throw new HttpError(401, 'Mot de passe incorrect', 'invalid_credentials');
+  }
+  if (u.roles.some((r) => r === 'admin' || r === 'superadmin')) {
+    throw new HttpError(409, "Un compte d'administration ne peut pas se supprimer lui-même : demandez-le à un Super Administrateur.", 'admin_account');
+  }
+  tx(() => {
+    // Données purement personnelles : supprimées
+    for (const t of ['sessions', 'notifications', 'notification_prefs', 'favorites', 'goals', 'activity_log', 'user_blocks', 'student_cards', 'offline_sync_records', 'opportunity_alerts', 'password_resets', 'event_registrations', 'user_permissions', 'user_roles']) {
+      if (t === 'user_blocks') run('DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', u.id, u.id);
+      else run(`DELETE FROM ${t} WHERE user_id = ?`, u.id);
+    }
+    run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)
+    run('DELETE FROM conversation_members WHERE user_id = ?', u.id);
+    run('UPDATE files SET deleted_at = ? WHERE owner_id = ? AND scope IN (?, ?) AND deleted_at IS NULL', now(), u.id, 'avatar', 'chat');
+    run('UPDATE login_history SET email = ?, ip = NULL, user_agent = NULL WHERE user_id = ?', `supprime-${u.id}@supprime.invalid`, u.id);
+    // Identité : anonymisée. Le compte devient inutilisable (suspendu, mot de passe aléatoire non communiqué).
+    run(
+      `UPDATE users SET email = ?, first_name = 'Compte', last_name = 'supprimé', status = 'suspended', matricule = NULL, avatar_file_id = NULL, bio = NULL, phone = NULL,
+         password_hash = ?, mfa_secret = NULL, mfa_enabled = 0, show_online = 0, updated_at = ? WHERE id = ?`,
+      `supprime-${u.id}@supprime.invalid`, hashPassword(randomToken(24)), now(), u.id,
+    );
+  });
+  audit(req, 'privacy.account_deleted', 'user', u.id, null, 'warning');
+  res.clearCookie(SESSION_COOKIE, { path: '/' });
+  res.json({ ok: true });
+});
