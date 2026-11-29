@@ -1,0 +1,72 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = process.env;
+
+function list(v: string | undefined, fallback: string[]): string[] {
+  return v ? v.split(',').map((s) => s.trim()).filter(Boolean) : fallback;
+}
+
+export const config = {
+  root,
+  env: env.NODE_ENV ?? 'development',
+  isProd: env.NODE_ENV === 'production',
+  port: Number(env.PORT ?? 4000),
+  publicUrl: env.PUBLIC_URL ?? 'http://localhost:5173',
+  dbPath: env.DATABASE_PATH ?? path.join(root, 'data', 'uniconnect.db'),
+  storageDir: env.STORAGE_DIR ?? path.join(root, 'storage'),
+  backupDir: env.BACKUP_DIR ?? path.join(root, 'backups'),
+  webDist: path.resolve(root, '..', 'web', 'dist'),
+  // Nombre de reverse proxies de confiance devant l'application (0 = exposée directement). NE PAS mettre > 0 sans proxy :
+  // un client pourrait alors forger X-Forwarded-For pour contourner la limitation de débit et falsifier l'IP du journal d'audit.
+  // Clé de chiffrement au repos des secrets (TOTP). Obligatoire en production ; ne la changez pas sans réenrôler la MFA.
+  appSecret: env.APP_SECRET ?? '',
+  trustProxy: Number(env.TRUST_PROXY ?? 0),
+  // Redirection HTTP → HTTPS. Activée seule en production derrière un proxy de confiance (TRUST_PROXY ≥ 1) et avec PUBLIC_URL en https://.
+  // Forçable avec FORCE_HTTPS=true|false. Sans proxy, le serveur ne peut pas savoir si la connexion d'origine était sécurisée.
+  forceHttps: env.FORCE_HTTPS !== undefined && env.FORCE_HTTPS !== ''
+    ? env.FORCE_HTTPS === 'true'
+    : env.NODE_ENV === 'production' && Number(env.TRUST_PROXY ?? 0) > 0 && (env.PUBLIC_URL ?? '').startsWith('https://'),
+  sessionDays: Number(env.SESSION_DAYS ?? 7),
+  sensitiveSessionHours: Number(env.SENSITIVE_SESSION_HOURS ?? 12),
+  mfaRequiredRoles: list(env.MFA_REQUIRED_ROLES, ['superadmin', 'admin']),
+  maxSuperadmins: Number(env.MAX_SUPERADMINS ?? 3),
+  maxUploadMb: Number(env.MAX_UPLOAD_MB ?? 15),
+  allowRegistration: (env.ALLOW_REGISTRATION ?? 'true') === 'true',
+  // Confirmation par e-mail à l'inscription : activée par défaut en production (nécessite un SMTP configuré), désactivée en développement.
+  requireEmailVerification: (env.REQUIRE_EMAIL_VERIFICATION || (env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',
+  // Repérage d'étudiants à accompagner (absences / devoirs non rendus) : désactivé par défaut, voir docs/IA.md (réserves juridiques)
+  earlyWarning: (env.EARLY_WARNING ?? 'false') === 'true',
+  push: {
+    enabled: (env.PUSH_ENABLED ?? 'true') === 'true',
+    // VAPID exige une adresse de contact (mailto: ou https:) transmise aux services de push : mettez celle de votre établissement
+    subject: env.PUSH_CONTACT ?? 'mailto:contact@example.org',
+    // hôtes (avec port) autorisés EN PLUS des services de push connus : réservé aux essais locaux, vide par défaut
+    extraHosts: (env.PUSH_EXTRA_HOSTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  },
+  registrationDomain: env.REGISTRATION_EMAIL_DOMAIN ?? '',
+  ai: {
+    provider: (env.AI_PROVIDER ?? 'none') as 'none' | 'anthropic' | 'openai' | 'gemini',
+    apiKey: env.AI_API_KEY ?? '',
+    model: env.AI_MODEL ?? '',
+    transcribeDailyMax: Number(env.AI_TRANSCRIBE_DAILY_MAX || 100),   // plafond quotidien (tout l'établissement) de PDF/images envoyés à Gemini pour transcription
+    fallbackModel: env.AI_FALLBACK_MODEL ?? '',    // modèle plus léger tenté si le principal est surchargé (503) ou trop lent
+    baseUrl: env.AI_BASE_URL ?? '',
+    dailyQuota: Number(env.AI_DAILY_QUOTA ?? 40),                  // enseignants, administration : réponses IA par personne et par jour
+    dailyQuotaStudent: Number(env.AI_DAILY_QUOTA_STUDENT ?? 5),    // étudiants : questions à l'IA par jour (au-delà : recherche documentaire, qui ne coûte rien)
+    maxTokens: Number(env.AI_MAX_TOKENS ?? 900),
+  },
+  // Durées de conservation (jours) des données techniques. Le journal d'audit n'est JAMAIS purgé (ajout seul).
+  retention: {
+    sessions: Number(env.RETENTION_SESSIONS_DAYS ?? 30),            // sessions expirées ou révoquées
+    loginHistory: Number(env.RETENTION_LOGIN_HISTORY_DAYS ?? 365),  // historique de connexion
+    readNotifications: Number(env.RETENTION_NOTIFICATIONS_DAYS ?? 180),
+    mail: Number(env.RETENTION_MAIL_DAYS ?? 90),                    // e-mails envoyés ou abandonnés
+  },
+  smtp: { url: env.SMTP_URL ?? '' },
+};
+
+export function aiEnabled() {
+  return config.ai.provider !== 'none' && !!config.ai.apiKey;
+}

@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import multer from 'multer';
+import { config } from '../config.ts';
+import { get, run } from '../db.ts';
+import type { AuthUser } from './auth.ts';
+import { badRequest, forbidden, notFound } from './http.ts';
+
+fs.mkdirSync(config.storageDir, { recursive: true });
+
+// Types autorisés : extension → { mime, signature (octets de tête) }
+const PDF = [0x25, 0x50, 0x44, 0x46];
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const OLE = [0xd0, 0xcf, 0x11, 0xe0];
+const ALLOWED: Record<string, { mime: string; sig?: number[][] }> = {
+  pdf: { mime: 'application/pdf', sig: [PDF] },
+  docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sig: [ZIP] },
+  pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', sig: [ZIP] },
+  xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sig: [ZIP] },
+  doc: { mime: 'application/msword', sig: [OLE] },
+  ppt: { mime: 'application/vnd.ms-powerpoint', sig: [OLE] },
+  zip: { mime: 'application/zip', sig: [ZIP] },
+  png: { mime: 'image/png', sig: [[0x89, 0x50, 0x4e, 0x47]] },
+  jpg: { mime: 'image/jpeg', sig: [[0xff, 0xd8, 0xff]] },
+  jpeg: { mime: 'image/jpeg', sig: [[0xff, 0xd8, 0xff]] },
+  webp: { mime: 'image/webp', sig: [[0x52, 0x49, 0x46, 0x46]] },
+  txt: { mime: 'text/plain' },
+  md: { mime: 'text/markdown' },
+};
+export const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp']);
+
+export const upload = multer({
+  storage: multer.diskStorage({
+    destination: config.storageDir,
+    filename: (_req, _file, cb) => cb(null, crypto.randomBytes(18).toString('hex')),
+  }),
+  limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).slice(1).toLowerCase();
+    if (!ALLOWED[ext]) return cb(badRequest(`Type de fichier non autorisé (.${ext || '?'})`));
+    cb(null, true);
+  },
+});
+
+/** Vérifie la signature binaire et enregistre les métadonnées. */
+export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope: string, imagesOnly = false) {
+  const ext = path.extname(file.originalname).slice(1).toLowerCase();
+  const spec = ALLOWED[ext];
+  const full = path.join(config.storageDir, file.filename);
+  const head = Buffer.alloc(8);
+  const fd = fs.openSync(full, 'r');
+  fs.readSync(fd, head, 0, 8, 0);
+  fs.closeSync(fd);
+  const sigOk = !spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b));
+  if (!sigOk || (imagesOnly && !IMAGE_EXT.has(ext))) {
+    fs.rmSync(full, { force: true });
+    throw badRequest(imagesOnly ? 'Seules les images PNG, JPEG ou WebP sont acceptées' : 'Le contenu du fichier ne correspond pas à son extension');
+  }
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+  const safeName = path.basename(file.originalname).replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 150);
+  const r = run(
+    'INSERT INTO files(owner_id, scope, original_name, stored_name, mime, size, sha256) VALUES (?,?,?,?,?,?,?)',
+    owner.id, scope, safeName, file.filename, spec.mime, file.size, sha,
+  );
+  return { id: r.id, name: safeName, mime: spec.mime, size: file.size };
+}
+
+/** Rattache un fichier téléversé à l'entité métier ; seul son propriétaire peut le faire. */
+export function claimFile(fileId: number | null | undefined, user: AuthUser, scope: string, scopeId: number) {
+  if (!fileId) return null;
+  const f = get<any>('SELECT * FROM files WHERE id = ? AND deleted_at IS NULL', fileId);
+  if (!f || f.owner_id !== user.id || f.scope !== scope) throw badRequest('Pièce jointe invalide');
+  if (f.scope_id && f.scope_id !== scopeId) throw badRequest('Pièce jointe déjà utilisée');
+  run('UPDATE files SET scope_id = ? WHERE id = ?', scopeId, fileId);
+  return fileId;
+}
+
+export function readTextFile(fileId: number): string | null {
+  const f = get<any>('SELECT * FROM files WHERE id = ?', fileId);
+  if (!f || !f.mime.startsWith('text/')) return null;
+  return fs.readFileSync(path.join(config.storageDir, f.stored_name), 'utf8').slice(0, 200_000);
+}
+
+type Checker = (user: AuthUser, scopeId: number | null, file: any) => boolean;
+const checkers = new Map<string, Checker>();
+export function registerFileScope(scope: string, fn: Checker) {
+  checkers.set(scope, fn);
+}
+
+export function assertFileAccess(user: AuthUser, fileId: number) {
+  const f = get<any>('SELECT * FROM files WHERE id = ? AND deleted_at IS NULL', fileId);
+  if (!f) throw notFound('Fichier');
+  if (f.owner_id === user.id) return f;
+  const check = checkers.get(f.scope);
+  if (!check || !f.scope_id || !check(user, f.scope_id, f)) throw forbidden("Vous n'avez pas accès à ce fichier");
+  return f;
+}
+
+export function filePath(f: { stored_name: string }) {
+  return path.join(config.storageDir, f.stored_name);
+}

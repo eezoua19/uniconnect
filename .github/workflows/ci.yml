@@ -1,0 +1,22 @@
+# Intégration continue : types, tests, build, audit des dépendances. Non exécutée localement (pas de dépôt distant à ce stade).
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:fast -w server        # fonctionnel, sécurité, temps réel, exploitation
+      - run: npm run test:perf -w server        # seul : les seuils de latence supposent un processeur non partagé
+      - run: node scripts/check-contrast.mjs
+      - run: node scripts/gen-api-docs.mjs && git diff --exit-code docs/API.md   # la doc d'API doit refléter le code
+      - run: npm run build
+      - run: npx playwright test               # 97 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
+      - run: node scripts/check-prod.mjs         # CSP, en-têtes et cookie de session en mode production
+      - run: npm audit --audit-level=high

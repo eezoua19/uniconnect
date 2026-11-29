@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+server/data/
+server/storage/
+server/backups/
+*.log
+.e2e-data/
+test-results/
+playwright-report/
+.demo-public/
+.e2e-data-prod/

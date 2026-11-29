@@ -1,0 +1,31 @@
+{
+  "name": "uniconnect",
+  "private": true,
+  "version": "1.0.0",
+  "description": "UniConnect — plateforme universitaire numérique intelligente",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run migrate -w server && npm run seed -w server",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w web",
+    "start": "npm run start -w server",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "e2e": "npm run build && playwright test",
+    "e2e:only": "playwright test",
+    "audit:site": "node scripts/audit-site.mjs",
+    "check:prod": "node scripts/check-prod.mjs",
+    "demo:public": "node scripts/demo-public.mjs",
+    "demo:proxy": "node scripts/demo-proxy.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.1"
+  }
+}

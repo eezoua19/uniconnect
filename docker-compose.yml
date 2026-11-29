@@ -1,0 +1,19 @@
+# ⚠ Non testé sur la machine de développement. Placez la configuration dans un fichier .env (voir server/.env.example).
+services:
+  uniconnect:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "4000:4000"          # placez un reverse proxy HTTPS devant (voir docs/DEPLOIEMENT.md)
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+    volumes:
+      - uc-data:/app/server/data
+      - uc-files:/app/server/storage
+      - uc-backups:/app/server/backups
+volumes:
+  uc-data:
+  uc-files:
+  uc-backups:
