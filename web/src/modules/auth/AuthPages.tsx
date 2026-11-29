@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { api, ApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { Button, Field, TextField, errMsg } from '../../components/ui';
+import { BrandMark } from '../../components/Brand';
+import { LegalLinks } from '../../components/LegalLinks';
+
+const MODULES = ['UniLearn', 'UniTrouve', 'UniCampus', 'UniChat', 'UniPlanning', 'UniGroup', 'UniAssist', 'UniMap', 'UniID', 'UniPrésence', 'UniProgress', 'UniEvents', 'UniOffline', 'UniOpportunités', 'UniSupport'];
+
+function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="auth">
+      <aside className="auth-aside">
+        <div className="brand"><BrandMark />UniConnect</div>
+        <div>
+          <h1>Toute l’université, <em>au même endroit.</em></h1>
+          <p>Cours, messagerie, emplois du temps, présences, démarches : une plateforme unique, sécurisée et pensée pour la vie universitaire.</p>
+        </div>
+        <div className="auth-modules" aria-label="Modules disponibles">{MODULES.map((m) => <span key={m}>{m}</span>)}</div>
+      </aside>
+      <main id="contenu" className="auth-main"><div className="auth-card page-enter">{children}<LegalLinks className="auth-legal" /></div></main>
+    </div>
+  );
+}
+
+/** Contrôles côté navigateur (retour immédiat, sans aller-retour réseau). Le serveur refait TOUS les contrôles : il reste l'autorité. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export function validateEmail(v: string): string | undefined {
+  if (!v.trim()) return 'Saisissez votre adresse e-mail';
+  if (!EMAIL_RE.test(v.trim())) return 'Adresse e-mail invalide (exemple : prenom.nom@universite.ci)';
+}
+export function validatePassword(v: string): string | undefined {
+  const miss: string[] = [];
+  if (v.length < 10) miss.push('au moins 10 caractères');
+  if (!/[a-z]/.test(v) || !/[A-Z]/.test(v)) miss.push('des minuscules et des majuscules');
+  if (!/\d/.test(v)) miss.push('au moins un chiffre');
+  return miss.length ? `Le mot de passe doit contenir ${miss.join(', ')}` : undefined;
+}
+export function validateRegistration(f: { first_name: string; last_name: string; email: string; matricule: string; password: string; program_id: string; level_id: string }) {
+  const e: Record<string, string> = {};
+  if (!f.first_name.trim()) e.first_name = 'Saisissez votre prénom';
+  if (!f.last_name.trim()) e.last_name = 'Saisissez votre nom';
+  const em = validateEmail(f.email); if (em) e.email = em;
+  if (!/^[A-Za-z0-9-]{4,20}$/.test(f.matricule.trim())) e.matricule = 'Matricule invalide (4 à 20 lettres, chiffres ou tirets)';
+  if (!f.program_id) e.program_id = 'Choisissez votre filière';
+  if (!f.level_id) e.level_id = 'Choisissez votre niveau';
+  const pw = validatePassword(f.password); if (pw) e.password = pw;
+  return e;
+}
+/** Place le focus sur le premier champ en erreur (lecteurs d'écran et clavier). */
+function focusFirstError() {
+  window.setTimeout(() => (document.querySelector('.field.has-error input, .field.has-error select') as HTMLElement | null)?.focus(), 0);
+}
+
+/** Champ piège invisible (les robots le remplissent, pas les personnes) : voir server/src/lib/antispam.ts. */
+function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <div className="hp-field" aria-hidden="true"><label>Ne pas remplir ce champ<input type="text" name="hp_check" tabIndex={-1} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} /></label></div>;
+}
+
+const CODE_MINUTES = 10;
+const RESEND_SECONDS = 60;
+/** Compte à rebours en secondes (bouton « Renvoyer le code » : un envoi par minute). */
+function useCountdown() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => { window.clearTimeout(t); };
+  }, [left]);
+  return [left, () => setLeft(RESEND_SECONDS)] as const;
+}
+const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6);
+function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={value} onChange={(e) => onChange(digits(e.target.value))} hint={`Valable ${CODE_MINUTES} minutes. Regardez aussi dans les courriers indésirables.`} />;
+}
+
+/** Saisie du code de confirmation reçu par e-mail (après l'inscription, ou depuis la page de connexion). */
+function VerifyCodeForm({ initialEmail, intro }: { initialEmail: string; intro?: string }) {
+  const [email, setEmail] = useState(initialEmail);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState(intro ?? '');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [left, restart] = useCountdown();
+  useEffect(() => { if (intro) restart(); }, []);   // un code vient d'être envoyé : renvoi possible dans une minute
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await api.post('/auth/verify-email', { email, code }); setDone(true); }
+    catch (err) { setError(errMsg(err)); setCode(''); } finally { setBusy(false); }
+  }
+  async function resend() {
+    setError(''); setInfo('');
+    try { const r = await api.post('/auth/resend-verification', { email }); setInfo(r.message); restart(); } catch (err) { setError(errMsg(err)); }
+  }
+  if (done) {
+    return (
+      <>
+        <h2>Adresse confirmée</h2>
+        <div className="alert success" role="status" style={{ margin: '16px 0' }}>Votre compte est activé. Vous pouvez vous connecter.</div>
+        <Link className="btn btn-primary btn-lg" to="/connexion">Se connecter</Link>
+      </>
+    );
+  }
+  return (
+    <>
+      <h2>Confirmez votre adresse e-mail</h2>
+      <p className="muted" style={{ marginBottom: 16 }}>Saisissez le code à 6 chiffres que nous venons de vous envoyer.</p>
+      <form className="stack" onSubmit={submit} noValidate>
+        {info && <div className="alert info" role="status">{info}</div>}
+        {error && <div className="alert error" role="alert">{error}</div>}
+        <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <CodeField value={code} onChange={setCode} />
+        <Button type="submit" variant="primary" size="lg" loading={busy} disabled={code.length !== 6 || !email}>Confirmer</Button>
+        <div className="row spread small">
+          <Button type="button" size="sm" onClick={resend} disabled={left > 0 || !email}>{left > 0 ? `Renvoyer le code (${left} s)` : 'Renvoyer le code'}</Button>
+          <Link to="/connexion">Retour à la connexion</Link>
+        </div>
+      </form>
+    </>
+  );
+}
+
+export function LoginPage() {
+  const { refresh } = useAuth();
+  const nav = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [unverified, setUnverified] = useState(false);
+  const [resent, setResent] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const local: Record<string, string> = {};
+    const em = validateEmail(email); if (em) local.email = em;
+    if (!password) local.password = 'Saisissez votre mot de passe';
+    setFieldErr(local);
+    if (Object.keys(local).length) { setError(''); focusFirstError(); return; }
+    setBusy(true); setError(''); setUnverified(false); setResent('');
+    try {
+      const r = await api.post('/auth/login', { email, password });
+      await refresh();
+      nav(r.mfa ? '/mfa' : '/', { replace: true });
+    } catch (err) { setError(errMsg(err)); setUnverified(err instanceof ApiError && err.code === 'email_not_verified'); } finally { setBusy(false); }
+  }
+  async function resend() {
+    setResent('');
+    try { const r = await api.post('/auth/resend-verification', { email }); setResent(r.message); } catch (err) { setResent(errMsg(err)); }
+  }
+
+  return (
+    <AuthShell>
+      <h2>Connexion</h2>
+      <p className="muted" style={{ marginBottom: 24 }}>Accédez à votre espace UniConnect.</p>
+      <form className="stack" onSubmit={submit} noValidate>
+        {error && <div className="alert error" role="alert">{error}</div>}
+        {unverified && <div className="row wrap small"><Link className="btn btn-primary btn-sm" to={`/confirmer-email?email=${encodeURIComponent(email)}`}>Saisir mon code de confirmation</Link><Button type="button" size="sm" onClick={resend}>Renvoyer le code</Button>{resent && <span className="muted" role="status">{resent}</span>}</div>}
+        <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} />
+        <TextField label="Mot de passe" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErr.password} />
+        <Button type="submit" variant="primary" size="lg" loading={busy}>Se connecter</Button>
+        <div className="small"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></div>
+      </form>
+      <div className="auth-cta"><span className="muted small">Première visite ?</span><Link className="btn btn-secondary btn-lg" to="/inscription">Créer un compte étudiant</Link></div>
+    </AuthShell>
+  );
+}
+
+export function RegisterPage() {
+  const { refresh } = useAuth();
+  const nav = useNavigate();
+  const refs = useQuery({ queryKey: ['public-refs'], queryFn: () => api.get('/auth/public-refs').catch(() => null) });
+  const [f, setF] = useState({ first_name: '', last_name: '', email: '', matricule: '', password: '', program_id: '', level_id: '', group_id: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [hp, setHp] = useState('');
+  const shownAt = useRef(Date.now());
+  const set = (k: string) => (e: React.ChangeEvent<any>) => setF({ ...f, [k]: e.target.value });
+  const groups = (refs.data?.groups ?? []).filter((g: any) => String(g.program_id) === f.program_id && String(g.level_id) === f.level_id);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const local = validateRegistration(f);
+    if (Object.keys(local).length) { setErrors(local); setError('Corrigez les champs signalés.'); focusFirstError(); return; }
+    setBusy(true); setError(''); setErrors({});
+    try {
+      const r = await api.post('/auth/register', { ...f, program_id: Number(f.program_id), level_id: Number(f.level_id), group_id: f.group_id ? Number(f.group_id) : null, hp_check: hp, _ts: shownAt.current });
+      if (r?.pending) { setPending(r.message); return; }
+      await refresh();
+      nav('/', { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError) { setErrors(err.fields); focusFirstError(); }
+      setError(errMsg(err));
+    } finally { setBusy(false); }
+  }
+
+  if (pending) {
+    return (
+      <AuthShell>
+        <VerifyCodeForm initialEmail={f.email.trim().toLowerCase()} intro={pending} />
+        <p className="small muted" style={{ marginTop: 16 }}>Sans confirmation sous 3 jours, l’inscription est annulée et vous pourrez recommencer.</p>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell>
+      <h2>Créer un compte étudiant</h2>
+      <p className="muted" style={{ marginBottom: 20 }}>Les comptes enseignants et administratifs sont créés par l’université.</p>
+      <form className="stack" onSubmit={submit} noValidate>
+        {error && <div className="alert error" role="alert">{error}</div>}
+        <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
+          <TextField label="Prénom" required value={f.first_name} onChange={set('first_name')} error={errors.first_name} />
+          <TextField label="Nom" required value={f.last_name} onChange={set('last_name')} error={errors.last_name} />
+        </div>
+        <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={f.email} onChange={set('email')} error={errors.email} />
+        <TextField label="Matricule" required value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur votre carte d’étudiant" />
+        <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
+          <Field label="Filière" error={errors.program_id}>{(id, a) => (
+            <select id={id} className="select" {...a} required value={f.program_id} onChange={set('program_id')}>
+              <option value="">Choisir…</option>{(refs.data?.programs ?? []).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>)}</Field>
+          <Field label="Niveau" error={errors.level_id}>{(id, a) => (
+            <select id={id} className="select" {...a} required value={f.level_id} onChange={set('level_id')}>
+              <option value="">Choisir…</option>{(refs.data?.levels ?? []).map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>)}</Field>
+        </div>
+        {groups.length > 0 && (
+          <Field label="Groupe">{(id, a) => (
+            <select id={id} className="select" {...a} value={f.group_id} onChange={set('group_id')}>
+              <option value="">Je ne sais pas encore</option>{groups.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>)}</Field>
+        )}
+        <TextField label="Mot de passe" type="password" autoComplete="new-password" required value={f.password} onChange={set('password')} error={errors.password} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
+        <Honeypot value={hp} onChange={setHp} />
+        <Button type="submit" variant="primary" size="lg" loading={busy}>Créer mon compte</Button>
+        <p className="small muted">En créant un compte, vous acceptez les <Link to="/conditions">conditions d’utilisation</Link> et reconnaissez avoir lu la <Link to="/confidentialite">politique de confidentialité</Link>.</p>
+        <p className="small muted">Déjà inscrit ? <Link to="/connexion">Se connecter</Link></p>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function ForgotPage({ startAtCode = false }: { startAtCode?: boolean }) {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [step, setStep] = useState<'email' | 'code'>(startAtCode ? 'code' : 'email');
+  const [info, setInfo] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [left, restart] = useCountdown();
+  const [hp, setHp] = useState('');
+  const [emailErr, setEmailErr] = useState('');
+  async function request(e?: FormEvent) {
+    e?.preventDefault();
+    const em = validateEmail(email); setEmailErr(em ?? ''); if (em) { focusFirstError(); return; }
+    setBusy(true); setError('');
+    try { const r = await api.post('/auth/forgot', { email, hp_check: hp }); setInfo(r.message); setStep('code'); restart(); }
+    catch (err) { setError(errMsg(err)); } finally { setBusy(false); }
+  }
+  async function reset(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await api.post('/auth/reset', { email, code, password }); nav('/connexion', { replace: true }); }
+    catch (err) { setError(err instanceof ApiError && err.fields.password ? err.fields.password : errMsg(err)); } finally { setBusy(false); }
+  }
+  return (
+    <AuthShell>
+      <h2>Mot de passe oublié</h2>
+      {step === 'email' ? (
+        <>
+          <p className="muted" style={{ marginBottom: 24 }}>Nous vous enverrons un code à 6 chiffres, valable {CODE_MINUTES} minutes.</p>
+          <form className="stack" onSubmit={request} noValidate>
+            {error && <div className="alert error" role="alert">{error}</div>}
+            <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={emailErr || undefined} />
+            <Honeypot value={hp} onChange={setHp} />
+            <Button type="submit" variant="primary" size="lg" loading={busy}>Recevoir un code</Button>
+            <p className="small"><Button type="button" size="sm" onClick={() => setStep('code')} disabled={!email}>J’ai déjà un code</Button></p>
+          </form>
+        </>
+      ) : (
+        <form className="stack" onSubmit={reset} style={{ marginTop: 16 }}>
+          {info && <div className="alert info" role="status">{info}</div>}
+          {error && <div className="alert error" role="alert">{error}</div>}
+          <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <CodeField value={code} onChange={setCode} />
+          <TextField label="Nouveau mot de passe" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
+          <Button type="submit" variant="primary" size="lg" loading={busy} disabled={code.length !== 6 || !password || !email}>Changer mon mot de passe</Button>
+          <div className="row spread small"><Button type="button" size="sm" onClick={() => request()} disabled={left > 0 || !email || busy}>{left > 0 ? `Renvoyer le code (${left} s)` : 'Renvoyer le code'}</Button></div>
+        </form>
+      )}
+      <p className="small" style={{ marginTop: 20 }}><Link to="/connexion">← Retour à la connexion</Link></p>
+    </AuthShell>
+  );
+}
+
+/** Ancienne adresse des liens de réinitialisation : ouvre directement la saisie du code. */
+export function ResetPage() { return <ForgotPage startAtCode />; }
+
+/** Double authentification : enrôlement (QR + secret) puis saisie du code à 6 chiffres. */
+export function MfaPage() {
+  const { me, refresh, logout } = useAuth();
+  const nav = useNavigate();
+  const enroll = !me?.mfa.enabled;
+  const [setup, setSetup] = useState<{ secret: string; qrSvg: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (enroll) api.post('/auth/mfa/setup').then(setSetup).catch((e) => setError(errMsg(e))); }, [enroll]);
+  useEffect(() => { if (me?.mfa.verified || (me && !me.mfa.required)) nav('/', { replace: true }); }, [me, nav]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await api.post('/auth/mfa/verify', { code }); await refresh(); nav('/', { replace: true }); }
+    catch (err) { setError(errMsg(err)); setCode(''); } finally { setBusy(false); }
+  }
+
+  return (
+    <AuthShell>
+      <h2>{enroll ? 'Activer la double authentification' : 'Vérification en deux étapes'}</h2>
+      <p className="muted" style={{ marginBottom: 20 }}>
+        {enroll ? 'Votre rôle exige une double authentification. Scannez ce QR code avec une application d’authentification (Google Authenticator, Authy, 1Password…).' : 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.'}
+      </p>
+      {enroll && setup && (
+        <div className="stack" style={{ marginBottom: 18, alignItems: 'center' }}>
+          <div style={{ width: 176, height: 176, background: '#fff', padding: 8, borderRadius: 12, border: '1px solid var(--border)' }} dangerouslySetInnerHTML={{ __html: setup.qrSvg }} />
+          <details className="small muted"><summary style={{ cursor: 'pointer' }}>Saisie manuelle</summary><code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></details>
+        </div>
+      )}
+      <form className="stack" onSubmit={submit}>
+        {error && <div className="alert error" role="alert">{error}</div>}
+        <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.4em', fontSize: '1.2rem', textAlign: 'center' }} autoFocus />
+        <Button type="submit" variant="primary" size="lg" loading={busy} disabled={code.length !== 6}>{enroll ? 'Activer et continuer' : 'Vérifier'}</Button>
+        <Button variant="ghost" onClick={() => logout().then(() => nav('/connexion'))}>Annuler et se déconnecter</Button>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function ConfirmEmailPage() {
+  const [params] = useSearchParams();
+  return <AuthShell><VerifyCodeForm initialEmail={params.get('email') ?? ''} /></AuthShell>;
+}
