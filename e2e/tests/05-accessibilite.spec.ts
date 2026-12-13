@@ -9,6 +9,8 @@ const PRIVATE = ['/', '/learn', '/planning', '/chat', '/campus', '/assistant', '
 
 async function scan(page: import('@playwright/test').Page, label: string) {
   await page.waitForTimeout(900);
+  // Les éléments qui apparaissent en cascade sont encore semi-transparents : axe mesurerait un faux contraste. On attend la fin des animations finies.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length} — ${v.help} → ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`);

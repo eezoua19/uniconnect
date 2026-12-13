@@ -153,7 +153,7 @@ function until(iso: string) {
   if (min < 0) return 'maintenant';
   if (min < 60) return `dans ${Math.max(min, 1)} min`;
   if (min < 360) return `dans ${Math.round(min / 60)} h`;
-  const day = (t: number) => new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Africa/Abidjan' });
+  const day = (t: number) => fmtDate(new Date(t).toISOString(), { year: 'numeric', month: 'numeric', day: 'numeric' });   // formateur mis en cache (api.ts)
   if (day(Date.parse(iso)) === day(Date.now())) return `aujourd’hui à ${fmtTime(iso)}`;
   if (day(Date.parse(iso)) === day(Date.now() + 86_400_000)) return `demain à ${fmtTime(iso)}`;
   return `${fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })} à ${fmtTime(iso)}`;

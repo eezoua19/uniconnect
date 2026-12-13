@@ -1,5 +1,5 @@
 import { LegalLinks } from '../components/LegalLinks';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useIsFetching, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { api, qs, relative } from '../lib/api';
@@ -142,7 +142,7 @@ export function Shell() {
   const chatUnread = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get('/dashboard'), select: (d: any) => d.unreadMessages as number, enabled: can('chat.use'), refetchInterval: 60_000 });
 
   // L'indicateur de page active glisse d'un lien à l'autre (position mesurée, recalculée à chaque changement de page, de groupe ou de taille)
-  useLayoutEffect(() => {
+  useEffect(() => {
     const place = () => {
       const nav = navRef.current, ind = indRef.current;
       const link = nav?.querySelector<HTMLElement>('.nav-link.active');
@@ -151,10 +151,13 @@ export function Shell() {
       ind.style.setProperty('--ny', `${link.offsetTop + (link.offsetHeight - 22) / 2}px`);
       ind.style.setProperty('--no', '1');
     };
-    place();
-    const t = window.setTimeout(place, 360);   // après l'animation de repli des groupes
+    // Mesure APRÈS le premier affichage : la lire plus tôt obligerait le navigateur à calculer toute la mise en page d'un coup
+    // (mesuré : 200 ms de blocage sur un téléphone modeste). Un second passage suit l'animation de repli des groupes.
+    const ric = (window as any).requestIdleCallback as undefined | ((f: () => void, o?: { timeout: number }) => number);
+    const idle = ric ? ric(place, { timeout: 1500 }) : window.setTimeout(place, 150);
+    const t = window.setTimeout(place, 420);
     window.addEventListener('resize', place);
-    return () => { window.clearTimeout(t); window.removeEventListener('resize', place); };
+    return () => { if (ric) (window as any).cancelIdleCallback?.(idle); else window.clearTimeout(idle); window.clearTimeout(t); window.removeEventListener('resize', place); };
   }, [loc.pathname, closed, me?.primaryRole]);
 
   // Barre d'accès rapide sur téléphone : les quatre pages les plus utiles pour ce rôle, puis « Menu »

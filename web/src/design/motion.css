@@ -32,7 +32,6 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .btn { transition: background var(--dur-fast), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast); }
 .btn-primary:hover { transform: translateY(-1px); }
 .btn:active, .btn-primary:active { transform: translateY(0) scale(0.98); }
-.card.interactive, .stat-tile { will-change: transform; }
 .list-row.clickable { transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-out); }
 .list-row.clickable:hover { transform: translateX(3px); }
 .tab { transition: color var(--dur-fast), border-color var(--dur-base) var(--ease-out), background var(--dur-fast); }

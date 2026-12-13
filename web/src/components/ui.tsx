@@ -70,21 +70,24 @@ export function reducedMotion() {
   return typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce');
 }
 export function CountUp({ value, duration = 700 }: { value: number; duration?: number }) {
-  const [n, setN] = useState(() => (reducedMotion() ? value : 0));
-  const shown = useRef(n);
+  // Le texte est écrit directement dans le nœud à chaque image : aucun nouveau rendu React (sur un téléphone modeste, 40 rendus bloquaient l'écran)
+  const el = useRef<HTMLSpanElement>(null);
+  const shown = useRef(reducedMotion() ? value : 0);
   useEffect(() => {
-    if (reducedMotion() || value === shown.current) { shown.current = value; setN(value); return; }
+    const node = el.current;
+    if (!node) return;
+    if (reducedMotion() || value === shown.current) { shown.current = value; node.textContent = String(value); return; }
     const from = shown.current; const t0 = performance.now(); let raf = 0;
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / duration);
-      const v = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
-      shown.current = v; setN(v);
+      shown.current = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
+      node.textContent = String(shown.current);
       if (k < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); };
   }, [value, duration]);
-  return <><span aria-hidden="true" className="tnum">{n}</span><span className="sr-only">{value}</span></>;
+  return <><span ref={el} aria-hidden="true" className="tnum">{reducedMotion() ? value : 0}</span><span className="sr-only">{value}</span></>;
 }
 
 // ───── Modale accessible (piège de focus + Échap) ─────
