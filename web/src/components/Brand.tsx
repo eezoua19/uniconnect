@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { accentCss, accentProblem } from '../lib/accent';
 
 /** Logo de l'établissement : image personnalisée par le Super Administrateur, sinon le motif d'origine (deux anneaux). */
 export function useBrand() {
@@ -31,5 +32,18 @@ export function BrandSync() {
       set('apple-touch-icon', '/icons/apple-touch-icon.png');
     }
   }, [data?.custom, data?.version]);
+  return null;
+}
+
+/** Couleur principale choisie par le Super Administrateur : appliquée partout (connexion comprise), uniquement si elle respecte les contrastes. */
+export function AccentSync() {
+  const { data } = useQuery({ queryKey: ['theme'], queryFn: () => api.get('/site/theme') as Promise<{ accent: string | null }>, staleTime: 5 * 60_000, retry: false });
+  useEffect(() => {
+    let el = document.getElementById('uc-accent') as HTMLStyleElement | null;
+    const accent = data?.accent && !accentProblem(data.accent) ? data.accent : null;
+    if (!accent) { el?.remove(); return; }
+    if (!el) { el = document.createElement('style'); el.id = 'uc-accent'; document.head.appendChild(el); }
+    el.textContent = accentCss(accent);
+  }, [data?.accent]);
   return null;
 }

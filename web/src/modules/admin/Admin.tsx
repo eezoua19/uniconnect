@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs, fmtDateTime, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { roleLabel } from '../../app/Shell';
-import { Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, SortTh, Tabs, TextField, errMsg, useToast, type Sort } from '../../components/ui';
 import { ImportRoster } from './ImportRoster';
 import { I } from '../../components/icons';
 import { CopilotPanel } from './Copilot';
@@ -80,13 +80,18 @@ function Users() {
   const [q, setQ] = useState(''); const [role, setRole] = useState(''); const [status, setStatus] = useState(''); const [creating, setCreating] = useState(false); const [importing, setImporting] = useState(false);
   const list = useQuery({ queryKey: ['admin-users', q, role, status], queryFn: () => api.get(`/admin/users${qs({ q, role, status })}`), placeholderData: (p) => p });
   const [detail, setDetail] = useState<number | null>(null);
+  const [sort, setSort] = useState<Sort>({ k: 'name', dir: 1 });
+  const users = useMemo(() => {
+    const val = (u: any) => (sort.k === 'name' ? `${u.last_name} ${u.first_name}`.toLowerCase() : sort.k === 'program' ? `${u.program ?? ''} ${u.level ?? ''}`.toLowerCase() : sort.k === 'seen' ? (u.last_seen_at ? Date.parse(u.last_seen_at) : 0) : u.status);
+    return [...(list.data?.users ?? [])].sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * sort.dir);
+  }, [list.data, sort]);
   const setS = useMutation({ mutationFn: (v: { id: number; status: string }) => api.post(`/admin/users/${v.id}/status`, { status: v.status }), onSuccess: () => { toast('Statut du compte mis à jour', 'success'); qc.invalidateQueries({ queryKey: ['admin-users'] }); }, onError: (e) => toast(errMsg(e), 'error') });
   return (
     <div className="stack">
       <div className="row wrap spread"><div className="row wrap"><input className="input" style={{ width: 260 }} placeholder="Nom, e-mail, matricule…" aria-label="Rechercher un utilisateur" value={q} onChange={(e) => setQ(e.target.value)} /><select className="select" style={{ width: 190 }} aria-label="Rôle" value={role} onChange={(e) => setRole(e.target.value)}><option value="">Tous les rôles</option>{['student', 'teacher', 'officer', 'admin', 'superadmin'].map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select><select className="select" style={{ width: 150 }} aria-label="Statut" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tous statuts</option><option value="active">Actifs</option><option value="suspended">Suspendus</option></select></div>{can('users.manage') && <Button onClick={() => setImporting(true)}><I.upload /> Importer les inscriptions (CSV)</Button>}{can('users.manage') && <Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un compte</Button>}</div>
       {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : (
-        <><div className="table-wrap"><table className="table"><thead><tr><th>Nom</th><th>Rôles</th><th>Filière</th><th>Dernière activité</th><th>Statut</th><th /></tr></thead>
-          <tbody>{list.data.users.map((u: any) => <tr key={u.id}><td><strong>{u.last_name} {u.first_name}</strong><div className="small faint">{u.email}{u.matricule ? ` · ${u.matricule}` : ''}</div></td><td>{u.roles.map((r: string) => <Badge key={r} kind={r === 'superadmin' ? 'official' : r === 'admin' ? 'accent' : undefined}>{roleLabel(r)}</Badge>)} {u.mfa_enabled ? <span title="MFA activée" className="faint">🔐</span> : null}</td><td>{u.program ? `${u.program} ${u.level ?? ''}` : '—'}</td><td className="small muted">{u.last_seen_at ? relative(u.last_seen_at) : 'Jamais'}</td><td><Badge kind={u.status === 'active' ? 'success' : 'danger'} dot>{u.status === 'active' ? 'Actif' : 'Suspendu'}</Badge></td>
+        <><div className="table-wrap"><table className="table"><thead><tr><SortTh label="Nom" k="name" sort={sort} onSort={setSort} /><th>Rôles</th><SortTh label="Filière" k="program" sort={sort} onSort={setSort} /><SortTh label="Dernière activité" k="seen" sort={sort} onSort={setSort} /><SortTh label="Statut" k="status" sort={sort} onSort={setSort} /><th><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{users.map((u: any) => <tr key={u.id}><td><strong>{u.last_name} {u.first_name}</strong><div className="small faint">{u.email}{u.matricule ? ` · ${u.matricule}` : ''}</div></td><td>{u.roles.map((r: string) => <Badge key={r} kind={r === 'superadmin' ? 'official' : r === 'admin' ? 'accent' : undefined}>{roleLabel(r)}</Badge>)} {u.mfa_enabled ? <span title="Double authentification activée" className="faint"><I.lock size={14} aria-label="Double authentification activée" role="img" /></span> : null}</td><td>{u.program ? `${u.program} ${u.level ?? ''}` : '—'}</td><td className="small muted">{u.last_seen_at ? relative(u.last_seen_at) : 'Jamais'}</td><td><Badge kind={u.status === 'active' ? 'success' : 'danger'} dot>{u.status === 'active' ? 'Actif' : 'Suspendu'}</Badge></td>
             <td><div className="row" style={{ ['--gap' as any]: '4px' }}><Button size="sm" variant="ghost" onClick={() => setDetail(u.id)}>Détails</Button>{can('users.manage') && <Button size="sm" variant="ghost" onClick={() => setS.mutate({ id: u.id, status: u.status === 'active' ? 'suspended' : 'active' })}>{u.status === 'active' ? 'Suspendre' : u.status === 'pending' ? 'Activer' : 'Réactiver'}</Button>}</div></td></tr>)}</tbody></table></div><div className="small muted">{list.data.total} compte{list.data.total > 1 ? 's' : ''}</div></>)}
       {creating && <CreateUser run={run} onClose={() => setCreating(false)} />}
       {importing && <ImportRoster run={run} onClose={() => setImporting(false)} />}

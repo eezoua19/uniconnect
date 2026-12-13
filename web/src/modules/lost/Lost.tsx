@@ -27,7 +27,7 @@ export function LostHome() {
         <div className="segmented" role="group" aria-label="Type"><button aria-pressed={kind === ''} onClick={() => setKind('')}>Tous</button><button aria-pressed={kind === 'lost'} onClick={() => setKind('lost')}>Perdus</button><button aria-pressed={kind === 'found'} onClick={() => setKind('found')}>Trouvés</button></div>
         <select className="select" style={{ width: 200 }} aria-label="Catégorie" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Toutes catégories</option>{meta.data?.categories.map((c: string) => <option key={c}>{c}</option>)}</select>
       </div>
-      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucune déclaration" icon={<I.box size={36} />}>Rien ne correspond. Déclarez votre objet pour que la communauté puisse vous aider.</Empty> : (
+      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucune déclaration" icon={<I.box size={36} />} action={<Button variant="primary" onClick={() => setDeclaring(true)}><I.plus /> Déclarer un objet</Button>}>Rien ne correspond. Déclarez votre objet pour que la communauté puisse vous aider.</Empty> : (
         <div className="grid cols-3">
           {list.data.map((i: any) => (
             <Link to={`/trouve/${i.id}`} key={i.id} className="card interactive" style={{ color: 'inherit', textDecoration: 'none', padding: 0, overflow: 'hidden', opacity: i.hidden ? 0.5 : 1 }}>

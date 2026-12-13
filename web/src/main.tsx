@@ -7,6 +7,7 @@ import './design/base.css';
 import './design/components.css';
 import './design/shell.css';
 import './design/modules.css';
+import './design/motion.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +15,9 @@ import { BrowserRouter } from 'react-router';
 import { App } from './app/App';
 import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './components/ui';
+import { applyDisplay } from './lib/display';
+
+applyDisplay();   // thème, taille du texte, contraste et animations choisis par la personne : appliqués avant le premier affichage
 
 const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 20_000, refetchOnWindowFocus: false, retry: (n, e: any) => e?.status >= 500 && n < 2 } },

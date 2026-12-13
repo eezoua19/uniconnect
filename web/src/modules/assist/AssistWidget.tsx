@@ -414,7 +414,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
 
         {doc && (
           <div className="row small" style={{ margin: '0 12px 6px', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--mineral-100)', alignItems: 'center' }}>
-            <span aria-hidden>📎</span><span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Document : <strong>{doc.name}</strong>{doc.chars ? ` · ${doc.chars.toLocaleString('fr-FR')} caractères${doc.truncated ? ' (début seulement)' : ''}` : ''}</span>
+            <I.paperclip size={15} /><span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Document : <strong>{doc.name}</strong>{doc.chars ? ` · ${doc.chars.toLocaleString('fr-FR')} caractères${doc.truncated ? ' (début seulement)' : ''}` : ''}</span>
             <Button size="sm" variant="ghost" aria-label="Retirer le document de la conversation" onClick={() => void removeDoc()}>Retirer</Button>
           </div>)}
         <form className="row" onSubmit={submit} style={{ padding: '8px 12px', borderTop: '1px solid var(--border)' }}>

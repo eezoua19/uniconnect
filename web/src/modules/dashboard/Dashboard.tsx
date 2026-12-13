@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, fmtDate, fmtDateTime, fmtTime, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Badge, Empty, ErrorBox, Skeleton, PageHead } from '../../components/ui';
+import { Badge, CountUp, Empty, ErrorBox, Skeleton, PageHead } from '../../components/ui';
 import { I } from '../../components/icons';
 import { roleLabel } from '../../app/Shell';
 
@@ -25,7 +25,7 @@ const dayLabel = (iso: string) => fmtDate(iso, { weekday: 'long', day: 'numeric'
 export function Dashboard() {
   const { me, can } = useAuth();
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get('/dashboard') });
-  if (q.isLoading) return <div className="stack"><Skeleton h={60} w="50%" /><div className="grid cols-2"><Skeleton h={220} /><Skeleton h={220} /></div></div>;
+  if (q.isLoading) return <div className="stack" style={{ ['--gap' as any]: '28px' }} aria-busy="true" aria-label="Chargement du tableau de bord"><Skeleton h={64} w="46%" /><div className="grid cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={96} />)}</div><div className="grid cols-2"><Skeleton h={230} /><Skeleton h={230} /></div></div>;
   if (q.error) return <ErrorBox error={q.error} retry={() => q.refetch()} />;
   const d = q.data;
   const isStudent = me!.roles.includes('student');
@@ -38,13 +38,14 @@ export function Dashboard() {
 
       {isStudent && (
         <>
-          <div className="grid cols-4">
+          <Focus d={d} />
+          <div className="grid cols-4 stagger">
             <Stat label="Notifications" value={d.notifications} onClick={() => window.dispatchEvent(new Event('uc:open-notifications'))} />
             <Stat label="Messages non lus" value={d.unreadMessages} to="/chat" />
             <Stat label="Devoirs à rendre" value={d.dueAssignments.filter((a: any) => !a.status).length} to="/learn/devoirs" warn />
             <Stat label="Prochains événements" value={d.events.length} to="/evenements" />
           </div>
-          <div className="grid cols-2">
+          <div className="grid cols-2 stagger">
             <Block title="Prochains cours" to="/planning" empty={!d.nextClasses.length}>
               <div className="divider-list">{d.nextClasses.map((c: any, i: number) => (
                 <div className="list-row" key={i}>
@@ -146,12 +147,49 @@ export function Dashboard() {
   );
 }
 
+/** « Dans 25 min », « dans 3 h », « demain à 08:00 », « ven. 27 nov. à 08:00 » : tout vient de l'heure réelle de l'événement. */
+function until(iso: string) {
+  const min = Math.round((Date.parse(iso) - Date.now()) / 60000);
+  if (min < 0) return 'maintenant';
+  if (min < 60) return `dans ${Math.max(min, 1)} min`;
+  if (min < 360) return `dans ${Math.round(min / 60)} h`;
+  const day = (t: number) => new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Africa/Abidjan' });
+  if (day(Date.parse(iso)) === day(Date.now())) return `aujourd’hui à ${fmtTime(iso)}`;
+  if (day(Date.parse(iso)) === day(Date.now() + 86_400_000)) return `demain à ${fmtTime(iso)}`;
+  return `${fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })} à ${fmtTime(iso)}`;
+}
+
+/** L'essentiel du moment, calculé uniquement sur les données réelles : prochain cours, devoir le plus proche non rendu, messages non lus. */
+function Focus({ d }: { d: any }) {
+  const cls = d.nextClasses?.[0];
+  const todo = [...(d.dueAssignments ?? [])].filter((a: any) => !a.status).sort((a: any, b: any) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const urgent = todo && Date.parse(todo.due_at) - Date.now() < 24 * 3600_000;
+  const items = [
+    cls && { key: 'c', to: '/planning', tone: cls.kind === 'EXAMEN' ? 'danger' : 'accent', icon: <I.calendar size={18} />, label: cls.kind === 'EXAMEN' ? 'Examen' : 'Prochain cours', text: cls.subject, when: `${until(cls.starts_at)}${cls.room ? ` · ${cls.room}` : ''}` },
+    todo && { key: 't', to: `/learn/devoirs/${todo.id}`, tone: urgent ? 'danger' : 'warning', icon: <I.clock size={18} />, label: 'À rendre', text: todo.title, when: until(todo.due_at) },
+    d.unreadMessages > 0 && { key: 'm', to: '/chat', tone: 'accent', icon: <I.chat size={18} />, label: 'Messagerie', text: `${d.unreadMessages} message${d.unreadMessages > 1 ? 's' : ''} non lu${d.unreadMessages > 1 ? 's' : ''}`, when: 'à lire' },
+  ].filter(Boolean) as { key: string; to: string; tone: string; icon: React.ReactNode; label: string; text: string; when: string }[];
+  return (
+    <section aria-label="À faire maintenant" className="focus">
+      <h2 className="focus-title">À faire maintenant</h2>
+      {items.length === 0
+        ? <div className="focus-empty"><I.check size={18} /> Rien d’urgent : ni cours imminent, ni devoir à rendre, ni message en attente.</div>
+        : <div className="focus-grid stagger">{items.map((it) => (
+            <Link key={it.key} to={it.to} className={`focus-item tone-${it.tone}`}>
+              <span className="focus-ico">{it.icon}</span>
+              <span className="focus-body"><span className="eyebrow">{it.label}</span><strong>{it.text}</strong><span className="small muted">{it.when}</span></span>
+              <I.chevR size={16} className="focus-go" />
+            </Link>))}</div>}
+    </section>
+  );
+}
+
 /** Tuile de chiffre : toujours cliquable et toujours utile (un lien vers la page elle-même n'aurait aucun effet). */
 function Stat({ label, value, to, onClick, warn }: { label: string; value: number; to?: string; onClick?: () => void; warn?: boolean }) {
   const inner = (
     <>
       <span className="eyebrow">{label}</span>
-      <span className={`stat-value ${warn && value > 0 ? 'is-warn' : ''}`}>{value}</span>
+      <span className={`stat-value ${warn && value > 0 ? 'is-warn' : ''}`}><CountUp value={value} /></span>
     </>
   );
   if (onClick) return <button type="button" className="card stat-tile" onClick={onClick}>{inner}</button>;

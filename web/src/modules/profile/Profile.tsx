@@ -6,7 +6,8 @@ import { useAuth } from '../../lib/auth';
 import { roleLabel } from '../../app/Shell';
 import { Avatar, Badge, Button, ErrorBox, Field, FilePicker, ListSkeleton, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
-import { mascotEnabled, setMascotEnabled } from '../assist/Mascot';
+import { setTheme, setDisplay, useDisplay, type Theme } from '../../lib/display';
+import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
 import { flushQueue, getBundle, getQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
 import { disablePush, enablePush, needsInstallOnIos, pushState, type PushState } from '../../lib/push';
 
@@ -49,6 +50,7 @@ function ProfileTab() {
   const [f, setF] = useState({ first_name: u.first_name, last_name: u.last_name, bio: u.bio ?? '', phone: u.phone ?? '', show_online: !!u.show_online });
   const [photo, setPhoto] = useState<File | null>(null);
   const [mascotOn, setMascotOn] = useState(mascotEnabled);
+  const [skin, setSkin] = useState<Skin>(mascotSkin);
   const save = useMutation({
     mutationFn: async () => { const up = photo ? await api.upload(photo, 'avatar') : null; return api.patch('/auth/profile', { ...f, ...(up ? { avatar_file_id: up.id } : {}) }); },
     onSuccess: () => { toast('Profil enregistré', 'success'); setPhoto(null); refresh(); }, onError: (e) => toast(errMsg(e), 'error'),
@@ -62,10 +64,21 @@ function ProfileTab() {
       <TextField label="Téléphone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint="Visible uniquement par l’administration, jamais par les autres utilisateurs" />
       <label className="field"><span className="label">Présentation</span><textarea className="textarea" maxLength={500} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={mascotOn} onChange={(e) => { setMascotOn(e.target.checked); setMascotEnabled(e.target.checked); }} /> Mascotte animée « Uni » (se promène sur la page ; elle s’immobilise si vous réduisez les animations)</label>
+      <fieldset className="skin-picker">
+        <legend>Aspect d’Uni</legend>
+        <div className="skin-options">{SKINS.map((k) => (
+          <label className="skin-opt" key={k.id} data-skin={k.id}>
+            <input type="radio" name="uni-skin" value={k.id} checked={skin === k.id} onChange={() => { setSkin(k.id); setMascotSkin(k.id); }} />
+            <UniFigure skin={k.id} size={44} /><span>{k.label}</span>
+          </label>))}
+        </div>
+        <p className="small faint" style={{ margin: 0 }}>Choix personnel, conservé sur cet appareil. Il change aussi la mascotte qui se promène sur la page.</p>
+      </fieldset>
       <label className="check"><input type="checkbox" checked={f.show_online} onChange={(e) => setF({ ...f, show_online: e.target.checked })} /> Afficher mon statut « en ligne » dans la messagerie</label>
       <div className="row wrap"><FilePicker onPick={setPhoto} accept=".png,.jpg,.jpeg,.webp" label="Changer ma photo" /></div>
       <div className="row"><Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>Enregistrer</Button><Button variant="ghost" onClick={() => api.post('/auth/onboarding', { done: false }).then(() => refresh())}>Revoir la visite guidée</Button></div>
     </div>
+    <DisplayCard />
     </div>
   );
 }
@@ -162,6 +175,35 @@ function PushCard() {
           <span className="small faint" role="status">{state === 'on' ? 'Activées sur cet appareil.' : 'Désactivées sur cet appareil.'}</span>
         </div>)}
       <p className="small faint">Vous recevez les mêmes notifications que dans l’application, selon les catégories choisies ci-dessous. Sur l’écran verrouillé, les messages, demandes et alertes de sécurité n’affichent que le titre. L’activation est propre à l’appareil et se retire à la déconnexion.</p>
+    </div>
+  );
+}
+
+/** Réglages d'affichage personnels (thème, taille du texte, contraste, animations) : conservés sur cet appareil, appliqués tout de suite. */
+function DisplayCard() {
+  const d = useDisplay();
+  return (
+    <div className="card stack" id="affichage">
+      <h4>Affichage</h4>
+      <div className="grid cols-2" style={{ ['--gap' as any]: '14px' }}>
+        <Field label="Thème">{(id) => (
+          <select id={id} className="select" value={d.theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+            <option value="system">Automatique (suit votre appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option>
+          </select>)}</Field>
+        <Field label="Taille du texte">{(id) => (
+          <select id={id} className="select" value={d.size} onChange={(e) => setDisplay({ size: e.target.value as any })}>
+            <option value="normal">Normale</option><option value="large">Grande (+12 %)</option><option value="xlarge">Très grande (+25 %)</option>
+          </select>)}</Field>
+        <Field label="Contraste">{(id) => (
+          <select id={id} className="select" value={d.contrast} onChange={(e) => setDisplay({ contrast: e.target.value as any })}>
+            <option value="normal">Normal</option><option value="high">Renforcé (textes plus foncés, bordures marquées)</option>
+          </select>)}</Field>
+        <Field label="Animations">{(id) => (
+          <select id={id} className="select" value={d.motion} onChange={(e) => setDisplay({ motion: e.target.value as any })}>
+            <option value="auto">Normales (suivent les réglages de votre appareil)</option><option value="reduce">Réduites au minimum</option>
+          </select>)}</Field>
+      </div>
+      <p className="small faint" style={{ margin: 0 }}>Ces choix restent sur cet appareil et ne sont jamais envoyés au serveur.</p>
     </div>
   );
 }

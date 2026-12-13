@@ -6,7 +6,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 
 | Contrôle | Résultat |
 |---|---|
-| `npm test` | **369 tests : 360 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
+| `npm test` | **376 tests : 367 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
 | `npm run typecheck` (serveur, tests inclus + interface) | **0 erreur** |
 | `npm run build` (interface) | réussi — bundle principal 405 kB (**126 kB gzip**), modules chargés à la demande |
 | `node scripts/check-contrast.mjs` | **18 paires de couleurs sur 18 ≥ 4,5:1** (WCAG AA) |
@@ -35,7 +35,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 | `seed.test.ts` | 2 | jeu de démonstration réexécutable avec un compte réel présent ; refus en production |
 | `test-perf/perf.test.ts` | 9 | latences sous charge, débit, écritures concurrentes, courses sur renvoi simultané, plans d'exécution (index) |
 
-### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 97 tests, ≈ 8 min
+### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 114 tests, ≈ 15 min
 
 Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'application compilée, branchée sur une **base temporaire neuve** avec les données de démonstration (`e2e/start-server.mjs`, port 4101 ; jamais votre base). Aucune relance automatique : un test intermittent apparaît comme un échec.
 
@@ -188,6 +188,17 @@ Notifications intelligentes (priorité, push, e-mail groupé, plage de silence, 
 | Défaut trouvé par les tests, corrigé | un modèle de texte `{constructor}` affichait du code interne (propriété héritée) |
 | Autres corrections | la documentation d'API comptait 7 routes d'automatisation comme publiques (permission posée par `router.use`) : la permission est maintenant posée route par route ; `check:prod` retournait un code d'erreur à cause d'un nettoyage de fichier sous Windows |
 | Chaîne complète | typecheck 0 erreur ; 369 tests serveur ; 97 tests e2e ; `npm audit` 0 vulnérabilité ; `check:prod` sans violation |
+
+## 6 quinquies. Refonte de l'interface et animations (13/12/2026)
+
+Barre latérale repliable avec indicateur qui glisse, barre d'accès rapide sur téléphone, « À faire maintenant » (données réelles), cartes de cours avec progression réelle, chiffres qui montent, thème en cercle, réglages d'affichage (thème automatique, taille du texte, contraste renforcé, animations réduites), couleur principale configurable avec contrôle de contraste, tableaux triables à en-tête fixe, états vides avec action, mot de passe affichable, illustration animée de la page de connexion, styles d'impression. Détail dans [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+
+| Vérification | Résultat |
+|---|---|
+| `ui.test.ts` (7 tests serveur) | règles de contraste, API de la couleur principale (droits, refus, valeur invalide jamais servie), progression des cours par étudiant |
+| `22-interface.spec.ts` (12 parcours Chrome), `21-mascotte-aspect.spec.ts` (5) | mot de passe, « À faire », chiffres, barre latérale, téléphone, thème, réglages, animations réduites, couleur appliquée à la connexion, tri |
+| Régression trouvée par les tests puis corrigée | une animation d'entrée gardant son état final créait un contexte d'empilement permanent : les fenêtres modales passaient **sous** la barre du haut. Corrigé (`backwards`) |
+| Autres | l'ordre de tabulation de la connexion compte désormais le bouton « afficher » ; les mesures de position des tests tiennent compte de l'animation |
 
 ## 7. Relancer
 

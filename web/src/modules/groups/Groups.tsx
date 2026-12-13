@@ -18,7 +18,7 @@ export function GroupsHome() {
       <PageHead eyebrow="UniGroup" title="Groupes de travail" subtitle="Organisez vos projets : tâches, fichiers et échanges au même endroit."
         actions={<Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un groupe</Button>} />
       <Tabs value={scope} onChange={setScope} items={[{ id: 'mine', label: 'Mes groupes' }, { id: 'public', label: 'Groupes publics' }]} />
-      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title={scope === 'mine' ? 'Vous n’êtes dans aucun groupe' : 'Aucun groupe public'} icon={<I.users size={36} />}>Créez un groupe pour votre prochain projet et invitez vos camarades.</Empty> : (
+      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title={scope === 'mine' ? 'Vous n’êtes dans aucun groupe' : 'Aucun groupe public'} icon={<I.users size={36} />} action={<Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un groupe</Button>}>Créez un groupe pour votre prochain projet et invitez vos camarades.</Empty> : (
         <div className="grid cols-3">{list.data.map((g: any) => (
           <Link key={g.id} to={`/groupes/${g.id}`} className="card interactive" style={{ color: 'inherit', textDecoration: 'none' }}>
             <div className="row spread" style={{ marginBottom: 6 }}><Badge kind={g.visibility === 'public' ? 'accent' : undefined}>{g.visibility === 'public' ? 'Public' : 'Privé'}</Badge>{g.my_status === 'invited' && <Badge kind="warning">Invitation</Badge>}</div>

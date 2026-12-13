@@ -44,7 +44,7 @@ const NotFoundPage = L(() => import('../modules/legal/NotFound'), 'NotFoundPage'
 import { Empty } from '../components/ui';
 import { CookieBanner } from '../components/CookieBanner';
 import { trackPage } from '../lib/consent';
-import { BrandMark, BrandSync } from '../components/Brand';
+import { AccentSync, BrandMark, BrandSync } from '../components/Brand';
 
 function Splash() {
   return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><div className="brand" style={{ color: 'var(--text)' }}><BrandMark />UniConnect</div></div>;
@@ -92,6 +92,7 @@ export function App() {
   return (
     <Suspense fallback={<Splash />}>
     <BrandSync />
+    <AccentSync />
     <PageEffects />
     <CookieBanner />
     <Routes>

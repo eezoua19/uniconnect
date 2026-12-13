@@ -18,7 +18,7 @@ const HOUR0 = 7, HOUR1 = 20;
 export function PlanningPage() {
   const { can, me } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState<'week' | 'day' | 'month' | 'list'>(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 'day' : 'week'));
+  const [view, setView] = useState<'week' | 'day' | 'month' | 'list'>(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 'list' : 'week'));
   const [cursor, setCursor] = useState(() => { const p = params.get('date'); return p ? new Date(p + 'T12:00:00') : new Date(); });
   const [editing, setEditing] = useState<any | null | 'new'>(null);
   const [importing, setImporting] = useState(false);
@@ -41,7 +41,7 @@ export function PlanningPage() {
     <div className="stack" style={{ ['--gap' as any]: '18px' }}>
       <PageHead eyebrow="UniPlanning" title="Emploi du temps" subtitle={me!.user.group_name ?? undefined}
         actions={<><a className="btn btn-secondary" data-uni="planning-actions" href="/api/planning/export.ics"><I.download /> Exporter (.ics)</a><Button onClick={() => window.print()}><I.file /> PDF</Button>{can('planning.manage') && <Button onClick={() => setImporting(true)}><I.upload /> Importer (CSV)</Button>}{can('planning.manage') && <Button variant="primary" onClick={() => setEditing('new')}><I.plus /> Créer un créneau</Button>}</>} />
-      <div className="row wrap spread">
+      <div className="row wrap spread tt-bar">
         <div className="row wrap" style={{ flex: '1 1 auto' }}>
           {view !== 'list' && <><Button icon variant="secondary" onClick={() => move(-1)} aria-label="Précédent"><I.chevL /></Button><Button variant="secondary" onClick={() => setCursor(new Date())}>Aujourd’hui</Button><Button icon variant="secondary" onClick={() => move(1)} aria-label="Suivant"><I.chevR /></Button></>}
           <h3 className="cap-first tt-title">{title}</h3>
@@ -85,7 +85,7 @@ function WeekGrid({ days, start, entries, onSelect }: { days: number; start: Dat
   const PX = 52;
   const today = ymd(new Date());
   return (
-    <div className="tt-wrap card" style={{ padding: 0 }}>
+    <div className="tt-wrap card" style={{ padding: 0 }} tabIndex={0} role="region" aria-label="Emploi du temps (défilable au clavier avec les flèches)">
       <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))`, minWidth: days === 1 ? 0 : 640 }}>
         <div />{Array.from({ length: days }, (_, i) => { const d = addDays(start, i); return <div key={i} className={ymd(d) === today ? 'today' : ''}><span className="eyebrow">{d.toLocaleDateString('fr-FR', { weekday: 'short' })}</span><strong>{d.getDate()}</strong></div>; })}
       </div>

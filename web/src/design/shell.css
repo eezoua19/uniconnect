@@ -97,15 +97,15 @@
 .mascot:hover .mc-flip { filter: drop-shadow(0 4px 9px rgba(20, 132, 122, 0.45)); }
 .mascot svg { display: block; overflow: visible; }
 .mc-shadow { fill: rgba(7, 15, 26, 0.16); }
-.mc-head { fill: var(--accent-500); stroke: #0E6F66; stroke-width: 1.4; }
-.mc-body { fill: var(--navy-900); stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.2; }
-.mc-limb { fill: var(--navy-900); stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.1; }
+.mc-head { fill: var(--mc-head, var(--accent-500)); stroke: var(--mc-head-line, #0E6F66); stroke-width: 1.4; }
+.mc-body { fill: var(--mc-outfit, var(--navy-900)); stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.2; }
+.mc-limb { fill: var(--mc-outfit, var(--navy-900)); stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.1; }
 .mc-hand, .mc-eye { fill: #fff; stroke: rgba(7, 15, 26, 0.18); stroke-width: 0.8; }
 .mc-shoe { fill: #fff; stroke: rgba(7, 15, 26, 0.35); stroke-width: 1; }
 .mc-pupil { fill: var(--navy-900); }
 .mc-mouth { fill: none; stroke: var(--navy-900); stroke-width: 2; stroke-linecap: round; }
-.mc-cheek { fill: #7FD8CE; opacity: 0.85; }
-.mc-scarf { fill: none; stroke: #E9B949; stroke-width: 4.5; stroke-linecap: round; }
+.mc-cheek { fill: var(--mc-cheek, #7FD8CE); opacity: 0.85; }
+.mc-scarf { fill: none; stroke: var(--mc-scarf, #E9B949); stroke-width: 4.5; stroke-linecap: round; }
 .mc-cap { fill: var(--navy-900); stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; stroke-linejoin: round; }
 .mc-capband { fill: var(--navy-800, #12263B); stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; }
 .mc-tassel-line { fill: none; stroke: #E9B949; stroke-width: 1.8; stroke-linecap: round; }
@@ -236,3 +236,29 @@
 }
 .legal h1 + p { margin-top: 4px; }
 .legal p.muted.small + p { margin-top: 18px; }
+
+/* Aspects d'Uni (Profil → Aspect d'Uni) : couleurs et accessoires. L'attribut data-skin est posé sur la mascotte et sur les aperçus. */
+[data-skin="amber"] { --mc-head: #F2A33A; --mc-head-line: #A85F0B; --mc-cheek: #FFD7A0; --mc-scarf: #1C9D90; }
+[data-skin="slate"] { --mc-head: #8FA6BD; --mc-head-line: #4F6379; --mc-cheek: #CBD8E5; --mc-outfit: #2B3C52; --mc-scarf: #F08A7B; }
+[data-skin="coral"] { --mc-head: #E8705F; --mc-head-line: #A23F30; --mc-cheek: #F9B8AD; --mc-scarf: #7FD8CE; }
+.mc-hair { fill: none; stroke: #5B3A14; stroke-width: 3.2; stroke-linecap: round; }
+.mc-glass { fill: rgba(255, 255, 255, 0.18); stroke: var(--navy-900); stroke-width: 2; }
+.mc-band { fill: none; stroke: var(--navy-900); stroke-width: 3.4; stroke-linecap: round; }
+.mc-cup { fill: #F08A7B; stroke: var(--navy-900); stroke-width: 1.6; }
+.mc-beanie { fill: var(--navy-900); stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; stroke-linejoin: round; }
+.mc-beanie-band { fill: #7FD8CE; stroke: rgba(7, 15, 26, 0.35); stroke-width: 1; }
+.mc-pompom { fill: #7FD8CE; stroke: rgba(7, 15, 26, 0.35); stroke-width: 1; }
+.skin-picker { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.skin-picker legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.skin-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.skin-opt { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 8px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; text-align: center; font-size: 0.82rem; }
+.skin-opt input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.skin-opt:hover { border-color: var(--accent-600); }
+.skin-opt:has(input:checked) { border-color: var(--accent-600); box-shadow: 0 0 0 2px var(--accent-600); }
+.skin-opt:has(input:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.skin-opt svg { display: block; overflow: visible; }
+.skin-opt .mc-bob, .skin-opt .mc-eyes { animation: none; }
+
+/* Titres des pages internes : plus compacts que ceux des pages publiques */
+.page .page-head h1 { font-size: clamp(1.6rem, 2.2vw + 0.6rem, 2.1rem); }
+.page .page-head { margin-bottom: 4px; }

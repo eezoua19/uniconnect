@@ -53,23 +53,33 @@ export const qs = (params: Record<string, unknown>) => {
 
 export const fileUrl = (id: number, preview = false) => `/api/files/${id}${preview ? '/preview' : ''}`;
 
-export function fmtDate(iso?: string | null, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) {
+// Créer un formateur Intl coûte cher (surtout sur un téléphone modeste) : un formateur par jeu d'options, gardé en mémoire
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(opts: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(opts);
+  let f = formatters.get(key);
+  if (!f) { f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Abidjan', ...opts }); formatters.set(key, f); }
+  return f;
+}
+const DEFAULT_DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+const TIME: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+export function fmtDate(iso?: string | null, opts: Intl.DateTimeFormatOptions = DEFAULT_DATE) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Africa/Abidjan', ...opts });
+  return formatter(opts).format(new Date(iso));
 }
 export function fmtTime(iso?: string | null) {
   if (!iso) return '';
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Abidjan' });
+  return formatter(TIME).format(new Date(iso));
 }
 export function fmtDateTime(iso?: string | null) {
   if (!iso) return '—';
   return `${fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtTime(iso)}`;
 }
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 export function relative(iso?: string | null) {
   if (!iso) return '';
   const diff = (Date.now() - Date.parse(iso)) / 1000;
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
   if (abs < 60) return "à l'instant";
   if (abs < 3600) return rtf.format(-Math.sign(diff) * Math.round(abs / 60), 'minute');
   if (abs < 86400) return rtf.format(-Math.sign(diff) * Math.round(abs / 3600), 'hour');

@@ -35,11 +35,11 @@ export function ChatPage() {
               </button>)) : <div className="empty small">Aucun message trouvé.</div>
           ) : convs.isLoading ? <div style={{ padding: 12 }}><ListSkeleton rows={5} /></div> : convs.error ? <div style={{ padding: 12 }}><ErrorBox error={convs.error} /></div> : convs.data.length === 0 ? <Empty title="Aucune conversation" icon={<I.chat size={32} />}>Démarrez une discussion avec un camarade ou un enseignant.</Empty> : convs.data.map((c: any) => {
             return (
-              <button key={c.id} className={`chat-item ${c.id === active ? 'active' : ''}`} onClick={() => nav(`/chat/${c.id}`)}>
+              <button key={c.id} className={`chat-item ${c.id === active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={() => nav(`/chat/${c.id}`)}>
                 <ConvAvatar conv={c} />
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="row spread"><strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.display_title}</strong><span className="small faint">{c.last_message ? fmtTime(c.last_message.created_at) : ''}</span></div>
-                  <div className="row spread"><span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.last_message ? (c.last_message.body ?? '📎 Pièce jointe') : 'Nouvelle conversation'}</span>{c.unread > 0 && <span className="nav-count">{c.unread}</span>}</div>
+                  <div className="row spread"><span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.last_message ? (c.last_message.body ?? 'Pièce jointe') : 'Nouvelle conversation'}</span>{c.unread > 0 && <span className="nav-count" key={c.unread}>{c.unread}</span>}</div>
                 </div>
               </button>);
           })}

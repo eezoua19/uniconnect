@@ -20,6 +20,23 @@ export function setMascotEnabled(on: boolean) {
   window.dispatchEvent(new Event('uc:mascot'));
 }
 
+/** Aspects d'Uni (choix personnel, conservé sur cet appareil). Les couleurs de chaque aspect sont dans shell.css (data-skin). */
+export const SKINS = [
+  { id: 'classic', label: 'Turquoise et toque' },
+  { id: 'amber', label: 'Ambre et lunettes' },
+  { id: 'slate', label: 'Ardoise et casque' },
+  { id: 'coral', label: 'Corail et bonnet' },
+] as const;
+export type Skin = (typeof SKINS)[number]['id'];
+const SKIN_KEY = 'uc-mascot-skin';
+export function mascotSkin(): Skin {
+  try { const v = localStorage.getItem(SKIN_KEY); return SKINS.some((k) => k.id === v) ? (v as Skin) : 'classic'; } catch { return 'classic'; }
+}
+export function setMascotSkin(skin: Skin) {
+  try { localStorage.setItem(SKIN_KEY, skin); } catch { /* stockage indisponible */ }
+  window.dispatchEvent(new Event('uc:mascot'));
+}
+
 const W = 64;          // largeur du personnage (px)
 const SPEED = 70;      // vitesse de marche (px/s)
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -62,6 +79,63 @@ export function uniNews(d: any, nowMs = Date.now()): UniNews | null {
   return null;
 }
 
+/** Accessoire de tête propre à chaque aspect. */
+function Accessory({ skin }: { skin: Skin }) {
+  if (skin === 'amber') return (
+    <>
+      <path d="M20 17 q6 -9 14 -6 q8 -4 12 5" className="mc-hair" />
+      <circle cx="25.5" cy="31" r="8" className="mc-glass" /><circle cx="38.5" cy="31" r="8" className="mc-glass" /><path d="M33.5 31 h-3" className="mc-glass" />
+    </>
+  );
+  if (skin === 'slate') return (
+    <>
+      <path d="M13 29 q1 -22 19 -22 q18 0 19 22" className="mc-band" />
+      <rect x="9" y="25" width="8" height="15" rx="4" className="mc-cup" /><rect x="47" y="25" width="8" height="15" rx="4" className="mc-cup" />
+    </>
+  );
+  if (skin === 'coral') return (
+    <>
+      <path d="M14 21 q2 -17 18 -17 q16 0 18 17 q-18 -5 -36 0 z" className="mc-beanie" />
+      <path d="M14 21 q18 -5 36 0 v5 q-18 -5 -36 0 z" className="mc-beanie-band" />
+      <circle cx="32" cy="3.6" r="3.4" className="mc-pompom" />
+    </>
+  );
+  return (
+    <>
+      <path d="M32 2 L56 12 L32 22 L8 12 Z" className="mc-cap" />
+      <path d="M21 14 v6 q11 4 22 0 v-6" className="mc-capband" />
+      <path d="M54 13 v13" className="mc-tassel-line" /><circle cx="54" cy="27.5" r="2.6" className="mc-tassel" />
+    </>
+  );
+}
+
+/** Le personnage dessiné (utilisé par la mascotte et par l'aperçu des aspects dans le Profil). */
+export function UniFigure({ skin, talking = false, feel = 'calm', size = 64 }: { skin: Skin; talking?: boolean; feel?: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 64 92" width={size} height={size * 92 / 64} focusable="false">
+      <ellipse className="mc-shadow" cx="32" cy="89" rx="17" ry="3" />
+      <g className="mc-bob">
+        <g className="mc-leg mc-legL"><rect x="21" y="66" width="8" height="18" rx="4" className="mc-limb" /><ellipse cx="23" cy="85" rx="7" ry="3.6" className="mc-shoe" /></g>
+        <g className="mc-leg mc-legR"><rect x="35" y="66" width="8" height="18" rx="4" className="mc-limb" /><ellipse cx="41" cy="85" rx="7" ry="3.6" className="mc-shoe" /></g>
+        <rect x="16" y="44" width="32" height="28" rx="13" className="mc-body" />
+        <path d="M22 47 q10 7 20 0" className="mc-scarf" />
+        <g className="mc-arm mc-armL"><rect x="9" y="47" width="8" height="21" rx="4" className="mc-limb" /><circle cx="13" cy="69" r="4.6" className="mc-hand" /></g>
+        <g className="mc-arm mc-armR"><rect x="47" y="47" width="8" height="21" rx="4" className="mc-limb" /><circle cx="51" cy="69" r="4.6" className="mc-hand" /></g>
+        <circle cx="32" cy="30" r="18" className="mc-head" />
+        <g className="mc-eyes">
+          <ellipse cx="25.5" cy="31" rx="5" ry="5.6" className="mc-eye" /><ellipse cx="38.5" cy="31" rx="5" ry="5.6" className="mc-eye" />
+          <circle cx="27" cy="32" r="2.6" className="mc-pupil" /><circle cx="40" cy="32" r="2.6" className="mc-pupil" />
+        </g>
+        {talking ? <path d="M25 37 q7 10 14 0 z" className="mc-mouth-open mc-talk" /> : feel === 'worried' ? <path d="M26 42 q6 -5 12 0" className="mc-mouth" /> : feel === 'happy' ? <path d="M24 37 q8 11 16 0 z" className="mc-mouth-open" /> : <path d="M26 39 q6 6 12 0" className="mc-mouth" />}
+        {feel === 'worried' && <><path d="M20.5 25.2 L30 22" className="mc-brow" /><path d="M43.5 25.2 L34 22" className="mc-brow" /><path d="M13.2 26 q-3.5 5.5 0 8 q3.5 -2.5 0 -8 z" className="mc-sweat" /></>}
+        {feel === 'happy' && <><path d="M8 40 l2 -5 l2 5 l-5 -2 h6 z" className="mc-spark" /><path d="M54 36 l1.8 -4.5 l1.8 4.5 l-4.5 -1.8 h5.4 z" className="mc-spark" /></>}
+        <circle cx="19.5" cy="37.5" r="2.6" className="mc-cheek" /><circle cx="44.5" cy="37.5" r="2.6" className="mc-cheek" />
+        <Accessory skin={skin} />
+      </g>
+    </svg>
+  );
+}
+
 export function Mascot({ open, onClick }: { open: boolean; onClick: () => void }) {
   const loc = useLocation();
   const reduce = useReducedMotion();
@@ -81,6 +155,12 @@ export function Mascot({ open, onClick }: { open: boolean; onClick: () => void }
   useEffect(() => { const iv = window.setInterval(() => setTick((n) => n + 1), 60_000); return () => { window.clearInterval(iv); }; }, []);
   const news = uniNews(dash.data);
   const newsRef = useRef<UniNews | null>(null); newsRef.current = news;
+  const [skin, setSkin] = useState<Skin>(mascotSkin);
+  useEffect(() => {
+    const on = () => setSkin(mascotSkin());
+    window.addEventListener('uc:mascot', on);
+    return () => { window.removeEventListener('uc:mascot', on); };
+  }, []);
   const [talking, setTalking] = useState(false);   // Uni parle à voix haute : sa bouche bouge
   useEffect(() => {
     const on = (e: Event) => setTalking(!!(e as CustomEvent).detail);
@@ -226,36 +306,14 @@ export function Mascot({ open, onClick }: { open: boolean; onClick: () => void }
   const edge = x < 120 ? 'left' : x > vw - W - 120 ? 'right' : 'mid';
   return (
     <button
-      ref={root} type="button" className="mascot" data-mood={mood} data-feel={feel} data-talking={talking ? 1 : 0} data-moving={moving ? 1 : 0} data-edge={edge}
+      ref={root} type="button" className="mascot" data-skin={skin} data-mood={mood} data-feel={feel} data-talking={talking ? 1 : 0} data-moving={moving ? 1 : 0} data-edge={edge}
       style={{ ['--mx' as any]: `${x}px`, ['--mdur' as any]: `${dur}s`, ['--dir' as any]: dir }}
       onClick={click} onPointerEnter={hold} onPointerLeave={release} onFocus={hold} onBlur={release}
       aria-expanded={open} aria-label={`Ouvrir UniAssist, l’assistant universitaire (Uni, la mascotte, se promène sur la page).${news ? ` Rappel : ${news.text}` : ''}`}
     >
       {bubble && <span className="mc-bubble" aria-hidden="true">{bubble}</span>}
       <span className="mc-flip" aria-hidden="true">
-        <svg viewBox="0 0 64 92" width="64" height="92" focusable="false">
-          <ellipse className="mc-shadow" cx="32" cy="89" rx="17" ry="3" />
-          <g className="mc-bob">
-            <g className="mc-leg mc-legL"><rect x="21" y="66" width="8" height="18" rx="4" className="mc-limb" /><ellipse cx="23" cy="85" rx="7" ry="3.6" className="mc-shoe" /></g>
-            <g className="mc-leg mc-legR"><rect x="35" y="66" width="8" height="18" rx="4" className="mc-limb" /><ellipse cx="41" cy="85" rx="7" ry="3.6" className="mc-shoe" /></g>
-            <rect x="16" y="44" width="32" height="28" rx="13" className="mc-body" />
-            <path d="M22 47 q10 7 20 0" className="mc-scarf" />
-            <g className="mc-arm mc-armL"><rect x="9" y="47" width="8" height="21" rx="4" className="mc-limb" /><circle cx="13" cy="69" r="4.6" className="mc-hand" /></g>
-            <g className="mc-arm mc-armR"><rect x="47" y="47" width="8" height="21" rx="4" className="mc-limb" /><circle cx="51" cy="69" r="4.6" className="mc-hand" /></g>
-            <circle cx="32" cy="30" r="18" className="mc-head" />
-            <g className="mc-eyes">
-              <ellipse cx="25.5" cy="31" rx="5" ry="5.6" className="mc-eye" /><ellipse cx="38.5" cy="31" rx="5" ry="5.6" className="mc-eye" />
-              <circle cx="27" cy="32" r="2.6" className="mc-pupil" /><circle cx="40" cy="32" r="2.6" className="mc-pupil" />
-            </g>
-            {talking ? <path d="M25 37 q7 10 14 0 z" className="mc-mouth-open mc-talk" /> : feel === 'worried' ? <path d="M26 42 q6 -5 12 0" className="mc-mouth" /> : feel === 'happy' ? <path d="M24 37 q8 11 16 0 z" className="mc-mouth-open" /> : <path d="M26 39 q6 6 12 0" className="mc-mouth" />}
-            {feel === 'worried' && <><path d="M20.5 25.2 L30 22" className="mc-brow" /><path d="M43.5 25.2 L34 22" className="mc-brow" /><path d="M13.2 26 q-3.5 5.5 0 8 q3.5 -2.5 0 -8 z" className="mc-sweat" /></>}
-            {feel === 'happy' && <><path d="M8 40 l2 -5 l2 5 l-5 -2 h6 z" className="mc-spark" /><path d="M54 36 l1.8 -4.5 l1.8 4.5 l-4.5 -1.8 h5.4 z" className="mc-spark" /></>}
-            <circle cx="19.5" cy="37.5" r="2.6" className="mc-cheek" /><circle cx="44.5" cy="37.5" r="2.6" className="mc-cheek" />
-            <path d="M32 2 L56 12 L32 22 L8 12 Z" className="mc-cap" />
-            <path d="M21 14 v6 q11 4 22 0 v-6" className="mc-capband" />
-            <path d="M54 13 v13" className="mc-tassel-line" /><circle cx="54" cy="27.5" r="2.6" className="mc-tassel" />
-          </g>
-        </svg>
+        <UniFigure skin={skin} talking={talking} feel={feel} />
       </span>
     </button>
   );

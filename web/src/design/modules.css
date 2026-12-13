@@ -89,3 +89,30 @@
 :root[data-theme='dark'] .stat-value.is-warn { color: #E7B567; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .stat-value.is-warn { color: #E7B567; } }
 .grid.cols-4 { align-items: stretch; }
+
+/* « À faire maintenant » : trois cartes d'action en tête du tableau de bord */
+.focus { display: grid; gap: 10px; }
+.focus-title { font-size: 1.05rem; font-weight: 700; }
+.focus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.focus-item { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; overflow: hidden; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base), border-color var(--dur-fast); }
+.focus-item::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone, var(--accent-600)); }
+.focus-item:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); border-color: var(--tone, var(--accent-600)); text-decoration: none; }
+.focus-item:hover .focus-go { transform: translateX(3px); color: var(--tone, var(--accent-600)); }
+.focus-go { margin-left: auto; flex: none; color: var(--text-faint); transition: transform var(--dur-base) var(--ease-out), color var(--dur-fast); }
+.focus-ico { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--tone, var(--accent-600)) 14%, var(--surface)); color: var(--tone, var(--accent-600)); }
+.focus-body { display: grid; gap: 1px; min-width: 0; }
+.focus-body strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tone-accent { --tone: var(--accent-600); } .tone-warning { --tone: var(--warning-500); } .tone-danger { --tone: var(--danger-500); }
+.focus-empty { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius-lg); border: 1px dashed var(--border-strong); color: var(--text-muted); }
+.focus-empty svg { color: var(--success-500); }
+
+/* Cartes de cours : une teinte stable par matière, progression réelle des devoirs */
+.course-card { --h: var(--accent-600); position: relative; overflow: hidden; display: block; }
+.course-card[data-hue='amber'] { --h: #B7791F; } .course-card[data-hue='blue'] { --h: #2F6FB0; } .course-card[data-hue='rose'] { --h: #B4476A; }
+.course-card[data-hue='green'] { --h: #2E7D4F; } .course-card[data-hue='slate'] { --h: #4F6379; }
+.course-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--h); transform-origin: left; transition: transform 400ms var(--ease-out, ease); transform: scaleX(0.28); }
+.course-card:hover::before { transform: scaleX(1); }
+.course-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.04em; color: var(--h); background: color-mix(in srgb, var(--h) 12%, var(--surface)); }
+.course-progress { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+.color-input { width: 56px; height: 42px; padding: 3px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }

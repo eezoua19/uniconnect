@@ -76,12 +76,14 @@ router.get('/courses', requirePerm('learn.read', 'learn.publish'), (req, res) =>
     `SELECT c.*, s.name AS subject_name, s.code AS subject_code, t.first_name || ' ' || t.last_name AS teacher_name,
        (SELECT COUNT(*) FROM course_resources r WHERE r.course_id = c.id AND ${resourceVisible()}) AS resource_count,
        (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) AS assignment_count,
+       (SELECT COUNT(*) FROM submissions sb JOIN assignments a ON a.id = sb.assignment_id WHERE a.course_id = c.id AND sb.student_id = ?) AS submitted_count,
+       (SELECT MIN(a.due_at) FROM assignments a WHERE a.course_id = c.id AND a.due_at > ? AND NOT EXISTS (SELECT 1 FROM submissions sb WHERE sb.assignment_id = a.id AND sb.student_id = ?)) AS next_due_at,
        (SELECT MAX(r.created_at) FROM course_resources r WHERE r.course_id = c.id) AS last_resource_at
      FROM courses c JOIN subjects s ON s.id = c.subject_id JOIN users t ON t.id = c.teacher_id
      WHERE ${v.sql} AND c.status != 'archived' AND (? = '' OR c.title LIKE ? ESCAPE '\\' OR s.name LIKE ? ESCAPE '\\' OR c.description LIKE ? ESCAPE '\\')
        AND (? IS NULL OR c.subject_id = ?) AND (? = 0 OR c.teacher_id = ?)
      ORDER BY COALESCE(last_resource_at, c.created_at) DESC LIMIT 100`,
-    now(), now(), ...v.params, q, like(q), like(q), like(q), subject, subject, mine ? 1 : 0, u.id,
+    now(), now(), u.id, now(), u.id, ...v.params, q, like(q), like(q), like(q), subject, subject, mine ? 1 : 0, u.id,
   );
   res.json(rows);
 });

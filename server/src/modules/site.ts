@@ -5,7 +5,8 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { all, get, run, now } from '../db.ts';
 import { config, aiEnabled } from '../config.ts';
-import { parse } from '../lib/http.ts';
+import { parse, HttpError } from '../lib/http.ts';
+import { accentProblem } from '../lib/color.ts';
 
 /**
  * Éléments « publics » du site : informations légales, mesure d'audience sans donnée personnelle, robots.txt, sitemap.xml,
@@ -108,6 +109,17 @@ router.get('/legal', (_req, res) => {
     updatedAt: '2026-11-26',
   });
 });
+
+/** Couleur principale de l'établissement (publique : la page de connexion l'applique aussi). Vide = couleur d'origine. */
+router.get('/theme', (_req, res) => {
+  const v = setting('brand.accent');
+  res.json({ accent: v && !accentProblem(v) ? v : null });
+});
+export function validateAccent(value: string) {
+  if (value === '') return;
+  const problem = accentProblem(value);
+  if (problem) throw new HttpError(422, problem, 'validation', { 'brand.accent': problem });
+}
 
 // ─────────────────────────── Mesure d'audience sans donnée personnelle ───────────────────────────
 // Ne compte que des pages vues, par jour et par section. Le navigateur n'appelle cette route qu'après consentement.

@@ -3,12 +3,16 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs, fmtDate, fmtDateTime, fmtSize, fileUrl, safeHref } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Progress, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 
 const KINDS: Record<string, string> = { cours: 'Cours', td: 'TD', tp: 'TP', corrige: 'Corrigé', support: 'Support', lien: 'Lien' };
 
 // ───────────────────────── Liste des cours + bibliothèque ─────────────────────────
+/** Une teinte stable par matière (même code = même couleur partout) : repère visuel, jamais une information. */
+const HUES = ['teal', 'amber', 'blue', 'rose', 'green', 'slate'] as const;
+function hueOf(code?: string) { let h = 0; for (const ch of code ?? '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; return HUES[h % HUES.length]; }
+
 export function LearnHome() {
   const { can } = useAuth();
   const [tab, setTab] = useState<'courses' | 'library' | 'assignments'>('courses');
@@ -50,16 +54,23 @@ function CourseList({ q }: { q: string }) {
         </div>
       )}
       {courses.data.length === 0 ? <Empty title="Aucun cours" icon={<I.book size={36} />}>{can('learn.publish') ? 'Créez votre premier cours pour le publier à vos étudiants.' : 'Aucun cours n’est publié pour votre promotion pour le moment.'}</Empty> : (
-        <div className="grid cols-2">
+        <div className="grid cols-2 stagger">
           {courses.data.map((c: any) => (
-            <Link key={c.id} to={`/learn/cours/${c.id}`} className="card interactive" style={{ color: 'inherit', textDecoration: 'none' }}>
-              <div className="row spread"><span className="eyebrow">{c.subject_code}</span>{c.status === 'draft' && <Badge kind="warning">Brouillon</Badge>}</div>
+            <Link key={c.id} to={`/learn/cours/${c.id}`} className="card interactive course-card" data-hue={hueOf(c.subject_code)} style={{ color: 'inherit', textDecoration: 'none' }}>
+              <div className="row spread"><span className="course-chip">{c.subject_code}</span>{c.status === 'draft' && <Badge kind="warning">Brouillon</Badge>}</div>
               <h4 style={{ margin: '6px 0' }}>{c.title}</h4>
               <p className="small muted" style={{ marginBottom: 14 }}>{c.teacher_name}</p>
               <div className="row small muted" style={{ ['--gap' as any]: '16px' }}>
                 <span><I.file size={14} style={{ verticalAlign: -2 }} /> {c.resource_count} ressource{c.resource_count > 1 ? 's' : ''}</span>
                 <span><I.edit size={14} style={{ verticalAlign: -2 }} /> {c.assignment_count} devoir{c.assignment_count > 1 ? 's' : ''}</span>
               </div>
+              {c.assignment_count > 0 && !can('learn.publish') && (
+                <div className="course-progress">
+                  <div className="row spread small"><span className="muted">Devoirs rendus</span><strong className="tnum">{c.submitted_count} / {c.assignment_count}</strong></div>
+                  <Progress value={(c.submitted_count / c.assignment_count) * 100} kind={c.submitted_count === c.assignment_count ? 'success' : undefined} label={`Devoirs rendus pour ${c.title}`} />
+                  {c.next_due_at && <div className="small muted"><I.clock size={13} style={{ verticalAlign: -2 }} /> Prochaine échéance : {fmtDateTime(c.next_due_at)}</div>}
+                </div>
+              )}
             </Link>))}
         </div>
       )}

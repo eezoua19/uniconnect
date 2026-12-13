@@ -1,11 +1,12 @@
 import { LegalLinks } from '../components/LegalLinks';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { api, qs, relative } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { I } from '../components/icons';
-import { Avatar, Button, Empty } from '../components/ui';
+import { Avatar, Button, Empty, ListSkeleton } from '../components/ui';
+import { effectiveDark, setTheme, useDisplay } from '../lib/display';
 const AssistWidget = lazy(() => import('../modules/assist/AssistWidget').then((m) => ({ default: m.AssistWidget })));
 import { Onboarding } from './Onboarding';
 import { useOnline, getQueue, flushQueue } from '../lib/offline';
@@ -48,6 +49,43 @@ const NAV: { title: string; items: NavItem[] }[] = [
   ] },
 ];
 
+const TABS: { to: string; label: string; icon: keyof typeof I; perm?: string; end?: boolean }[] = [
+  { to: '/', label: 'Accueil', icon: 'home', end: true },
+  { to: '/planning', label: 'Planning', icon: 'calendar', perm: 'planning.read' },
+  { to: '/learn', label: 'Cours', icon: 'book', perm: 'learn.read' },
+  { to: '/chat', label: 'Messages', icon: 'chat', perm: 'chat.use' },
+  { to: '/admin', label: 'Admin', icon: 'shield', perm: 'users.read' },
+  { to: '/campus', label: 'Campus', icon: 'megaphone', perm: 'campus.read' },
+];
+
+function TabBar({ items, unreadChat, onMenu, menuOpen }: { items: typeof TABS; unreadChat: number; onMenu: () => void; menuOpen: boolean }) {
+  return (
+    <nav className="tabbar" aria-label="Accès rapide">
+      {items.map((t) => {
+        const Icon = I[t.icon];
+        return (
+          <NavLink key={t.to} to={t.to} end={t.end ?? t.to === '/admin'} className={({ isActive }) => `tab-link ${isActive ? 'active' : ''}`}>
+            <span className="tab-ico"><Icon size={20} />{t.to === '/chat' && unreadChat > 0 && <span className="tab-badge" key={unreadChat}>{unreadChat}</span>}</span>
+            <span>{t.label}</span>
+          </NavLink>
+        );
+      })}
+      <button type="button" className={`tab-link ${menuOpen ? 'active' : ''}`} aria-expanded={menuOpen} onClick={onMenu}><span className="tab-ico"><I.menu size={20} /></span><span>Menu</span></button>
+    </nav>
+  );
+}
+
+/** Fine barre animée en haut de l'écran pendant le premier chargement de données (pas pour les rafraîchissements en tâche de fond). */
+function TopProgress() {
+  const n = useIsFetching({ predicate: (q) => q.state.data === undefined });
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setOn(n > 0), n > 0 ? 180 : 260);
+    return () => { window.clearTimeout(t); };
+  }, [n]);
+  return <div className={`top-progress ${on ? 'on' : ''}`} aria-hidden="true" />;
+}
+
 export function Shell() {
   const { me, can, logout } = useAuth();
   const nav = useNavigate();
@@ -57,22 +95,33 @@ export function Shell() {
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const indRef = useRef<HTMLSpanElement>(null);
   const firstLoad = useRef(true);
   // SPA : à chaque changement de page, le focus passe au contenu pour que les lecteurs d'écran annoncent la nouvelle page
-  useEffect(() => { void resyncPush(); }, []);
-  useEffect(() => { if (firstLoad.current) { firstLoad.current = false; return; } mainRef.current?.focus({ preventScroll: true }); }, [loc.pathname]);
-  const [dark, setDark] = useState(() => { try { return localStorage.getItem('uc-theme') === 'dark'; } catch { return false; } });
-
+  // Tâches de fond différées : elles ne doivent pas se disputer le processeur avec l'affichage et les premiers clics
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    try { localStorage.setItem('uc-theme', dark ? 'dark' : 'light'); } catch { /* stockage indisponible */ }
-  }, [dark]);
+    const id = window.setTimeout(() => { void resyncPush(); }, 4000);
+    return () => { window.clearTimeout(id); };
+  }, []);
+  useEffect(() => { if (firstLoad.current) { firstLoad.current = false; return; } mainRef.current?.focus({ preventScroll: true }); }, [loc.pathname]);
+  const display = useDisplay();
+  const dark = effectiveDark(display);
+  // groupes de la barre latérale repliés par la personne (mémorisés sur cet appareil)
+  const [closed, setClosed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('uc-nav-closed') ?? '[]'); } catch { return []; } });
+  useEffect(() => { try { localStorage.setItem('uc-nav-closed', JSON.stringify(closed)); } catch { /* stockage indisponible */ } }, [closed]);
   // UniOffline : précharge en tâche de fond les pages utilisables sans réseau (le service worker les met alors en cache)
   useEffect(() => {
     if (!navigator.onLine) return;
     const warm = () => { void import('../modules/planning/Planning'); void import('../modules/profile/Profile'); };
-    const ric = (window as any).requestIdleCallback as undefined | ((f: () => void) => number);
-    if (ric) ric(warm); else setTimeout(warm, 2500);
+    // 8 s après l'affichage, et seulement quand le navigateur est inactif : analyser ces deux modules pendant les premières
+    // interactions les ferait saccader. Le mode hors connexion a ses pages bien avant que quelqu'un coupe le réseau.
+    let idle: number | undefined;
+    const t = window.setTimeout(() => {
+      const ric = (window as any).requestIdleCallback as undefined | ((f: () => void) => number);
+      if (ric) idle = ric(warm); else warm();
+    }, 8000);
+    return () => { window.clearTimeout(t); if (idle !== undefined) (window as any).cancelIdleCallback?.(idle); };
   }, []);
   useEffect(() => { setMenu(false); }, [loc.pathname]);
   useEffect(() => {
@@ -92,6 +141,24 @@ export function Shell() {
   const unread = useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api.get('/notifications/unread-count'), refetchInterval: 60_000 });
   const chatUnread = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get('/dashboard'), select: (d: any) => d.unreadMessages as number, enabled: can('chat.use'), refetchInterval: 60_000 });
 
+  // L'indicateur de page active glisse d'un lien à l'autre (position mesurée, recalculée à chaque changement de page, de groupe ou de taille)
+  useLayoutEffect(() => {
+    const place = () => {
+      const nav = navRef.current, ind = indRef.current;
+      const link = nav?.querySelector<HTMLElement>('.nav-link.active');
+      if (!nav || !ind) return;
+      if (!link || link.offsetParent === null) { ind.style.setProperty('--no', '0'); return; }
+      ind.style.setProperty('--ny', `${link.offsetTop + (link.offsetHeight - 22) / 2}px`);
+      ind.style.setProperty('--no', '1');
+    };
+    place();
+    const t = window.setTimeout(place, 360);   // après l'animation de repli des groupes
+    window.addEventListener('resize', place);
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', place); };
+  }, [loc.pathname, closed, me?.primaryRole]);
+
+  // Barre d'accès rapide sur téléphone : les quatre pages les plus utiles pour ce rôle, puis « Menu »
+  const tabItems = useMemo(() => TABS.filter((t) => !t.perm || can(t.perm)).slice(0, 4), [can]);
   const groups = useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length), [can]);
 
   return (
@@ -100,21 +167,30 @@ export function Shell() {
       {menu && <div className="scrim" onClick={() => setMenu(false)} aria-hidden />}
       <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="Navigation principale">
         <NavLink to="/" className="brand"><BrandMark />UniConnect</NavLink>
-        <nav>
-          {groups.map((g) => (
-            <div className="nav-group" key={g.title}>
-              <div className="nav-title">{g.title}</div>
-              {g.items.map((it) => {
-                const Icon = I[it.icon];
-                return (
-                  <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Icon /> {it.label}
-                    {it.to === '/chat' && !!chatUnread.data && <span className="nav-count">{chatUnread.data}</span>}
-                  </NavLink>
-                );
-              })}
-            </div>
-          ))}
+        <nav ref={navRef} className="side-nav">
+          <span className="nav-indicator" ref={indRef} aria-hidden="true" />
+          {groups.map((g) => {
+            const hasActive = g.items.some((it) => it.to === '/' ? loc.pathname === '/' : loc.pathname === it.to || loc.pathname.startsWith(it.to + '/'));
+            const isClosed = closed.includes(g.title) && !hasActive;
+            return (
+              <div className={`nav-group ${isClosed ? 'is-closed' : ''}`} key={g.title}>
+                <button type="button" className="nav-title nav-toggle" aria-expanded={!isClosed} onClick={() => setClosed((c) => (c.includes(g.title) ? c.filter((t) => t !== g.title) : [...c, g.title]))}>
+                  <span>{g.title}</span><I.chevR size={12} />
+                </button>
+                <div className="nav-items" inert={isClosed ? true : undefined}><div>
+                  {g.items.map((it) => {
+                    const Icon = I[it.icon];
+                    return (
+                      <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                        <Icon /> {it.label}
+                        {it.to === '/chat' && !!chatUnread.data && <span className="nav-count" key={chatUnread.data}>{chatUnread.data}</span>}
+                      </NavLink>
+                    );
+                  })}
+                </div></div>
+              </div>
+            );
+          })}
         </nav>
         <div className="sidebar-foot">
           <LegalLinks />
@@ -134,7 +210,7 @@ export function Shell() {
           <Button variant="ghost" icon className="menu-btn" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><I.menu /></Button>
           <button className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Rechercher cours, annonces, personnes… Ctrl K"><I.search size={16} /><span>Rechercher cours, annonces, personnes…</span><span className="kbd">Ctrl K</span></button>
           <div className="grow" />
-          <Button variant="ghost" icon aria-label={dark ? 'Thème clair' : 'Thème sombre'} onClick={() => setDark(!dark)}>{dark ? <I.sun /> : <I.moon />}</Button>
+          <Button variant="ghost" icon className="theme-btn" aria-label={dark ? 'Thème clair' : 'Thème sombre'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTheme(dark ? 'light' : 'dark', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }}><span className="theme-icon" key={dark ? 'sun' : 'moon'}>{dark ? <I.sun /> : <I.moon />}</span></Button>
           <NotificationBell count={unread.data?.unread ?? 0} />
           <ProfileMenu onLogout={async () => {
             // Ne jamais perdre silencieusement des modifications faites hors connexion
@@ -145,8 +221,10 @@ export function Shell() {
             await logout(); nav('/connexion', { replace: true });
           }} />
         </header>
-        <main id="contenu" ref={mainRef} className="page page-enter" key={loc.pathname} tabIndex={-1}><ErrorBoundary><Outlet /></ErrorBoundary></main>
+        <main id="contenu" ref={mainRef} className="page page-enter" key={loc.pathname} tabIndex={-1}><ErrorBoundary><Suspense fallback={<ListSkeleton rows={4} />}><Outlet /></Suspense></ErrorBoundary></main>
       </div>
+      <TabBar items={tabItems} unreadChat={chatUnread.data ?? 0} onMenu={() => setMenu((m) => !m)} menuOpen={menu} />
+      <TopProgress />
 
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
       {can('assist.use') && <Suspense fallback={null}><AssistWidget /></Suspense>}
@@ -184,7 +262,7 @@ function NotificationBell({ count }: { count: number }) {
   return (
     <div style={{ position: 'relative' }} ref={ref}>
       <Button variant="ghost" icon aria-label={`Notifications${count ? `, ${count} non lues` : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <I.bell />{count > 0 && <span className="notif-dot">{count > 99 ? '99+' : count}</span>}
+        <I.bell />{count > 0 && <span className="notif-dot" key={count}>{count > 99 ? '99+' : count}</span>}
       </Button>
       {open && (
         <div className="dropdown" style={{ width: 380 }} role="menu">

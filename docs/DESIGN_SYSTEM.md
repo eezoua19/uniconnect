@@ -65,8 +65,34 @@ Le thème sombre redéfinit les rôles (`--bg`, `--surface`, `--text*`, `--borde
 | Progression `Progress` (`role="progressbar"`) | `ui.tsx` | — |
 | Tableaux `table.table`, tableaux légaux `.legal-table` (défilement horizontal accessible) | `components.css`, `shell.css` | — |
 
+## Mouvement (`motion.css`)
+
+Règles : seulement `transform` et `opacity`, 120 à 450 ms, courbes `--ease-out` et `--ease-spring`, aucune boucle sauf les indicateurs d'attente et l'illustration de la page de connexion. Tout est neutralisé par « réduire les animations » du système **ou** par le réglage UniConnect (`html[data-motion="reduce"]`).
+
+| Animation | Où | Rôle |
+|---|---|---|
+| Entrée de page (glissement 10 px) | toutes les pages internes | repère le changement de page |
+| Apparition en cascade (`.stagger`) | tuiles, cartes de cours, cartes « À faire » | hiérarchie de lecture |
+| Chiffres qui montent (`CountUp`) | tuiles du tableau de bord | valeurs **réelles**, lecteurs d'écran : valeur finale seulement |
+| Indicateur de page active qui glisse | barre latérale | orientation |
+| Groupes repliables | barre latérale | densité, choix mémorisé |
+| Barre d'accès rapide qui monte | téléphone | navigation au pouce |
+| Barre fine de chargement | haut de l'écran, premier chargement seulement | perception de la vitesse |
+| Changement de thème en cercle depuis le bouton | bouton thème | retour visuel (navigateurs compatibles, sinon fondu) |
+| Barres de progression qui se remplissent, badges qui rebondissent, toasts avec barre de temps restant | partout | retour d'action |
+| Illustration animée (3 cartes abstraites, sans donnée) | page de connexion, ordinateur seulement | présentation du produit |
+
+## Réglages d'affichage personnels (`lib/display.ts`, Profil → Affichage)
+
+Thème (automatique, clair, sombre), taille du texte (100, 112,5 ou 125 %), contraste renforcé, animations réduites. Conservés sur l'appareil, appliqués au démarrage (page de connexion comprise).
+
+## Couleur principale de l'établissement
+
+Réglable par le Super Administrateur (Paramètres). Refusée si le texte blanc des boutons passe sous 5:1 ou si la version éclaircie passe sous 4,5:1 sur le fond marine du thème sombre (mêmes calculs côté serveur et navigateur). Les nuances (700, 800, 600, 500, 100, 50) sont dérivées de la couleur choisie.
+
 ## Ce qui n'est PAS fait (à ne pas présenter comme acquis)
 
 - Pas de catalogue visuel (Storybook ou page de démonstration des composants) : ce document en tient lieu.
 - Les pages de gestion et de détail n'ont pas toutes été retravaillées visuellement ; leur cohérence repose sur les composants ci-dessus.
+- Interface en anglais : non faite (tous les textes sont en français dans le code ; une traduction complète demande un système de traductions et la relecture de plusieurs centaines de phrases).
 - Composants externes : la recherche dans 21st.dev (connecteur disponible, 2 récupérations de code par jour en offre gratuite) a montré que ses composants reposent sur Tailwind, shadcn et framer-motion, absents du projet, et que plusieurs affichent des tendances inventées ; **aucun n'a été intégré**. Les composants existants ont été conservés et corrigés.

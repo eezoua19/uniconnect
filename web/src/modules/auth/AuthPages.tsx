@@ -3,11 +3,30 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Button, Field, TextField, errMsg } from '../../components/ui';
+import { Button, Field, PasswordField, TextField, errMsg } from '../../components/ui';
+import { I } from '../../components/icons';
 import { BrandMark } from '../../components/Brand';
 import { LegalLinks } from '../../components/LegalLinks';
 
-const MODULES = ['UniLearn', 'UniTrouve', 'UniCampus', 'UniChat', 'UniPlanning', 'UniGroup', 'UniAssist', 'UniMap', 'UniID', 'UniPrésence', 'UniProgress', 'UniEvents', 'UniOffline', 'UniOpportunités', 'UniSupport'];
+const BENEFITS = [
+  'Votre emploi du temps, vos cours et vos devoirs, à jour en temps réel',
+  'Messagerie, groupes de travail et assistant dans le même espace',
+  'Installable sur téléphone, avec un mode hors connexion',
+];
+
+/** Illustration abstraite des modules (aucune donnée, aucun chiffre) : trois cartes qui flottent doucement. */
+function HeroShowcase() {
+  return (
+    <div className="hero" aria-hidden="true">
+      <div className="hero-card hero-a"><span className="hero-label">Emploi du temps</span>
+        <div className="hero-bars"><i style={{ ['--w' as any]: '78%' }} /><i className="alt" style={{ ['--w' as any]: '54%' }} /><i style={{ ['--w' as any]: '66%' }} /></div></div>
+      <div className="hero-card hero-b"><span className="hero-label">Messagerie</span>
+        <div className="hero-chat"><i className="them" /><i className="me" /><span className="hero-typing"><b /><b /><b /></span></div></div>
+      <div className="hero-card hero-c"><span className="hero-label">Présence</span>
+        <div className="hero-qr">{Array.from({ length: 25 }, (_, n) => <i key={n} className={[0, 1, 5, 6, 4, 9, 10, 12, 14, 18, 20, 21, 23, 24].includes(n) ? 'on' : ''} />)}<span className="hero-tick"><I.check size={16} /></span></div></div>
+    </div>
+  );
+}
 
 function AuthShell({ children }: { children: ReactNode }) {
   return (
@@ -17,8 +36,9 @@ function AuthShell({ children }: { children: ReactNode }) {
         <div>
           <h1>Toute l’université, <em>au même endroit.</em></h1>
           <p>Cours, messagerie, emplois du temps, présences, démarches : une plateforme unique, sécurisée et pensée pour la vie universitaire.</p>
+          <ul className="auth-benefits">{BENEFITS.map((b) => <li key={b}><I.check size={16} />{b}</li>)}</ul>
         </div>
-        <div className="auth-modules" aria-label="Modules disponibles">{MODULES.map((m) => <span key={m}>{m}</span>)}</div>
+        <HeroShowcase />
       </aside>
       <main id="contenu" className="auth-main"><div className="auth-card page-enter">{children}<LegalLinks className="auth-legal" /></div></main>
     </div>
@@ -161,7 +181,7 @@ export function LoginPage() {
         {error && <div className="alert error" role="alert">{error}</div>}
         {unverified && <div className="row wrap small"><Link className="btn btn-primary btn-sm" to={`/confirmer-email?email=${encodeURIComponent(email)}`}>Saisir mon code de confirmation</Link><Button type="button" size="sm" onClick={resend}>Renvoyer le code</Button>{resent && <span className="muted" role="status">{resent}</span>}</div>}
         <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} />
-        <TextField label="Mot de passe" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErr.password} />
+        <PasswordField label="Mot de passe" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErr.password} />
         <Button type="submit" variant="primary" size="lg" loading={busy}>Se connecter</Button>
         <div className="small"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></div>
       </form>
@@ -237,7 +257,7 @@ export function RegisterPage() {
               <option value="">Je ne sais pas encore</option>{groups.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>)}</Field>
         )}
-        <TextField label="Mot de passe" type="password" autoComplete="new-password" required value={f.password} onChange={set('password')} error={errors.password} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
+        <PasswordField label="Mot de passe" autoComplete="new-password" required value={f.password} onChange={set('password')} error={errors.password} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
         <Honeypot value={hp} onChange={setHp} />
         <Button type="submit" variant="primary" size="lg" loading={busy}>Créer mon compte</Button>
         <p className="small muted">En créant un compte, vous acceptez les <Link to="/conditions">conditions d’utilisation</Link> et reconnaissez avoir lu la <Link to="/confidentialite">politique de confidentialité</Link>.</p>
@@ -292,7 +312,7 @@ export function ForgotPage({ startAtCode = false }: { startAtCode?: boolean }) {
           {error && <div className="alert error" role="alert">{error}</div>}
           <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <CodeField value={code} onChange={setCode} />
-          <TextField label="Nouveau mot de passe" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
+          <PasswordField label="Nouveau mot de passe" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
           <Button type="submit" variant="primary" size="lg" loading={busy} disabled={code.length !== 6 || !password || !email}>Changer mon mot de passe</Button>
           <div className="row spread small"><Button type="button" size="sm" onClick={() => request()} disabled={left > 0 || !email || busy}>{left > 0 ? `Renvoyer le code (${left} s)` : 'Renvoyer le code'}</Button></div>
         </form>

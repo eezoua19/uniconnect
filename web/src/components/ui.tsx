@@ -17,7 +17,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {items.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
+        {items.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}<span className="toast-bar" aria-hidden="true" /></div>)}
       </div>
     </ToastCtx.Provider>
   );
@@ -50,6 +50,41 @@ export function Field({ label, hint, error, children }: FieldProps) {
 }
 export function TextField({ label, hint, error, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
   return <Field label={label} hint={hint} error={error}>{(id, aria) => <input id={id} className="input" {...aria} {...p} />}</Field>;
+}
+
+/** Champ mot de passe avec bouton afficher / masquer (libellé volontairement sans « mot de passe » : il ne doit pas répondre au même nom que le champ). */
+export function PasswordField({ label, hint, error, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; error?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <Field label={label} hint={hint} error={error}>{(id, aria) => (
+      <div className="pw-wrap">
+        <input id={id} className="input" {...aria} {...p} type={show ? 'text' : 'password'} />
+        <button type="button" className="pw-toggle" aria-label={show ? 'Masquer la saisie' : 'Afficher la saisie'} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <I.eyeOff /> : <I.eye />}</button>
+      </div>)}
+    </Field>
+  );
+}
+
+/** Nombre qui « monte » jusqu'à sa vraie valeur (jamais une valeur inventée). Les lecteurs d'écran n'entendent que la valeur finale ; immédiat si les animations sont réduites. */
+export function reducedMotion() {
+  return typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce');
+}
+export function CountUp({ value, duration = 700 }: { value: number; duration?: number }) {
+  const [n, setN] = useState(() => (reducedMotion() ? value : 0));
+  const shown = useRef(n);
+  useEffect(() => {
+    if (reducedMotion() || value === shown.current) { shown.current = value; setN(value); return; }
+    const from = shown.current; const t0 = performance.now(); let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / duration);
+      const v = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
+      shown.current = v; setN(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); };
+  }, [value, duration]);
+  return <><span aria-hidden="true" className="tnum">{n}</span><span className="sr-only">{value}</span></>;
 }
 
 // ───── Modale accessible (piège de focus + Échap) ─────
@@ -85,8 +120,19 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 }
 
 // ───── États ─────
-export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
-  return <div className="empty">{icon ?? <I.box size={36} />}<h4>{title}</h4>{children && <p style={{ margin: '0 auto' }}>{children}</p>}</div>;
+export type Sort = { k: string; dir: 1 | -1 };
+/** En-tête de colonne triable : un vrai bouton (clavier, lecteur d'écran via aria-sort). */
+export function SortTh({ label, k, sort, onSort }: { label: string; k: string; sort: Sort; onSort: (s: Sort) => void }) {
+  const on = sort.k === k;
+  return (
+    <th scope="col" aria-sort={on ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="sort-btn" onClick={() => onSort({ k, dir: on ? (sort.dir === 1 ? -1 : 1) : 1 })}>{label}<span className={`sort-ico ${on ? 'on' : ''}`} aria-hidden="true">{on && sort.dir === -1 ? '↓' : '↑'}</span></button>
+    </th>
+  );
+}
+
+export function Empty({ title, children, icon, action }: { title: string; children?: ReactNode; icon?: ReactNode; action?: ReactNode }) {
+  return <div className="empty"><span className="empty-icon">{icon ?? <I.box size={36} />}</span><h4>{title}</h4>{children && <p style={{ margin: '0 auto' }}>{children}</p>}{action && <div className="empty-action">{action}</div>}</div>;
 }
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   return <div className="alert error" role="alert"><div className="grow">{errMsg(error)}</div>{retry && <Button size="sm" onClick={retry}>Réessayer</Button>}</div>;

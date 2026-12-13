@@ -11,11 +11,16 @@ export function connectSocket(qc: QueryClient) {
   if (socket || pending) return;
   pending = true;
   const mine = ++generation;
-  import('socket.io-client').then(({ io }) => {
-    pending = false;
-    if (mine !== generation || socket) return;
-    start(io, qc);
-  }, () => { pending = false; });
+  // Après l'affichage ET un court répit : le chargement et l'analyse de la bibliothèque ne doivent pas gêner le premier rendu.
+  // Rien n'est perdu : les listes se rechargent par requêtes, et à la connexion le serveur renvoie l'état courant.
+  window.setTimeout(() => {
+    if (mine !== generation) { pending = false; return; }
+    import('socket.io-client').then(({ io }) => {
+      pending = false;
+      if (mine !== generation || socket) return;
+      start(io, qc);
+    }, () => { pending = false; });
+  }, 1500);
 }
 
 function start(io: typeof import('socket.io-client').io, qc: QueryClient) {

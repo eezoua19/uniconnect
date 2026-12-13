@@ -10,7 +10,7 @@ import { PERMISSIONS, ROLES } from '../lib/rbac.ts';
 import { notify } from '../lib/notify.ts';
 import { createBackup } from '../lib/backup.ts';
 import path from 'node:path';
-import { audienceSummary } from './site.ts';
+import { audienceSummary, validateAccent } from './site.ts';
 
 export const router = Router();
 
@@ -132,6 +132,7 @@ router.get('/audience', requirePerm('settings.manage'), (req, res) => {
 
 router.put('/settings', requirePerm('settings.manage'), (req, res) => {
   const items = parse(z.record(z.string(), z.string().max(500)), req.body);
+  if ('brand.accent' in items) validateAccent(items['brand.accent']);
   tx(() => {
     for (const [key, value] of Object.entries(items)) {
       if (!/^[a-z][a-z0-9_.]{1,60}$/.test(key)) continue;

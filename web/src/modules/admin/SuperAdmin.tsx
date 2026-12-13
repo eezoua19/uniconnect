@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { accentProblem } from '../../lib/accent';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fmtDate, fmtDateTime, relative } from '../../lib/api';
 import { roleLabel } from '../../app/Shell';
@@ -197,7 +198,7 @@ function Settings() {
   const toast = useToast(); const qc = useQueryClient();
   const q = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/superadmin/settings') });
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const save = useMutation({ mutationFn: () => api.put('/superadmin/settings', draft), onSuccess: () => { toast('Paramètres enregistrés', 'success'); setDraft({}); qc.invalidateQueries({ queryKey: ['settings'] }); }, onError: (e) => toast(errMsg(e), 'error') });
+  const save = useMutation({ mutationFn: () => api.put('/superadmin/settings', draft), onSuccess: () => { toast('Paramètres enregistrés', 'success'); setDraft({}); qc.invalidateQueries({ queryKey: ['settings'] }); qc.invalidateQueries({ queryKey: ['theme'] }); }, onError: (e) => toast(errMsg(e), 'error') });
   if (q.isLoading) return <ListSkeleton />;
   if (q.error) return <ErrorBox error={q.error} />;
   const s = q.data; const val = (k: string, d = '') => draft[k] ?? s.settings[k] ?? d;
@@ -205,6 +206,14 @@ function Settings() {
   return (
     <div className="stack" style={{ maxWidth: 780 }}>
       <div className="card stack"><h4>Établissement</h4><div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Nom de l’établissement" value={val('institution.name')} onChange={set('institution.name')} /><TextField label="Sigle" value={val('institution.short')} onChange={set('institution.short')} /></div></div>
+      <div className="card stack"><h4>Couleur principale de l’établissement</h4>
+        <p className="small muted">Appliquée aux boutons, liens et éléments actifs de toute l’application, y compris la page de connexion. Elle n’est acceptée que si le texte reste lisible (contraste vérifié en thème clair et sombre).</p>
+        <div className="row wrap" style={{ alignItems: 'end' }}>
+          <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#0F6B63'} onChange={set('brand.accent')} />}</Field>
+          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#0F6B63" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
+          <Button variant="ghost" onClick={() => setDraft({ ...draft, 'brand.accent': '' })}>Revenir à la couleur d’origine</Button>
+        </div>
+      </div>
       <div className="card stack"><h4>Informations légales (affichées sur les pages publiques)</h4>
         <p className="small muted">Ces informations apparaissent dans la politique de confidentialité et les conditions d’utilisation. Renseignez uniquement des informations exactes : tant qu’un champ est vide, la page publique l’indique comme « non renseigné ».</p>
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
