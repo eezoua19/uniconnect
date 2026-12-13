@@ -175,6 +175,7 @@ export function LoginPage() {
 
   return (
     <AuthShell>
+      <span className="auth-eyebrow">Bienvenue</span>
       <h2>Connexion</h2>
       <p className="muted" style={{ marginBottom: 24 }}>Accédez à votre espace UniConnect.</p>
       <form className="stack" onSubmit={submit} noValidate>
