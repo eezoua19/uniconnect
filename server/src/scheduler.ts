@@ -5,6 +5,7 @@ import { publish } from './lib/bus.ts';
 import { notify, audienceStudents, sendDigests } from './lib/notify.ts';
 import { flushMail } from './lib/mailer.ts';
 import { config } from './config.ts';
+import { createBackup } from './lib/backup.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -79,11 +80,22 @@ export function tick() {
   }
 }
 
+/** Sauvegarde automatique : une par période (BACKUP_EVERY_HOURS) si la dernière réussie est plus ancienne. Jamais en test. */
+function autoBackup() {
+  if (config.env === 'test' || config.backupEveryHours <= 0) return;
+  try {
+    const last = get<any>("SELECT created_at FROM backups WHERE status = 'ok' ORDER BY id DESC LIMIT 1");
+    if (last && Date.now() - Date.parse(last.created_at.includes('Z') ? last.created_at : last.created_at.replace(' ', 'T') + 'Z') < config.backupEveryHours * 3600_000) return;
+    createBackup(null);
+  } catch (e) { console.error('[backup auto]', e); }
+}
+
 export function startScheduler(intervalMs = 60_000) {
   stopScheduler();
   timer = setInterval(() => {
     try { tick(); } catch (e) { console.error('[scheduler]', e); }
     flushMail().catch((e) => console.error('[mail]', e?.message));
+    autoBackup();
     if (Date.now() - lastPurge > 6 * 3600_000) { lastPurge = Date.now(); try { purgeExpired(); } catch (e) { console.error('[purge]', e); } }
   }, intervalMs);
   timer.unref?.();

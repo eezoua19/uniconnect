@@ -164,10 +164,10 @@ describe('Anti-spam des formulaires publics', () => {
 });
 
 describe('En-têtes de sécurité', () => {
-  test('Permissions-Policy : caméra, géolocalisation et paiement fermés, micro réservé au site', async () => {
+  test('Permissions-Policy : géolocalisation et paiement fermés, caméra et micro réservés au site (appels vidéo)', async () => {
     const r = await w.client().get('/api/health');
     const pp = r.headers.get('permissions-policy') ?? '';
-    assert.match(pp, /camera=\(\)/); assert.match(pp, /geolocation=\(\)/); assert.match(pp, /microphone=\(self\)/);
+    assert.match(pp, /camera=\(self\)/); assert.match(pp, /geolocation=\(\)/); assert.match(pp, /microphone=\(self\)/);
     assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(r.headers.get('x-powered-by'), null);
   });

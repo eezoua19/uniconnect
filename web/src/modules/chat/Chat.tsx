@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fmtTime, fmtDate, fileUrl, fmtSize, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { getSocket, onSocket } from '../../lib/socket';
+import { callsSupported, startCall, useCall } from '../../lib/call';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 
@@ -63,6 +64,7 @@ function ConvAvatar({ conv }: { conv: any }) {
 }
 
 function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
+  const call = useCall();
   const { me } = useAuth();
   const qc = useQueryClient(); const toast = useToast();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -153,6 +155,10 @@ function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
         <Button variant="ghost" size="sm" icon className="chat-back" onClick={onBack} aria-label="Retour"><I.chevL /></Button>
         <ConvAvatar conv={conv} />
         <div className="grow"><strong>{conv.display_title}</strong><div className="small muted">{typing ? 'écrit…' : conv.kind === 'group' ? `${conv.members.length} membres` : others[0]?.online ? 'En ligne' : ''}{conv.context_entity === 'lost_item' && <> · <Badge kind="accent">À propos d’un objet perdu</Badge></>}</div></div>
+        {conv.kind === 'direct' && others[0] && callsSupported() && <>
+          <Button variant="ghost" size="sm" icon aria-label={`Appel vocal avec ${conv.display_title}`} title="Appel vocal" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, false)}><I.phone size={17} /></Button>
+          <Button variant="ghost" size="sm" icon aria-label={`Appel vidéo avec ${conv.display_title}`} title="Appel vidéo" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, true)}><I.video size={17} /></Button>
+        </>}
         <Button variant="ghost" size="sm" icon aria-label="Informations" onClick={() => setInfo(true)}><I.users size={17} /></Button>
       </header>
       <div className="chat-messages" ref={listRef}>

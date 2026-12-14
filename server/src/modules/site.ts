@@ -54,13 +54,14 @@ seoRoutes.get('/sitemap.xml', (_req, res) => {
 seoRoutes.get('/favicon.ico', (req, _res, next) => { req.url = '/icons/icon-192.png'; next(); });
 
 let indexHtml: string | null = null;
+let indexMtime = 0;
 /** Page d'accueil de l'application avec titre, description, adresse canonique et balises de partage propres à l'adresse demandée. */
 export function renderIndex(req: Request): string | null {
-  if (indexHtml === null) {
-    const f = path.join(config.webDist, 'index.html');
-    if (!fs.existsSync(f)) return null;
-    indexHtml = fs.readFileSync(f, 'utf8');
-  }
+  // Relu quand le fichier change (après un nouveau build) : plus besoin de redémarrer le serveur
+  const f = path.join(config.webDist, 'index.html');
+  const mtime = fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0;
+  if (!mtime) return null;
+  if (indexHtml === null || mtime !== indexMtime) { indexHtml = fs.readFileSync(f, 'utf8'); indexMtime = mtime; }
   const p = req.path.replace(/\/+$/, '') || '/';
   const page = BY_PATH.get(p);
   const site = setting('institution.name', 'UniConnect');

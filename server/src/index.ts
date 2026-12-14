@@ -4,9 +4,10 @@ import { config } from './config.ts';
 import { openDb, migrate, get } from './db.ts';
 import { initRealtime } from './realtime.ts';
 import { startScheduler, tick } from './scheduler.ts';
-import { assertSecretsConfigured } from './lib/security.ts';
+import { assertSecretsConfigured, assertSafeEnvironment } from './lib/security.ts';
 
 assertSecretsConfigured();
+assertSafeEnvironment();
 openDb();
 const applied = migrate();
 if (applied.length) console.log(`[db] migrations appliquées : ${applied.join(', ')}`);

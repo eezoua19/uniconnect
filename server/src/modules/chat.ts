@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
 import { requirePerm } from '../lib/auth.ts';
+import { config } from '../config.ts';
 import { parse, notFound, forbidden, badRequest, text, optId, like, HttpError } from '../lib/http.ts';
 import { claimFile, registerFileScope } from '../lib/files.ts';
 import { notify, usersWithPermission } from '../lib/notify.ts';
@@ -41,6 +42,15 @@ export function openDirectConversation(a: number, b: number, context?: { entity:
     return c.id;
   });
 }
+
+/** Serveurs STUN/TURN pour les appels (les identifiants TURN ne sont remis qu'aux personnes connectées autorisées à discuter). */
+router.get('/call-config', requirePerm('chat.use'), (_req, res) => {
+  const c = config.calls;
+  const iceServers: any[] = [];
+  if (c.stunUrls.length) iceServers.push({ urls: c.stunUrls });
+  if (c.turnUrls.length) iceServers.push({ urls: c.turnUrls, username: c.turnUsername, credential: c.turnCredential });
+  res.json({ enabled: c.enabled, iceServers, relay: c.turnUrls.length > 0 });
+});
 
 router.get('/users', requirePerm('chat.use'), (req, res) => {
   const q = String(req.query.q ?? '').trim();

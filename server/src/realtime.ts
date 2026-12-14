@@ -1,9 +1,10 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { config } from './config.ts';
-import { resolveSession, SESSION_COOKIE } from './lib/auth.ts';
+import { resolveSession, SESSION_COOKIE, can } from './lib/auth.ts';
 import { setRealtimeEmitter } from './lib/notify.ts';
 import { all, get } from './db.ts';
+import { registerCallHandlers } from './lib/calls.ts';
 
 const online = new Map<number, number>();
 let io: Server | undefined;
@@ -42,7 +43,7 @@ export function initRealtime(server: HttpServer) {
     const token = parseCookie(socket.handshake.headers.cookie)[SESSION_COOKIE];
     const user = resolveSession(token);
     if (!user || (user.mfaRequired && !user.mfaVerified)) return next(new Error('unauthenticated'));
-    socket.data.user = { id: user.id, sessionId: user.sessionId };
+    socket.data.user = { id: user.id, sessionId: user.sessionId, name: `${user.first_name} ${user.last_name}`.trim(), canChat: can(user, 'chat.use') };
     next();
   });
 
@@ -61,6 +62,8 @@ export function initRealtime(server: HttpServer) {
       if (!members.some((m) => m.user_id === uid)) return;
       for (const m of members) if (m.user_id !== uid) io!.to(`user:${m.user_id}`).emit('typing', { conversationId: convId, userId: uid });
     });
+
+    registerCallHandlers(io!, socket, isOnline);
 
     // Re-vérifie périodiquement que la session n'a pas été révoquée
     const check = setInterval(() => {

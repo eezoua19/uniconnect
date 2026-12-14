@@ -65,3 +65,25 @@ npm audit
 - L’envoi réel d’e-mails et de notifications push, l’assistant avec une clé payante.
 - Les navigateurs autres que Chrome, les vrais téléphones, les lecteurs d’écran.
 - La charge au-delà de quelques dizaines d’utilisateurs simultanés (SQLite sur un seul processus).
+
+## Appels voix et vidéo (messagerie)
+
+Les appels 1 à 1 utilisent WebRTC : le serveur ne relaie que la signalisation (Socket.IO), le son et l'image vont de poste à poste.
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `CALLS_ENABLED` | Active ou coupe les appels | `true` |
+| `CALL_STUN_URLS` | Serveurs STUN, séparés par des virgules. Vide = aucun (appels seulement sur le même réseau) | `stun:stun.l.google.com:19302` |
+| `CALL_TURN_URLS`, `CALL_TURN_USERNAME`, `CALL_TURN_CREDENTIAL` | Serveur relais TURN (coturn ou service loué) | vide |
+| `CALL_RING_SECONDS` | Durée de la sonnerie avant « appel manqué » | `45` |
+
+Limites à connaître :
+- **Sans TURN**, une partie des appels échoue derrière certains pare-feu ou réseaux mobiles (de l'ordre de 10 à 20 % des cas). Aucun relais n'est fourni : il faut en déployer ou en louer un.
+- **Confidentialité** : avec le STUN par défaut (Google), ce service voit l'adresse IP des deux participants. Indiquez votre propre STUN, ou vide pour l'éviter, et mentionnez-le dans la politique de confidentialité.
+- **HTTPS obligatoire** (sauf `localhost`) : les navigateurs refusent le micro et la caméra sur une page non sécurisée.
+- Appels **1 à 1 uniquement** (pas d'appel de groupe). L'état des appels est en mémoire : un redémarrage du serveur les coupe.
+- Les appels ne sont **pas enregistrés**. Seule une trace (« Appel vocal · 3 min 05 s », « manqué », « refusé ») est ajoutée à la conversation.
+
+## Sauvegardes automatiques et copie externe
+
+Le serveur sauvegarde la base toutes les `BACKUP_EVERY_HOURS` heures (24 par défaut, 0 = désactivé). Définissez `BACKUP_COPY_DIR` vers **un autre disque ou un dossier synchronisé** : sans cela, la perte du disque du serveur emporte aussi les sauvegardes. La copie est vérifiée par empreinte SHA-256 ; un échec est enregistré sans bloquer la sauvegarde locale.

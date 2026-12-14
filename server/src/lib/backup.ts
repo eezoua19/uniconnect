@@ -20,7 +20,23 @@ export function createBackup(createdBy: number | null = null) {
     // Rétention : on conserve les KEEP plus récentes
     const all = fs.readdirSync(config.backupDir).filter((f) => /^uniconnect-.*\.db$/.test(f)).sort().reverse();
     for (const old of all.slice(KEEP)) fs.rmSync(path.join(config.backupDir, old), { force: true });
-    return { file, size, sha256: sha };
+    // Seconde copie hors du disque du serveur (si configurée). Un échec ne fait pas échouer la sauvegarde locale mais est enregistré.
+    let copied: string | null = null;
+    if (config.backupCopyDir) {
+      try {
+        fs.mkdirSync(config.backupCopyDir, { recursive: true });
+        const dest = path.join(config.backupCopyDir, path.basename(file));
+        fs.copyFileSync(file, dest);
+        if (sha256File(dest) !== sha) throw new Error('empreinte différente après copie');
+        copied = dest;
+        const mirror = fs.readdirSync(config.backupCopyDir).filter((f) => /^uniconnect-.*\.db$/.test(f)).sort().reverse();
+        for (const old of mirror.slice(KEEP)) fs.rmSync(path.join(config.backupCopyDir, old), { force: true });
+      } catch (err: any) {
+        console.error('[backup] copie externe impossible :', err?.message);
+        run('INSERT INTO backups(file_name, status, created_by) VALUES (?, ?, ?)', `${path.basename(file)} (copie externe)`, 'failed', createdBy);
+      }
+    }
+    return { file, size, sha256: sha, copied };
   } catch (e) {
     run('INSERT INTO backups(file_name, status, created_by) VALUES (?, ?, ?)', path.basename(file), 'failed', createdBy);
     fs.rmSync(file, { force: true });

@@ -17,6 +17,11 @@ export const config = {
   dbPath: env.DATABASE_PATH ?? path.join(root, 'data', 'uniconnect.db'),
   storageDir: env.STORAGE_DIR ?? path.join(root, 'storage'),
   backupDir: env.BACKUP_DIR ?? path.join(root, 'backups'),
+  // Seconde destination des sauvegardes, SUR UN AUTRE DISQUE ou un dossier synchronisé (clé USB, disque réseau, dossier cloud). Vide = pas de copie.
+  // Sans elle, la perte du disque du serveur emporte aussi les sauvegardes.
+  backupCopyDir: env.BACKUP_COPY_DIR ?? '',
+  // Sauvegarde automatique toutes les N heures (0 = désactivée ; toujours désactivée en test)
+  backupEveryHours: Number(env.BACKUP_EVERY_HOURS ?? 24),
   webDist: path.resolve(root, '..', 'web', 'dist'),
   // Nombre de reverse proxies de confiance devant l'application (0 = exposée directement). NE PAS mettre > 0 sans proxy :
   // un client pourrait alors forger X-Forwarded-For pour contourner la limitation de débit et falsifier l'IP du journal d'audit.
@@ -65,6 +70,18 @@ export const config = {
     mail: Number(env.RETENTION_MAIL_DAYS ?? 90),                    // e-mails envoyés ou abandonnés
   },
   smtp: { url: env.SMTP_URL ?? '' },
+  // Appels voix et vidéo (WebRTC, de poste à poste). Le serveur ne relaie que la signalisation, jamais le son ni l'image.
+  // STUN : permet de découvrir son adresse publique (sans STUN : appels seulement sur le même réseau). Par défaut : service public de Google,
+  // qui voit l'adresse IP des deux participants. Mettez CALL_STUN_URLS= (vide) pour le désactiver, ou indiquez votre propre serveur.
+  // TURN : relais nécessaire derrière certains pare-feu / réseaux mobiles (≈ 10 à 20 % des cas). Aucun n'est fourni : à déployer (coturn) ou à louer.
+  calls: {
+    enabled: (env.CALLS_ENABLED ?? 'true') === 'true',
+    stunUrls: list(env.CALL_STUN_URLS === undefined ? undefined : env.CALL_STUN_URLS, ['stun:stun.l.google.com:19302']),
+    turnUrls: list(env.CALL_TURN_URLS, []),
+    turnUsername: env.CALL_TURN_USERNAME ?? '',
+    turnCredential: env.CALL_TURN_CREDENTIAL ?? '',
+    ringSeconds: Number(env.CALL_RING_SECONDS ?? 45),
+  },
 };
 
 export function aiEnabled() {
