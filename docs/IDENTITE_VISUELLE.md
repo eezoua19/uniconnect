@@ -19,3 +19,7 @@ Barre latérale · écran de connexion et d'inscription · écran de chargement 
 - **Vérifié** : 12 tests serveur (accès, validation, diffusion, revalidation 304, remplacement, réinitialisation, audit ; trois mutations détectées) ; test Chrome complet : upload d'une image **rouge non carrée** → le pixel central des icônes servies est rouge pour un **autre compte**, pour un visiteur **non connecté** et dans les icônes du **manifest**, favicon mis à jour, carte étudiante, puis retour à l'original.
 - **Non vérifié** : le rendu sur de vrais téléphones (une application **déjà installée** garde souvent l'ancienne icône jusqu'à sa réinstallation : limite des systèmes, pas de l'application) ; le rendu de logos très détaillés ou très clairs sur fond clair ; les e-mails (ils sont en texte, sans logo) ; l'**impression** de la carte étudiante et les documents exportés (aucun ne contient le logo).
 - **Limite** : le **nom** de l'application (« UniConnect ») n'est pas modifiable depuis l'interface.
+
+## Curseur
+
+Sur ordinateur (souris), la flèche est bleu nuit, la main sur les éléments cliquables est blanche avec un point bleu marial (`web/public/cursors/`). Un anneau bleu marial suit la souris, grossit sur ce qui se clique et lance une onde au clic (`CursorFx.tsx`). Désactivé sur écran tactile et quand les animations sont réduites (réglage de l'appli ou du système).

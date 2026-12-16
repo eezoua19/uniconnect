@@ -16,6 +16,7 @@ import { App } from './app/App';
 import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './components/ui';
 import { applyDisplay } from './lib/display';
+import { CursorFx } from './components/CursorFx';
 
 applyDisplay();   // thème, taille du texte, contraste et animations choisis par la personne : appliqués avant le premier affichage
 
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
         <ToastProvider>
           <AuthProvider>
             <App />
+            <CursorFx />
           </AuthProvider>
         </ToastProvider>
       </BrowserRouter>
