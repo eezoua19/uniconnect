@@ -35,7 +35,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 | `seed.test.ts` | 2 | jeu de démonstration réexécutable avec un compte réel présent ; refus en production |
 | `test-perf/perf.test.ts` | 9 | latences sous charge, débit, écritures concurrentes, courses sur renvoi simultané, plans d'exécution (index) |
 
-### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 122 tests, ≈ 7 min
+### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 123 tests, ≈ 7 min
 
 Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'application compilée, branchée sur une **base temporaire neuve** avec les données de démonstration (`e2e/start-server.mjs`, port 4101 ; jamais votre base). Aucune relance automatique : un test intermittent apparaît comme un échec.
 

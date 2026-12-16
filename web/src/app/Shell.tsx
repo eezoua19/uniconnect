@@ -167,7 +167,8 @@ export function Shell() {
 
   // Barre d'accès rapide sur téléphone : les quatre pages les plus utiles pour ce rôle, puis « Menu »
   const tabItems = useMemo(() => TABS.filter((t) => !t.perm || can(t.perm)).slice(0, 4), [can]);
-  const groups = useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length), [can]);
+  const isStudent = !!me?.roles.includes('student');
+  const groups = useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)).map((i) => (i.to === '/communaute' && !isStudent ? { ...i, label: 'Annuaire' } : i)) })).filter((g) => g.items.length), [can, isStudent]);
 
   return (
     <div className="app">

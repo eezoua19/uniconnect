@@ -49,6 +49,15 @@ test.describe('Communauté', () => {
     const o = await page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, vw: document.documentElement.clientWidth }));
     expect(o.sw).toBeLessThanOrEqual(o.vw + 1);
   });
+
+  test('personnel : « Annuaire » au lieu de « Camarades », texte au vouvoiement', async ({ page }) => {
+    await apiLogin(page, ACCOUNTS.teacher);
+    await page.goto('/communaute');
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Annuaire' })).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Camarades' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('La vie du campus');
+    await expect(page.getByRole('tab', { name: 'Annuaire' })).toBeVisible();
+  });
 });
 
 test('fil du campus : nouveaux clubs et entraide, filtrables par type', async ({ page }) => {

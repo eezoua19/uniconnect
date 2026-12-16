@@ -28,17 +28,22 @@ function useWriteTo() {
   });
 }
 
+/** Le personnel (enseignants, scolarité, administration) voit un « Annuaire » et un texte au vouvoiement ; les étudiants, des « Camarades ». */
+function useIsStudent() { const { me } = useAuth(); return !!me?.roles.includes('student'); }
+
 function SectionTabs() {
+  const student = useIsStudent();
   const { pathname } = useLocation(); const nav = useNavigate();
   const tab = pathname.startsWith('/communaute/clubs') ? 'clubs' : pathname.startsWith('/communaute/entraide') ? 'help' : pathname.startsWith('/communaute/fil') ? 'feed' : 'people';
   const to = { feed: '/communaute/fil', people: '/communaute', clubs: '/communaute/clubs', help: '/communaute/entraide' } as const;
   return <Tabs value={tab} onChange={(t) => nav(to[t])}
-    items={[{ id: 'feed', label: 'Fil du campus' }, { id: 'people', label: 'Camarades' }, { id: 'clubs', label: 'Clubs et associations' }, { id: 'help', label: 'Entraide' }]} />;
+    items={[{ id: 'feed', label: 'Fil du campus' }, { id: 'people', label: student ? 'Camarades' : 'Annuaire' }, { id: 'clubs', label: 'Clubs et associations' }, { id: 'help', label: 'Entraide' }]} />;
 }
 
 function Head() {
-  return <PageHead eyebrow="Communauté" title="Connecte-toi au campus"
-    subtitle="Trouve des camarades de ta filière ou d’ailleurs, rejoins un club, demande ou propose de l’aide."
+  const student = useIsStudent();
+  return <PageHead eyebrow="Communauté" title={student ? 'Connecte-toi au campus' : 'La vie du campus'}
+    subtitle={student ? 'Trouve des camarades de ta filière ou d’ailleurs, rejoins un club, demande ou propose de l’aide.' : 'Retrouvez les étudiants et le personnel, suivez les clubs et l’entraide entre étudiants.'}
     actions={<Link to="/profil#profil-public" className="btn btn-secondary"><I.edit size={16} /> Mon profil public</Link>} />;
 }
 
@@ -124,7 +129,7 @@ export function PeoplePage() {
 export function PersonPage() {
   const { id } = useParams();
   const q = useQuery({ queryKey: ['person', id], queryFn: () => api.get(`/social/people/${id}`) });
-  const write = useWriteTo();
+  const write = useWriteTo(); const student = useIsStudent();
   if (q.isLoading) return <ListSkeleton />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data;
@@ -132,7 +137,7 @@ export function PersonPage() {
   const LABEL: Record<string, string> = { github: 'GitHub', linkedin: 'LinkedIn', site: 'Site' };
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px', maxWidth: 820 }}>
-      <Link to="/communaute" className="small"><I.chevL size={12} style={{ verticalAlign: -1 }} /> Camarades</Link>
+      <Link to="/communaute" className="small"><I.chevL size={12} style={{ verticalAlign: -1 }} /> {student ? 'Camarades' : 'Annuaire'}</Link>
       <section className="card profile-hero">
         <Avatar first={p.first_name} last={p.last_name} fileId={p.avatar_file_id} size="lg" />
         <div className="grow">
