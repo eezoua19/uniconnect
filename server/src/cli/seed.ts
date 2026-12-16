@@ -189,6 +189,44 @@ mkEntry(subjects[3], teacher1, rooms[2], grpB, 'CM', 1, 14, 2);
 mkEntry(subjects[4], teacher2, rooms[3], grpB, 'TP', 4, 8, 3);
 mkEntry(subjects[0], teacher1, rooms[0], grpA, 'EXAMEN', 55, 8, 2);
 
+// ── DONNÉES RÉELLES : emploi du temps L3 SIRT, semaine 13 (lundi 14 → samedi 19 décembre 2026) ──
+// Source : emploi du temps officiel transmis par un étudiant de la promotion (capture du 16/12/2026).
+// Rien n'est inventé : la salle n'y figure pas (salle « à préciser »), les créneaux sans enseignant
+// (examens, devoirs, langue) sont rattachés à un compte non nominatif « Équipe pédagogique L3 SIRT ».
+// Les comptes enseignants sont SUSPENDUS : ils servent à afficher le nom, personne ne peut s'y connecter.
+// « Trait Sign » est lu comme « Traitement du signal » (abréviation du document, hypothèse à confirmer).
+const grpSirt = run('INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?,?)', prog2, l3, year, 'SIRT-L3').id;
+const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('A-PRECISER','Salle à préciser','salle',40)").id;
+const sirtStaff = (key: string, first: string, last: string) =>
+  user(`${key}@demo.uniconnect.ci`, first, last, ['teacher'], { department_id: dep, status: 'suspended' });
+const tDembele = sirtStaff('sirt.dembele', 'Mme', 'Dembélé');
+const tVallee = sirtStaff('sirt.vallee', 'Dr Linda', 'Vallée');
+const tOuloby = sirtStaff('sirt.ouloby', 'Ing.', 'Ouloby');
+const tEquipe = sirtStaff('sirt.equipe', 'Équipe pédagogique', 'L3 SIRT');
+const sirtSubj = Object.fromEntries(([
+  ['ANG5', 'Anglais 5'], ['TOIP', 'Introduction à la Téléphonie IP'], ['TSIG', 'Traitement du signal'], ['RMOB', 'Réseaux Mobiles'],
+  ['ENTR', 'Entrepreneuriat'], ['PT4', 'Projet Tuteuré 4'], ['STAGE', 'Atelier de Stage'], ['PME', 'Journées Nationales Promotionnelles des PME'],
+  ['DTG', 'Devoirs et Travaux de groupe'], ['LAEA', 'Langue et activités extra-académiques'],
+] as const).map(([c, n]) => [c, run('INSERT INTO subjects(code, name, program_id, level_id, semester, credits) VALUES (?,?,?,?,?,NULL)', `SIRT-L3-${c}`, n, prog2, l3, 'Semestre 1').id]));
+const sirt = (c: string, teach: number, kind: string, day: string, from: string, to: string, note: string | null = null) =>
+  run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, officer); // Abidjan = UTC
+sirt('PME', tDembele, 'CM', '14', '08:00', '09:50');
+sirt('PME', tDembele, 'CM', '14', '10:20', '12:10');
+sirt('PT4', tOuloby, 'TD', '14', '14:00', '16:00');
+sirt('ANG5', tEquipe, 'EXAMEN', '15', '08:00', '09:50', '2nde session');
+sirt('ENTR', tVallee, 'CM', '15', '10:20', '13:00', 'Jusqu’à 13 h — FIN du module');
+sirt('DTG', tEquipe, 'TD', '15', '14:00', '16:00');
+sirt('TOIP', tEquipe, 'EXAMEN', '16', '08:00', '09:50');
+sirt('DTG', tEquipe, 'TD', '16', '10:20', '12:10');
+sirt('LAEA', tEquipe, 'TD', '16', '14:00', '17:00');
+sirt('TSIG', tEquipe, 'EXAMEN', '17', '08:00', '09:50');
+sirt('STAGE', tDembele, 'TD', '17', '10:20', '12:10');
+sirt('DTG', tEquipe, 'TD', '17', '14:00', '16:00');
+sirt('RMOB', tEquipe, 'EXAMEN', '18', '08:00', '09:50');
+sirt('STAGE', tDembele, 'TD', '18', '10:20', '12:10');
+sirt('PT4', tOuloby, 'TD', '18', '14:00', '16:00');
+
 console.log('UniChat…');
 const conv = openDirectConversation(alice, students[1]);
 run("INSERT INTO messages(conversation_id, sender_id, body, client_id, created_at) VALUES (?,?,?,?,?)", conv, students[1], 'Salut Kévin, tu as compris le TD d’algo ?', 'seed-msg-1', daysFromNow(-1, 15));
