@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 .demo-public/
 .e2e-data-prod/
+server/test/fixtures/

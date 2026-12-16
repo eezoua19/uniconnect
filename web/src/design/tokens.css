@@ -1,5 +1,5 @@
 /* ───────────────────────── UniConnect — Design tokens ─────────────────────────
-   Direction artistique : éditorial suisse × institutionnel contemporain × SaaS premium.
+   Couleurs de l’Université Jésuite d’Abidjan : bleu marial et blanc, sur bleu nuit.
    Palette fonctionnelle : chaque couleur a un rôle, jamais décorative. */
 
 :root {
@@ -16,36 +16,36 @@
   --fs-small: 0.8125rem; --lh-small: 1.5;
   --fs-mono: 0.875rem;   --lh-mono: 1.5;
 
-  /* Navy — surfaces de marque et texte */
-  --navy-950: #070F1A;
-  --navy-900: #0B1A2B;
-  --navy-800: #122338;
-  --navy-700: #1A3350;
-  --navy-600: #274768;
-  --navy-500: #3B5E82;
+  /* Bleu nuit — surfaces de marque et texte */
+  --navy-950: #020F24;
+  --navy-900: #041F48;
+  --navy-800: #0A2A5C;
+  --navy-700: #123670;
+  --navy-600: #1E4A8F;
+  --navy-500: #33609F;
 
-  /* Papier — fonds clairs */
+  /* Blanc bleuté — fonds clairs */
   --paper-0: #FFFFFF;
-  --paper-50: #FBFAF6;
-  --paper-100: #F6F4EE;
-  --paper-200: #EEEBE2;
+  --paper-50: #FAFCFF;
+  --paper-100: #F5F8FD;
+  --paper-200: #E8EEF8;
 
   /* Minéraux — gris de texte et bordures */
-  --mineral-900: #23262B;
-  --mineral-700: #4B4F57;
-  --mineral-500: #626872;
-  --mineral-400: #9AA0A8;
-  --mineral-300: #C2C7CD;
-  --mineral-200: #DDE1E5;
-  --mineral-100: #ECEFF1;
+  --mineral-900: #1C2737;
+  --mineral-700: #46546C;
+  --mineral-500: #5B6880;
+  --mineral-400: #96A2B6;
+  --mineral-300: #C3CCDB;
+  --mineral-200: #DCE4F0;
+  --mineral-100: #EBF0F7;
 
-  /* Accent — teal profond, distinctif */
-  --accent-800: #0A4B45;
-  --accent-700: #0F6B63;
-  --accent-600: #14847A;
-  --accent-500: #1C9D90;
-  --accent-100: #E3F3F0;
-  --accent-50: #F0F9F7;
+  /* Accent — bleu marial (UJA) */
+  --accent-800: #12408F;
+  --accent-700: #1A52B8;
+  --accent-600: #1F5FD1;
+  --accent-500: #5B9BFF;
+  --accent-100: #E3ECFB;
+  --accent-50: #F1F6FE;
 
   /* Fonctionnelles */
   --success-700: #1E7A52;
@@ -72,9 +72,9 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
-  --shadow-1: 0 1px 2px rgba(11, 26, 43, 0.06);
-  --shadow-2: 0 4px 16px rgba(11, 26, 43, 0.08);
-  --shadow-3: 0 12px 32px rgba(11, 26, 43, 0.14);
+  --shadow-1: 0 1px 2px rgba(4, 31, 72, 0.06);
+  --shadow-2: 0 4px 16px rgba(4, 31, 72, 0.08);
+  --shadow-3: 0 12px 32px rgba(4, 31, 72, 0.14);
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
@@ -89,13 +89,13 @@
   --bg: var(--navy-950);
   --surface: var(--navy-900);
   --surface-raised: var(--navy-800);
-  --text: #F3F2EE;
-  --text-muted: #AEB6C2;
-  --text-faint: #7C8794;
-  --border: #223348;
-  --border-strong: #2C4057;
-  --accent-100: #113C38;
-  --accent-50: #0E2E2B;
+  --text: #F3F6FC;
+  --text-muted: #A9B8D2;
+  --text-faint: #8090AE;
+  --border: #1B3563;
+  --border-strong: #25427A;
+  --accent-100: #0F2A5A;
+  --accent-50: #0B2149;
   --success-100: #163626;
   --warning-100: #3A2A10;
   --danger-100: #3A1814;
@@ -106,13 +106,13 @@
     --bg: var(--navy-950);
     --surface: var(--navy-900);
     --surface-raised: var(--navy-800);
-    --text: #F3F2EE;
-    --text-muted: #AEB6C2;
-    --text-faint: #7C8794;
-    --border: #223348;
-    --border-strong: #2C4057;
-    --accent-100: #113C38;
-    --accent-50: #0E2E2B;
+    --text: #F3F6FC;
+    --text-muted: #A9B8D2;
+    --text-faint: #8090AE;
+    --border: #1B3563;
+    --border-strong: #25427A;
+    --accent-100: #0F2A5A;
+    --accent-50: #0B2149;
     --success-100: #163626;
     --warning-100: #3A2A10;
     --danger-100: #3A1814;

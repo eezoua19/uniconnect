@@ -28,7 +28,7 @@ export function BrandEditor() {
   const toast = useToast(); const qc = useQueryClient(); const { data: brand } = useBrand();
   const { run, modal } = useSensitive();
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [bg, setBg] = useState('#14847A');
+  const [bg, setBg] = useState('#041F48');
   const [busy, setBusy] = useState(false);
   const p1 = useRef<HTMLCanvasElement>(null); const p2 = useRef<HTMLCanvasElement>(null);
 

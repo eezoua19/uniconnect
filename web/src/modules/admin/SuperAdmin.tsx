@@ -209,8 +209,8 @@ function Settings() {
       <div className="card stack"><h4>Couleur principale de l’établissement</h4>
         <p className="small muted">Appliquée aux boutons, liens et éléments actifs de toute l’application, y compris la page de connexion. Elle n’est acceptée que si le texte reste lisible (contraste vérifié en thème clair et sombre).</p>
         <div className="row wrap" style={{ alignItems: 'end' }}>
-          <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#0F6B63'} onChange={set('brand.accent')} />}</Field>
-          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#0F6B63" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
+          <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#1A52B8'} onChange={set('brand.accent')} />}</Field>
+          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#1A52B8" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
           <Button variant="ghost" onClick={() => setDraft({ ...draft, 'brand.accent': '' })}>Revenir à la couleur d’origine</Button>
         </div>
       </div>
@@ -224,7 +224,8 @@ function Settings() {
           <TextField label="Téléphone" value={val('legal.phone')} onChange={set('legal.phone')} />
           <TextField label="Hébergeur du site" value={val('legal.host')} onChange={set('legal.host')} hint="Nom et pays de l’hébergeur" />
           <TextField label="E-mail du délégué à la protection des données" type="email" value={val('legal.dpo_email')} onChange={set('legal.dpo_email')} hint="Facultatif" />
-        </div></div>
+        </div>
+        <TextField label="Avertissement en tête des pages légales" value={val('legal.notice')} onChange={set('legal.notice')} hint="Ex. : projet étudiant, non officiel. Laissez vide pour ne rien afficher." /></div>
       <div className="card stack"><h4>Plan du campus (UniMap)</h4><div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Largeur du plan" type="number" value={val('map.width', '1000')} onChange={set('map.width')} /><TextField label="Hauteur du plan" type="number" value={val('map.height', '640')} onChange={set('map.height')} /><TextField label="Mètres par unité" type="number" step="0.01" value={val('map.metres_per_unit', '0.5')} onChange={set('map.metres_per_unit')} hint="Échelle utilisée pour calculer les distances d’itinéraire" /><Field label="Plan configuré">{(id) => <select id={id} className="select" value={val('map.configured', 'false')} onChange={set('map.configured')}><option value="true">Oui</option><option value="false">Non (affiche un avertissement)</option></select>}</Field></div></div>
       <div className="row"><Button variant="primary" loading={save.isPending} disabled={!Object.keys(draft).length} onClick={() => save.mutate()}>Enregistrer</Button></div>
       <div className="card stack"><h4>Services externes (lecture seule — configurés par variables d’environnement)</h4>

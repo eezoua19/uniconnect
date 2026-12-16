@@ -8,7 +8,8 @@ import { getBundle } from '../../lib/offline';
 import { Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 
-const KIND_COLOR: Record<string, string> = { CM: 'var(--navy-700)', TD: 'var(--accent-700)', TP: 'var(--warning-700)', EXAMEN: 'var(--danger-500)' };
+// Thème UJA : une seule famille de bleus ; l'examen est le seul créneau plein (bleu nuit), le rouge est réservé aux annulations.
+const KIND_COLOR: Record<string, string> = { CM: 'var(--accent-700)', TD: 'var(--accent-600)', TP: 'var(--navy-500)', EXAMEN: 'var(--navy-900)' };
 const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const mondayOf = (d: Date) => { const x = startOfDay(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
@@ -102,7 +103,7 @@ function WeekGrid({ days, start, entries, onSelect }: { days: number; start: Dat
                 const top = ((s.getHours() + s.getMinutes() / 60) - HOUR0) * PX, h = Math.max(((en.getTime() - s.getTime()) / 3600_000) * PX - 2, 26);
                 const p = pos.get(e.id)!;
                 return (
-                  <button key={e.id} className={`tt-event ${e.status}`} onClick={() => onSelect(e)} style={{ top, height: h, left: `${(p.col / p.of) * 100}%`, width: `calc(${100 / p.of}% - 3px)`, ['--c' as any]: KIND_COLOR[e.kind] }}>
+                  <button key={e.id} className={`tt-event ${e.status}${e.kind === 'EXAMEN' ? ' is-exam' : ''}`} onClick={() => onSelect(e)} style={{ top, height: h, left: `${(p.col / p.of) * 100}%`, width: `calc(${100 / p.of}% - 3px)`, ['--c' as any]: KIND_COLOR[e.kind] }}>
                     <span className="sr-only">{e.kind} : </span><strong>{e.subject_name}</strong>{' '}<span>{fmtTime(e.starts_at)} · {e.room_code}</span>{e.status === 'cancelled' && <em>Annulé</em>}
                   </button>);
               })}
@@ -142,9 +143,9 @@ function ListView({ entries, onSelect }: { entries: any[]; onSelect: (e: any) =>
       <section key={day}><h4 className="cap-first" style={{ marginBottom: 8 }}>{fmtDate(day + 'T12:00:00', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>
         <div className="card divider-list" style={{ padding: '0 20px' }}>{es.map((e) => (
           <button key={e.id} className="list-row" style={{ background: 'none', border: 0, width: '100%', textAlign: 'left', color: 'inherit', cursor: 'pointer', opacity: e.status === 'cancelled' ? 0.55 : 1 }} onClick={() => onSelect(e)}>
-            <div className="mono" style={{ width: 96 }}>{fmtTime(e.starts_at)} – {fmtTime(e.ends_at)}</div>
+            <div className="tnum tt-time" style={{ width: 96 }}>{fmtTime(e.starts_at)} – {fmtTime(e.ends_at)}</div>
             <div className="grow"><strong style={{ textDecoration: e.status === 'cancelled' ? 'line-through' : undefined }}>{e.subject_name}</strong><div className="small muted">{e.teacher_name} · {e.room_code} · {e.program_code} {e.level_code} {e.group_name}</div></div>
-            {e.status === 'cancelled' && <Badge kind="danger">Annulé</Badge>}{e.status === 'modified' && <Badge kind="warning">Modifié</Badge>}<Badge kind={e.kind === 'EXAMEN' ? 'danger' : 'accent'}>{e.kind}</Badge>
+            {e.status === 'cancelled' && <Badge kind="danger">Annulé</Badge>}{e.status === 'modified' && <Badge kind="warning">Modifié</Badge>}<Badge kind={e.kind === 'EXAMEN' ? 'official' : 'accent'}>{e.kind === 'EXAMEN' ? 'Examen' : e.kind}</Badge>
           </button>))}</div></section>))}</div>
   );
 }

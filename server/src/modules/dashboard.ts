@@ -6,6 +6,14 @@ import { announcementVisibility } from './campus.ts';
 
 export const router = Router();
 
+/** Début (lundi 00:00) et fin (lundi suivant) de la semaine en cours, en UTC (heure d'Abidjan). */
+export function weekBounds(d = new Date()): [string, string] {
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  const end = new Date(start); end.setUTCDate(end.getUTCDate() + 7);
+  return [start.toISOString(), end.toISOString()];
+}
+
 router.get('/', requireAuth, (req, res) => {
   const u = req.user!;
   const t = now();
@@ -27,6 +35,15 @@ router.get('/', requireAuth, (req, res) => {
       nextClasses: all(
         `SELECT t.kind, t.starts_at, t.ends_at, t.status, s.name AS subject, r.code AS room FROM timetable_entries t JOIN subjects s ON s.id = t.subject_id JOIN rooms r ON r.id = t.room_id
          WHERE ${scopeSql} AND t.ends_at > ? AND t.status != 'cancelled' ORDER BY t.starts_at LIMIT 4`, u.group_id ?? -1, t,
+      ),
+      // Semaine en cours (lundi → dimanche, heure d'Abidjan = UTC) : tous les créneaux du groupe, passés compris, pour « Ma journée » et « Ma semaine »
+      week: all(
+        `SELECT t.kind, t.starts_at, t.ends_at, t.status, s.name AS subject, r.code AS room, r.name AS room_name FROM timetable_entries t JOIN subjects s ON s.id = t.subject_id JOIN rooms r ON r.id = t.room_id
+         WHERE ${scopeSql} AND t.starts_at >= ? AND t.starts_at < ? AND t.status != 'cancelled' ORDER BY t.starts_at`, u.group_id ?? -1, ...weekBounds(),
+      ),
+      upcomingExams: all(
+        `SELECT t.starts_at, t.ends_at, s.name AS subject, r.code AS room, r.name AS room_name FROM timetable_entries t JOIN subjects s ON s.id = t.subject_id JOIN rooms r ON r.id = t.room_id
+         WHERE ${scopeSql} AND t.kind = 'EXAMEN' AND t.starts_at > ? AND t.status != 'cancelled' ORDER BY t.starts_at LIMIT 3`, u.group_id ?? -1, t,
       ),
       dueAssignments: all(
         `SELECT a.id, a.title, a.due_at, s.name AS subject, sb.status FROM assignments a JOIN courses c ON c.id = a.course_id JOIN subjects s ON s.id = c.subject_id

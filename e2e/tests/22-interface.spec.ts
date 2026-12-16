@@ -13,23 +13,21 @@ test.describe('Interface : navigation, affichage et animations', () => {
     await expect(pw).toHaveAttribute('type', 'password');
   });
 
-  test('tableau de bord : « À faire maintenant » ne montre que des données réelles et chaque carte mène quelque part', async ({ page }) => {
+  test('tableau de bord étudiant : le bloc du moment vient de l’emploi du temps réel et mène au planning', async ({ page }) => {
     await apiLogin(page, ACCOUNTS.student);
     await page.goto('/');
-    const focus = page.getByRole('region', { name: 'À faire maintenant' });
-    await expect(focus).toBeVisible();
-    const links = focus.locator('a.focus-item');
-    expect(await links.count()).toBeGreaterThan(0);
-    for (const href of await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')))) expect(href).toMatch(/^\/(planning|learn\/devoirs\/\d+|chat)$/);
-    await links.first().click();
-    await expect(page).not.toHaveURL(/\/$/);
+    const card = page.locator('.now-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('heading', { level: 2 })).not.toBeEmpty();
+    await card.getByRole('link', { name: 'Voir l’emploi du temps' }).click();
+    await expect(page).toHaveURL(/\/planning$/);
   });
 
   test('chiffres du tableau de bord : ils montent jusqu’à la vraie valeur (jamais une valeur inventée)', async ({ page }) => {
-    await apiLogin(page, ACCOUNTS.student);
+    await apiLogin(page, ACCOUNTS.teacher);
     await page.goto('/');
-    const tile = page.locator('.stat-tile', { hasText: 'Messages non lus' });
-    const real = await page.evaluate(async () => (await (await fetch('/api/dashboard')).json()).unreadMessages);
+    const tile = page.locator('.stat-tile', { hasText: 'Cours publiés' });
+    const real = await page.evaluate(async () => (await (await fetch('/api/dashboard')).json()).courses);
     await expect(tile.locator('.sr-only')).toHaveText(String(real));
     await expect(tile.locator('.tnum')).toHaveText(String(real), { timeout: 3000 });
   });

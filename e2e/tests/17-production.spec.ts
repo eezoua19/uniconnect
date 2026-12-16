@@ -21,11 +21,13 @@ test.describe('Pages légales', () => {
     });
   }
 
-  test('confidentialité : coordonnées publiées affichées, informations absentes signalées comme telles (rien d’inventé)', async ({ page }) => {
+  test('confidentialité : éditeur et avertissement « projet étudiant » affichés, informations absentes signalées comme telles (rien d’inventé)', async ({ page }) => {
     await page.goto('/confidentialite');
     const main = page.locator('main');
-    await expect(main).toContainText('08 BP 2088');
-    await expect(main.getByRole('link', { name: 'secretariat.universitaire@cerap-inades.org' }).first()).toBeVisible();
+    // Projet étudiant : l'éditeur est « Jeune Riche », l'avertissement « non officiel » est affiché, les coordonnées de l'UJA n'y figurent pas
+    await expect(main).toContainText('Jeune Riche');
+    await expect(main.getByRole('note')).toContainText('projet étudiant');
+    await expect(main).not.toContainText('08 BP 2088');
     await expect(main).toContainText('non renseigné');
     await expect(main).toContainText('recherche documentaire interne');
     await expect(main).toContainText('30 jours');

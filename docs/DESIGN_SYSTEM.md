@@ -1,6 +1,6 @@
 # Design system d'UniConnect
 
-Ce document décrit le système de design **tel qu'il existe dans le code** (`web/src/design/`). Il ne présente aucun élément qui ne soit pas implémenté. Direction : éditorial sobre × institutionnel contemporain ; chaque couleur a un rôle, aucune n'est décorative.
+Ce document décrit le système de design **tel qu'il existe dans le code** (`web/src/design/`). Il ne présente aucun élément qui ne soit pas implémenté. Direction (16/12/2026) : **couleurs de l'Université Jésuite d'Abidjan, bleu marial et blanc**, style énergique mais sobre : beaucoup de blanc, un seul bleu fort pour ce qui compte, de très gros titres. Chaque couleur a un rôle, aucune n'est décorative.
 
 ## Fichiers
 
@@ -14,7 +14,7 @@ Ce document décrit le système de design **tel qu'il existe dans le code** (`we
 
 ## Principes
 
-1. **Une seule couleur d'accent** (teal) pour l'action et l'état actif ; le marine sert aux surfaces de marque et au texte.
+1. **Une seule couleur d'accent** (bleu marial) pour l'action et l'état actif ; le bleu nuit sert au texte et aux surfaces de marque. Menu latéral blanc, libellés en casse normale (pas de majuscules).
 2. **Le texte ne descend jamais sous 12 px** et les cibles tactiles ne font jamais moins de 24 px (contrôlé par `npm run audit:site`).
 3. **Contrastes WCAG AA** vérifiés : `node scripts/check-contrast.mjs` (18 paires) et axe-core en clair et en sombre sur les écrans principaux.
 4. **Mouvement utile uniquement** : transitions de 120 à 320 ms, aucune animation en boucle décorative, tout est neutralisé par `prefers-reduced-motion`.
@@ -24,15 +24,21 @@ Ce document décrit le système de design **tel qu'il existe dans le code** (`we
 
 | Rôle | Jeton | Valeur |
 |---|---|---|
-| Surface de marque, barre latérale | `--navy-900` / `--navy-950` | `#0B1A2B` / `#070F1A` |
-| Fond de page (clair) | `--bg` = `--paper-100` | `#F6F4EE` |
-| Carte | `--surface` | `#FFFFFF` (clair), `--navy-900` (sombre) |
-| Texte / texte secondaire / discret | `--text`, `--text-muted`, `--text-faint` | `#0B1A2B`, `#4B4F57`, `#626872` |
-| Accent (boutons principaux, lien, état actif) | `--accent-700` (bouton), `--accent-600` (lien), `--accent-500` | `#0F6B63`, `#14847A`, `#1C9D90` |
+| Bleu nuit (texte, surfaces de marque) | `--navy-900` / `--navy-950` | `#041F48` (barre du site cerap-inades.org) / `#020F24` |
+| Fond de page (clair) | `--bg` = `--paper-100` | `#F5F8FD` (blanc bleuté) |
+| Carte, menu latéral | `--surface` | `#FFFFFF` (clair), `--navy-900` (sombre) |
+| Texte / texte secondaire / discret | `--text`, `--text-muted`, `--text-faint` | `#041F48`, `#46546C`, `#5B6880` |
+| Bleu marial (boutons, lien, état actif) | `--accent-700` (bouton), `--accent-600`, `--accent-500` (lien en sombre) | `#1A52B8`, `#1F5FD1`, `#5B9BFF` |
 | Succès | `--success-700` sur `--success-100` | `#1E7A52` sur `#E5F6EC` |
 | Avertissement | `--warning-700` sur `--warning-100` | `#8F520A` sur `#FBF0DD` |
 | Erreur | `--danger-700` sur `--danger-100` | `#93201A` sur `#FBEAE7` |
-| Information | `--accent-800` sur `--accent-50` | `#0A4B45` sur `#F0F9F7` |
+| Information | `--accent-800` sur `--accent-50` | `#12408F` sur `#F1F6FE` |
+
+Code exact du bleu marial de l'UJA non publié : teinte choisie par défaut, à ajuster si la charte officielle est fournie.
+
+## Accueil étudiant
+
+« Salut Prénom ! » en très gros ; bloc bleu **« En ce moment »** (créneau en cours, barre d'avancement, temps restant, créneau suivant) ; **« Ma semaine »** : une barre par jour, une seule couleur, la durée écrite au-dessus, étiquette « Examen » sous les jours concernés, jour courant en bleu plein, jours passés atténués ; **« Examens à venir »** en liste. Seules animations : les barres montent une fois, la barre d'avancement se remplit (neutralisées par « réduire les animations »).
 
 Le thème sombre redéfinit les rôles (`--bg`, `--surface`, `--text*`, `--border*`, fonds d'état) ; il suit la préférence du système et peut être forcé par l'utilisateur (`data-theme`).
 

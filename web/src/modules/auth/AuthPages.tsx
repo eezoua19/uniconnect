@@ -204,6 +204,17 @@ export function RegisterPage() {
   const shownAt = useRef(Date.now());
   const set = (k: string) => (e: React.ChangeEvent<any>) => setF({ ...f, [k]: e.target.value });
   const groups = (refs.data?.groups ?? []).filter((g: any) => String(g.program_id) === f.program_id && String(g.level_id) === f.level_id);
+  // Licences et masters séparés dans la liste ; le niveau proposé suit le cycle choisi (codes « M-… » = masters).
+  const programs: any[] = refs.data?.programs ?? [];
+  const isMaster = (p: any) => String(p.code).startsWith('M-');
+  const chosen = programs.find((p) => String(p.id) === f.program_id);
+  const levels = (refs.data?.levels ?? []).filter((l: any) => !chosen || String(l.code).startsWith(isMaster(chosen) ? 'M' : 'L'));
+  const pickProgram = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const p = programs.find((x) => String(x.id) === e.target.value);
+    const lv = (refs.data?.levels ?? []).find((l: any) => String(l.id) === f.level_id);
+    const keep = !p || !lv || String(lv.code).startsWith(isMaster(p) ? 'M' : 'L');
+    setF({ ...f, program_id: e.target.value, level_id: keep ? f.level_id : '', group_id: '' });
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -244,12 +255,14 @@ export function RegisterPage() {
         <TextField label="Matricule" required value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur votre carte d’étudiant" />
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <Field label="Filière" error={errors.program_id}>{(id, a) => (
-            <select id={id} className="select" {...a} required value={f.program_id} onChange={set('program_id')}>
-              <option value="">Choisir…</option>{(refs.data?.programs ?? []).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <select id={id} className="select" {...a} required value={f.program_id} onChange={pickProgram}>
+              <option value="">Choisir…</option>
+              <optgroup label="Licences">{programs.filter((p) => !isMaster(p)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+              <optgroup label="Masters">{programs.filter(isMaster).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
             </select>)}</Field>
           <Field label="Niveau" error={errors.level_id}>{(id, a) => (
             <select id={id} className="select" {...a} required value={f.level_id} onChange={set('level_id')}>
-              <option value="">Choisir…</option>{(refs.data?.levels ?? []).map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              <option value="">Choisir…</option>{levels.map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>)}</Field>
         </div>
         {groups.length > 0 && (

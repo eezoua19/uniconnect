@@ -10,7 +10,7 @@ test.describe('Application installable', () => {
   test('manifest valide, icônes servies, balises présentes', async ({ page, request }) => {
     await page.goto('/connexion');
     expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe('/manifest.webmanifest');
-    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#14847A');
+    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#1F5FD1');
     const m = await (await request.get('/manifest.webmanifest')).json();
     expect(m.display).toBe('standalone'); expect(m.start_url).toMatch(/^\//); expect(m.name).toBe('UniConnect');
     const sizes = m.icons.map((i: any) => `${i.sizes}:${i.purpose}`);

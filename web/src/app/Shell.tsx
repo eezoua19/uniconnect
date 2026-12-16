@@ -198,11 +198,11 @@ export function Shell() {
         </nav>
         <div className="sidebar-foot">
           <LegalLinks />
-          <div className="row" style={{ padding: '10px', borderTop: '1px solid var(--navy-800)' }}>
+          <div className="row" style={{ padding: '10px', borderTop: '1px solid var(--border)' }}>
             <Avatar first={me?.user.first_name} last={me?.user.last_name} fileId={me?.user.avatar_file_id} />
             <div className="grow" style={{ lineHeight: 1.3 }}>
-              <div style={{ color: '#fff', fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me?.user.first_name} {me?.user.last_name}</div>
-              <div style={{ fontSize: '0.8rem', color: '#7F8FA6' }}>{roleLabel(me?.primaryRole)}</div>
+              <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me?.user.first_name} {me?.user.last_name}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-faint)' }}>{roleLabel(me?.primaryRole)}</div>
             </div>
           </div>
         </div>

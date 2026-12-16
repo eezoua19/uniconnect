@@ -89,6 +89,24 @@ const fac = domain('GI', 'Génie Informatique');
 const dep = dept(fac, 'GI', 'Département Génie Informatique');
 const prog = program(dep, 'SIL', 'Systèmes Informatiques et Logiciels', 'Licence Systèmes Informatiques et Logiciels (en partenariat avec l’ESATIC)');
 const prog2 = program(dep, 'SIRT', 'Systèmes Informatiques Réseaux et Télécommunications', 'Licence Systèmes Informatiques Réseaux et Télécommunications');
+// Licence « Psychologie » : listée sur la page Licences (consultée le 16/12/2026) sans domaine de rattachement → domaine à part, à confirmer.
+program(dept(domain('PSY', 'Psychologie (domaine à confirmer)'), 'PSY', 'Psychologie'), 'PSY', 'Psychologie', 'Licence Psychologie');
+// Masters publiés sur cerap-inades.org (page Masters, consultée le 16/12/2026). Les sigles donnés entre parenthèses sur le site sont repris ;
+// pour les autres, le code « M-… » est le nôtre (non officiel). Préfixe « M- » pour ne pas se confondre avec les licences du même nom.
+const JOUR = 'Master, cours du jour';
+const SOIR = 'Master, cours du soir (lundi au vendredi 18 h – 21 h, samedi 8 h – 17 h)';
+for (const [c, n, d] of [
+  ['M-DA', 'Droit des Affaires', JOUR], ['M-DPR', 'Droit Privé', JOUR], ['M-DPU', 'Droit Public', JOUR],
+  ['M-DHAH', 'Droits de l’Homme et Action Humanitaire', SOIR], ['M-RID', 'Relations internationales et diplomatie', SOIR],
+  ['M-GCP', 'Gestion des Conflits et de Paix', SOIR], ['M-SIS', 'Sécurité Internationale et Stratégie', `${SOIR}, en ligne`],
+]) program(dSjpa, c, `Master ${n}`, d);
+for (const [c, n, d] of [
+  ['M-ES', 'Économétrie et statistique', JOUR],
+  ['M-MBA', 'MBA en Entrepreneuriat et Développement Durable', 'Executive MBA E4impact, cours du jour, bi-diplômant CERAP – Université Catholique du Sacré-Cœur de Milan'],
+  ['M-MOP', 'Management des Organisations et des Projets', SOIR], ['M-GRSE', 'Gouvernance et Responsabilité Sociétale des Entreprises', SOIR],
+  ['M-EEDD', 'Éthique Économique et Développement Durable', SOIR], ['M-BFA', 'Finance, Banque et Assurance', SOIR],
+  ['M-CCA', 'Comptabilité, Contrôle et Audit', SOIR], ['M-GTDL', 'Gestion des Territoires et Développement Local', SOIR],
+]) program(dSeg, c, c === 'M-MBA' ? n : `Master ${n}`, d);
 run("INSERT OR IGNORE INTO levels(code, name, ord) VALUES ('L1','Licence 1',1),('L2','Licence 2',2),('L3','Licence 3',3),('M1','Master 1',4),('M2','Master 2',5)");
 const l2 = get<any>("SELECT id FROM levels WHERE code='L2'").id;
 const l3 = get<any>("SELECT id FROM levels WHERE code='L3'").id;
@@ -189,6 +207,46 @@ mkEntry(subjects[3], teacher1, rooms[2], grpB, 'CM', 1, 14, 2);
 mkEntry(subjects[4], teacher2, rooms[3], grpB, 'TP', 4, 8, 3);
 mkEntry(subjects[0], teacher1, rooms[0], grpA, 'EXAMEN', 55, 8, 2);
 
+// ── DONNÉES RÉELLES : emploi du temps L3 SIRT, semaine 13 (lundi 14 → samedi 19 décembre 2026) ──
+// Source : emploi du temps officiel transmis par un étudiant de la promotion (capture du 16/12/2026).
+// Rien n'est inventé : la salle n'y figure pas (salle « à préciser »), les créneaux sans enseignant
+// (examens, devoirs, langue) sont rattachés à un compte non nominatif « Équipe pédagogique L3 SIRT ».
+// Les comptes enseignants sont SUSPENDUS : ils servent à afficher le nom, personne ne peut s'y connecter.
+// « Trait Sign » est lu comme « Traitement du signal » (abréviation du document, hypothèse à confirmer).
+const grpSirt = run('INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?,?)', prog2, l3, year, 'SIRT-L3').id;
+// Compte étudiant de démonstration inscrit en L3 SIRT, pour voir le vrai emploi du temps (personne fictive).
+user('etudiant13@demo.uniconnect.ci', 'Yannick', 'Kouadio', ['student'], { matricule: `SIRT${startYear}001`, program_id: prog2, level_id: l3, group_id: grpSirt, department_id: dep, academic_year_id: year });
+const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('À préciser','Salle à préciser','salle',40)").id;
+const sirtStaff = (key: string, first: string, last: string) =>
+  user(`${key}@demo.uniconnect.ci`, first, last, ['teacher'], { department_id: dep, status: 'suspended' });
+const tDembele = sirtStaff('sirt.dembele', 'Mme', 'Dembélé');
+const tVallee = sirtStaff('sirt.vallee', 'Dr Linda', 'Vallée');
+const tOuloby = sirtStaff('sirt.ouloby', 'Ing.', 'Ouloby');
+const tEquipe = sirtStaff('sirt.equipe', 'Équipe pédagogique', 'L3 SIRT');
+const sirtSubj = Object.fromEntries(([
+  ['ANG5', 'Anglais 5'], ['TOIP', 'Introduction à la Téléphonie IP'], ['TSIG', 'Traitement du signal'], ['RMOB', 'Réseaux Mobiles'],
+  ['ENTR', 'Entrepreneuriat'], ['PT4', 'Projet Tuteuré 4'], ['STAGE', 'Atelier de Stage'], ['PME', 'Journées Nationales Promotionnelles des PME'],
+  ['DTG', 'Devoirs et Travaux de groupe'], ['LAEA', 'Langue et activités extra-académiques'],
+] as const).map(([c, n]) => [c, run('INSERT INTO subjects(code, name, program_id, level_id, semester, credits) VALUES (?,?,?,?,?,NULL)', `SIRT-L3-${c}`, n, prog2, l3, 'Semestre 1').id]));
+const sirt = (c: string, teach: number, kind: string, day: string, from: string, to: string, note: string | null = null) =>
+  run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, officer); // Abidjan = UTC
+sirt('PME', tDembele, 'CM', '14', '08:00', '09:50');
+sirt('PME', tDembele, 'CM', '14', '10:20', '12:10');
+sirt('PT4', tOuloby, 'TD', '14', '14:00', '16:00');
+sirt('ANG5', tEquipe, 'EXAMEN', '15', '08:00', '09:50', '2nde session');
+sirt('ENTR', tVallee, 'CM', '15', '10:20', '13:00', 'Jusqu’à 13 h — FIN du module');
+sirt('DTG', tEquipe, 'TD', '15', '14:00', '16:00');
+sirt('TOIP', tEquipe, 'EXAMEN', '16', '08:00', '09:50');
+sirt('DTG', tEquipe, 'TD', '16', '10:20', '12:10');
+sirt('LAEA', tEquipe, 'TD', '16', '14:00', '17:00');
+sirt('TSIG', tEquipe, 'EXAMEN', '17', '08:00', '09:50');
+sirt('STAGE', tDembele, 'TD', '17', '10:20', '12:10');
+sirt('DTG', tEquipe, 'TD', '17', '14:00', '16:00');
+sirt('RMOB', tEquipe, 'EXAMEN', '18', '08:00', '09:50');
+sirt('STAGE', tDembele, 'TD', '18', '10:20', '12:10');
+sirt('PT4', tOuloby, 'TD', '18', '14:00', '16:00');
+
 console.log('UniChat…');
 const conv = openDirectConversation(alice, students[1]);
 run("INSERT INTO messages(conversation_id, sender_id, body, client_id, created_at) VALUES (?,?,?,?,?)", conv, students[1], 'Salut Kévin, tu as compris le TD d’algo ?', 'seed-msg-1', daysFromNow(-1, 15));
@@ -206,7 +264,10 @@ taskDefs.forEach(([title, status, assignee], i) => run('INSERT INTO tasks(projec
 run("INSERT INTO workgroup_activity(group_id, actor_id, action) VALUES (?,?, 'Groupe créé')", wg, alice);
 
 console.log('UniMap…');
-run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.address','15, avenue Jean Mermoz, Cocody, 08 BP 2088 Abidjan 08, Côte d’Ivoire'),('legal.email','secretariat.universitaire@cerap-inades.org'),('legal.phone','(+225) 27 22 40 47 20'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+// Éditeur : le projet étudiant « Jeune Riche » (et non l'UJA). Les coordonnées de l'UJA restent dans le service « Secrétariat universitaire » (UniSupport),
+// pas dans les informations légales : adresse, e-mail, téléphone, représentant et hébergeur de l'éditeur restent à renseigner.
+run("DELETE FROM settings WHERE key IN ('legal.address','legal.email','legal.phone')");
 const buildings = [
   ['BAT-A', 'Bâtiment A — Amphithéâtres', 'amphi', 120, 80, 180, 120],
   ['BAT-B', 'Bâtiment B — Salles de cours', 'academique', 400, 90, 160, 110],
@@ -266,6 +327,6 @@ tx(seed);
 
 console.log(`\n✅ Jeu de démonstration prêt.`);
 console.log(`   Mot de passe commun : ${DEMO_PASSWORD}`);
-console.log(`   Comptes : super.admin@ / admin@ / scolarite@ / support@ / prof.diarra@ / prof.aka@ / etudiant1..12@  (@demo.uniconnect.ci)`);
+console.log(`   Comptes : super.admin@ / admin@ / scolarite@ / support@ / prof.diarra@ / prof.aka@ / etudiant1..13@  (@demo.uniconnect.ci)`);
 console.log(`   ⚠ Les comptes sensibles (superadmin/admin) devront configurer la double authentification à la première connexion.`);
 process.exit(0);

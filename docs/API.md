@@ -94,6 +94,7 @@
 
 | Méthode | Chemin | Accès | Remarques |
 |---|---|---|---|
+| GET | `/api/chat/call-config` | perm: `chat.use` |  |
 | GET | `/api/chat/users` | perm: `chat.use` |  |
 | GET | `/api/chat/conversations` | perm: `chat.use` |  |
 | POST | `/api/chat/conversations` | perm: `chat.use` |  |
@@ -383,7 +384,8 @@
 | Méthode | Chemin | Accès | Remarques |
 |---|---|---|---|
 | GET | `/api/site/legal` | public |  |
+| GET | `/api/site/theme` | public |  |
 | POST | `/api/site/audience` | public |  |
 
 ---
-**234 routes** dans les modules — dont 12 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**236 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
