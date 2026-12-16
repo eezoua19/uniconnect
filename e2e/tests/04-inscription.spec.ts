@@ -71,7 +71,7 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByLabel('Mot de passe').fill(PW);
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bon(jour|soir|\s?apr√®s-midi), Awa/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Salut Awa !');
     await expectHealthy(page, 'tableau de bord du nouvel √©tudiant');
   });
 
@@ -107,6 +107,6 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await expect(page.getByRole('alert')).toBeVisible();
     await page.getByLabel('Mot de passe').fill(NEW);
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bon(jour|soir|\s?apr√®s-midi), Awa/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Salut Awa !');
   });
 });

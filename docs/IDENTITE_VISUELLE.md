@@ -1,7 +1,7 @@
 # Logo d'UniConnect
 
 ## Logo d'origine : « le U qui relie »
-Choisi le 16/12/2026 parmi trois propositions. Un **U teal** (`#1C9D90`) sur fond **bleu marine** (`#0B1A2B`) dont les deux extrémités sont deux étudiants (points blancs) reliés par un lien en pointillés : UniConnect relie les étudiants du campus. Source vectorielle : `web/public/icons/icon.svg` ; les PNG (`icon-192`, `icon-512`, `maskable-512` avec marge de sécurité, `apple-touch-icon`) et l'image de partage `og-image.png` en sont tirés. Wordmark : « Uni » en marine (blanc sur fond sombre) et « Connect » en teal, Manrope ExtraBold.
+Choisi le 16/12/2026 parmi trois propositions. Un **U bleu marial** (`#4C8DF6`) sur fond **bleu nuit** (`#041F48`), couleurs de l'UJA, dont les deux extrémités sont deux étudiants (points blancs) reliés par un lien en pointillés : UniConnect relie les étudiants du campus. Source vectorielle : `web/public/icons/icon.svg` ; les PNG (`icon-192`, `icon-512`, `maskable-512` avec marge de sécurité, `apple-touch-icon`) et l'image de partage `og-image.png` en sont tirés. Wordmark : « Uni » en marine (blanc sur fond sombre) et « Connect » en bleu marial, Manrope ExtraBold.
 
 # Changer le logo (Super Administrateur)
 

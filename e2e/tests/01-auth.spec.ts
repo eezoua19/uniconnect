@@ -19,7 +19,7 @@ test.describe('Connexion', () => {
     await page.getByLabel('Adresse e-mail').fill(ACCOUNTS.student);
     await page.getByLabel('Mot de passe').fill(PASSWORD);
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bon(jour|soir|\s?après-midi)/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Salut .+ !/);
     await expectHealthy(page, 'tableau de bord');
     await page.getByRole('button', { name: 'Menu du profil' }).click();
     await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();

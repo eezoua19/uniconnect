@@ -209,8 +209,8 @@ function Settings() {
       <div className="card stack"><h4>Couleur principale de l’établissement</h4>
         <p className="small muted">Appliquée aux boutons, liens et éléments actifs de toute l’application, y compris la page de connexion. Elle n’est acceptée que si le texte reste lisible (contraste vérifié en thème clair et sombre).</p>
         <div className="row wrap" style={{ alignItems: 'end' }}>
-          <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#0F6B63'} onChange={set('brand.accent')} />}</Field>
-          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#0F6B63" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
+          <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#1A52B8'} onChange={set('brand.accent')} />}</Field>
+          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#1A52B8" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
           <Button variant="ghost" onClick={() => setDraft({ ...draft, 'brand.accent': '' })}>Revenir à la couleur d’origine</Button>
         </div>
       </div>
