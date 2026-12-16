@@ -8,7 +8,7 @@ test.describe('Tableau de bord', () => {
     const week = page.getByRole('region', { name: 'Ma semaine' });
     await expect(week).toBeVisible();
     await expect(week.locator('.week-col')).toHaveCount(6);
-    const real = await page.evaluate(async () => (await (await fetch('/api/dashboard')).json()).week.length);
+    const real = (await (await page.request.get('/api/dashboard')).json()).week.length;   // requête hors de la page (même session) : sous Firefox, un fetch lancé par evaluate faisait planter l'onglet
     if (real) await expect(week.locator('.week-sum')).toContainText('au programme cette semaine');
     // Chaque jour a un nom accessible lisible (durée ou « libre »), jamais un simple chiffre
     for (const label of await week.locator('.week-col').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''))) expect(label).toMatch(/ : (\d+ h|\d+ min|libre)/);
