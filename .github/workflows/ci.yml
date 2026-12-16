@@ -28,7 +28,6 @@ jobs:
   # après une longue série de tests (chaque page passe seule). Un échec ici reste visible mais ne bloque pas la PR.
   browsers:
     runs-on: ubuntu-latest
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix: { engine: [firefox, webkit] }
@@ -39,10 +38,15 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
-      - run: npx playwright test e2e/tests/01-auth.spec.ts e2e/tests/02-crawl.spec.ts e2e/tests/19-tableau-de-bord.spec.ts e2e/tests/24-communaute.spec.ts
+      - id: e2e
+        continue-on-error: true
+        run: npx playwright test e2e/tests/01-auth.spec.ts e2e/tests/02-crawl.spec.ts e2e/tests/19-tableau-de-bord.spec.ts e2e/tests/24-communaute.spec.ts
         env: { E2E_ENGINE: '${{ matrix.engine }}' }
+      - if: steps.e2e.outcome == 'failure'
+        run: |
+          echo "::warning::Des tests ${{ matrix.engine }} ont échoué (à titre indicatif) : voir le journal de l'étape e2e et l'artefact."
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: steps.e2e.outcome == 'failure'
         with: { name: 'e2e-${{ matrix.engine }}', path: .e2e-data/results, retention-days: 7 }
 
   # L'image Docker se construit et démarre réellement (le Dockerfile n'avait jamais été exécuté).
