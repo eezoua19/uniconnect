@@ -97,6 +97,19 @@ export function purgeOrphanFiles(nowMs = Date.now(), hours = 48) {
   return removed;
 }
 
+/** Efface définitivement des fichiers (ligne puis contenu), par exemple les photos de statuts expirés. */
+export function removeFiles(ids: number[]) {
+  let removed = 0;
+  for (const id of ids) {
+    const f = get<{ id: number; stored_name: string }>('SELECT id, stored_name FROM files WHERE id = ?', id);
+    if (!f) continue;
+    try { run('DELETE FROM files WHERE id = ?', f.id); } catch { continue; }
+    fs.rmSync(filePath(f), { force: true });
+    removed++;
+  }
+  return removed;
+}
+
 /** Rattache un fichier téléversé à l'entité métier ; seul son propriétaire peut le faire. */
 export function claimFile(fileId: number | null | undefined, user: AuthUser, scope: string, scopeId: number) {
   if (!fileId) return null;
