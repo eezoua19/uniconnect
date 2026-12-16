@@ -227,7 +227,7 @@ export function Shell() {
               try { if (navigator.onLine) await flushQueue(); } catch { /* réseau instable : on demande confirmation ci-dessous */ }
               if (getQueue().length && !confirm('Des modifications faites hors connexion ne sont pas encore synchronisées. Se déconnecter les supprimera définitivement. Continuer ?')) return;
             }
-            await logout(); nav('/connexion', { replace: true });
+            try { await logout(); } finally { nav('/connexion', { replace: true }); }
           }} />
         </header>
         <main id="contenu" ref={mainRef} className="page page-enter" key={loc.pathname} tabIndex={-1}><ErrorBoundary><Suspense fallback={<ListSkeleton rows={4} />}><Outlet /></Suspense></ErrorBoundary></main>

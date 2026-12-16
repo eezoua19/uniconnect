@@ -47,8 +47,14 @@ export async function disablePush(): Promise<void> {
 export async function forgetDeviceOnServer(): Promise<void> {
   try {
     if (!pushSupported()) return;
-    const sub = await (await Promise.race([registration(), new Promise<never>((_, r) => setTimeout(r, 1500))])).pushManager.getSubscription();
-    if (sub) await api.post('/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
+    // Tout est borné dans le temps : certains navigateurs (WebKit) ne répondent jamais à getSubscription(), et la déconnexion ne doit pas rester bloquée.
+    await Promise.race([
+      (async () => {
+        const sub = await (await registration()).pushManager.getSubscription();
+        if (sub) await api.post('/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
+      })(),
+      new Promise<never>((_, r) => setTimeout(r, 2000)),
+    ]);
   } catch { /* sans service worker, rien à oublier */ } finally { flag(false); }   // l'activation est personnelle : le compte suivant sur cet appareil ne reçoit rien sans le demander
 }
 
