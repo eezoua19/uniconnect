@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 
 interface LegalInfo {
   institution: string;
-  legal: { publisher: string; representative: string; address: string; email: string; phone: string; host: string; dpo_email: string };
+  legal: { publisher: string; representative: string; address: string; email: string; phone: string; host: string; dpo_email: string; notice: string };
   processing: { aiEnabled: boolean; aiProvider: string | null; pushEnabled: boolean; emailConfigured: boolean; retentionDays: { sessions: number; loginHistory: number; readNotifications: number; mail: number }; sessionDays: number; registrationDomain: string | null };
   updatedAt: string;
 }
@@ -18,7 +18,7 @@ const frDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day:
 
 /** Valeur renseignée par l'établissement, ou mention explicite qu'elle ne l'est pas (rien n'est inventé). */
 function Val({ v, mail }: { v: string; mail?: boolean }) {
-  if (!v) return <em className="legal-missing">non renseigné (à compléter par l’établissement)</em>;
+  if (!v) return <em className="legal-missing">non renseigné (à compléter par l’éditeur)</em>;
   return mail ? <a href={`mailto:${v}`}>{v}</a> : <>{v}</>;
 }
 
@@ -54,7 +54,7 @@ function Loader({ children }: { children: (d: LegalInfo) => ReactNode }) {
   const q = useLegal();
   if (q.isLoading) return <ListSkeleton rows={3} />;
   if (q.error || !q.data) return <ErrorBox error={q.error} retry={() => q.refetch()} />;
-  return <>{children(q.data)}</>;
+  return <>{q.data.legal.notice ? <p className="alert info legal-notice" role="note">{q.data.legal.notice}</p> : null}{children(q.data)}</>;
 }
 
 export function PrivacyPage() {

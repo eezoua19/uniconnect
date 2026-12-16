@@ -15,6 +15,14 @@ UniConnect est paramétré pour cet établissement. Les informations ci-dessous 
 
 Masters publiés (non chargés dans la base, à ajouter si besoin) : Droit des Affaires, Droit Privé, Droit Public, Économétrie et statistique, MBA Entrepreneuriat et Développement Durable (jour) ; Droits de l'Homme et Action Humanitaire, Relations internationales et diplomatie, Gestion des Conflits et de Paix, Sécurité Internationale et Stratégie, Management des Organisations et des Projets, Gouvernance et RSE, Éthique Économique et Développement Durable, Finance Banque et Assurance, Comptabilité Contrôle et Audit, Gestion des Territoires et Développement Local (soir).
 
+## Éditeur : projet étudiant « Jeune Riche » (16/12/2026)
+
+UniConnect est un **projet étudiant** réalisé par **Jeune Riche** (étudiants en informatique), pas un service officiel de l'UJA. Les pages légales l'indiquent en tête (`legal.notice`) et nomment Jeune Riche comme éditeur. Les coordonnées de l'UJA ne figurent plus dans les informations légales (elles restent dans le service « Secrétariat universitaire »). Représentant légal, adresse, contact et hébergeur de l'éditeur : **à renseigner**.
+
+## Données réelles : emploi du temps L3 SIRT (semaine 13, 14 → 19/12/2026)
+
+Les 15 créneaux de la semaine sont repris tels quels de l'emploi du temps officiel (groupe `SIRT-L3`). Salle non indiquée → « Salle à préciser ». Enseignants (Mme Dembélé, Dr Linda Vallée, Ing. Ouloby) : comptes **suspendus**, servant uniquement à afficher le nom. Examens, devoirs et langue : « Équipe pédagogique L3 SIRT » (compte non nominatif). Hypothèse : « Trait Sign » = « Traitement du signal ».
+
 ## Ce qui reste de la démonstration (et est signalé comme tel)
 
 - Les **comptes** `@demo.uniconnect.ci`, les cours, devoirs, notes, présences, messages et l'emploi du temps : **inventés**. Ils sont rattachés à la licence SIL pour avoir un parcours complet à montrer ; les vrais intitulés de cours de la maquette pédagogique de l'UJA **ne sont pas publiés** sur les pages lues.

@@ -244,7 +244,10 @@ taskDefs.forEach(([title, status, assignee], i) => run('INSERT INTO tasks(projec
 run("INSERT INTO workgroup_activity(group_id, actor_id, action) VALUES (?,?, 'Groupe créé')", wg, alice);
 
 console.log('UniMap…');
-run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.address','15, avenue Jean Mermoz, Cocody, 08 BP 2088 Abidjan 08, Côte d’Ivoire'),('legal.email','secretariat.universitaire@cerap-inades.org'),('legal.phone','(+225) 27 22 40 47 20'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+// Éditeur : le projet étudiant « Jeune Riche » (et non l'UJA). Les coordonnées de l'UJA restent dans le service « Secrétariat universitaire » (UniSupport),
+// pas dans les informations légales : adresse, e-mail, téléphone, représentant et hébergeur de l'éditeur restent à renseigner.
+run("DELETE FROM settings WHERE key IN ('legal.address','legal.email','legal.phone')");
 const buildings = [
   ['BAT-A', 'Bâtiment A — Amphithéâtres', 'amphi', 120, 80, 180, 120],
   ['BAT-B', 'Bâtiment B — Salles de cours', 'academique', 400, 90, 160, 110],

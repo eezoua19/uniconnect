@@ -1,3 +1,8 @@
+# Logo d'UniConnect
+
+## Logo d'origine : « le U qui relie »
+Choisi le 16/12/2026 parmi trois propositions. Un **U teal** (`#1C9D90`) sur fond **bleu marine** (`#0B1A2B`) dont les deux extrémités sont deux étudiants (points blancs) reliés par un lien en pointillés : UniConnect relie les étudiants du campus. Source vectorielle : `web/public/icons/icon.svg` ; les PNG (`icon-192`, `icon-512`, `maskable-512` avec marge de sécurité, `apple-touch-icon`) et l'image de partage `og-image.png` en sont tirés. Wordmark : « Uni » en marine (blanc sur fond sombre) et « Connect » en teal, Manrope ExtraBold.
+
 # Changer le logo (Super Administrateur)
 
 **Super administration → Identité visuelle** : choisissez une image (PNG, JPEG ou WebP, 512 × 512 px ou plus de préférence), vérifiez l'aperçu, choisissez la couleur de fond de l'icône d'installation, « Appliquer ce logo partout ». Votre **mot de passe est redemandé** et le changement est inscrit au **journal d'audit** (`brand.logo_changed`, gravité « warning »). « Revenir au logo d'origine » rétablit le motif de départ (`brand.logo_reset`).

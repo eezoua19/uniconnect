@@ -94,7 +94,7 @@ export function renderIndex(req: Request): string | null {
 
 // ─────────────────────────── Informations légales (publiques) ───────────────────────────
 /** Clés modifiables par le Super Administrateur (Paramètres) : AUCUNE valeur n'est inventée, ce qui n'est pas renseigné reste vide. */
-export const LEGAL_KEYS = ['legal.publisher', 'legal.representative', 'legal.address', 'legal.email', 'legal.phone', 'legal.host', 'legal.dpo_email'] as const;
+export const LEGAL_KEYS = ['legal.publisher', 'legal.representative', 'legal.address', 'legal.email', 'legal.phone', 'legal.host', 'legal.dpo_email', 'legal.notice'] as const;
 
 router.get('/legal', (_req, res) => {
   const legal = Object.fromEntries(LEGAL_KEYS.map((k) => [k.slice(6), setting(k)]));
