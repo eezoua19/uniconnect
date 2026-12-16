@@ -112,7 +112,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .auth-benefits li { display: flex; gap: 10px; align-items: flex-start; color: #D5DBE3; font-size: 0.95rem; line-height: 1.45; animation: rise 520ms var(--ease-out) both; }
 .auth-benefits li:nth-child(1) { animation-delay: 150ms; } .auth-benefits li:nth-child(2) { animation-delay: 260ms; } .auth-benefits li:nth-child(3) { animation-delay: 370ms; }
 .auth-benefits svg { flex: none; margin-top: 3px; color: var(--accent-500); }
-.auth-aside h1 em { background: linear-gradient(90deg, var(--accent-500), #7FD8CE, var(--accent-500)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
+.auth-aside h1 em { background: linear-gradient(90deg, var(--accent-500), #A9CCFF, var(--accent-500)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
 @keyframes shine { to { background-position: -200% 0; } }
 @media (max-width: 960px) { .hero, .auth-benefits { display: none; } }
 @media (max-height: 880px) { .hero { display: none; } }
@@ -160,8 +160,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 /* ───────── Contraste renforcé (choix personnel dans Profil → Affichage) ───────── */
 html[data-contrast='high'] { --text-muted: #25282D; --text-faint: #3A3F46; --border: #7A828C; --border-strong: #4B4F57; --focus-ring: #12408F; }
-html[data-contrast='high'][data-theme='dark'] { --text-muted: #E6EAF0; --text-faint: #CBD3DE; --border: #6B7C92; --border-strong: #9AAEC4; --focus-ring: #7FD8CE; }
-@media (prefers-color-scheme: dark) { html[data-contrast='high']:not([data-theme='light']) { --text-muted: #E6EAF0; --text-faint: #CBD3DE; --border: #6B7C92; --border-strong: #9AAEC4; --focus-ring: #7FD8CE; } }
+html[data-contrast='high'][data-theme='dark'] { --text-muted: #E6EAF0; --text-faint: #CBD3DE; --border: #6B7C92; --border-strong: #9AAEC4; --focus-ring: #A9CCFF; }
+@media (prefers-color-scheme: dark) { html[data-contrast='high']:not([data-theme='light']) { --text-muted: #E6EAF0; --text-faint: #CBD3DE; --border: #6B7C92; --border-strong: #9AAEC4; --focus-ring: #A9CCFF; } }
 html[data-contrast='high'] :focus-visible { outline-width: 3px; outline-offset: 3px; }
 html[data-contrast='high'] .card, html[data-contrast='high'] .input, html[data-contrast='high'] .btn-secondary { border-width: 2px; }
 
@@ -314,3 +314,4 @@ html[data-motion="reduce"] .auth-card .btn-primary:hover { transform: none; }
 .auth-eyebrow { font-size: 0.85rem; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .segmented { background: var(--navy-800); } }
 .segmented button[aria-pressed='true'] { background: var(--accent-700); color: #fff; }
+.auth-card::before { background: var(--accent-700); }
