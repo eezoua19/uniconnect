@@ -13,7 +13,16 @@ UniConnect est paramétré pour cet établissement. Les informations ci-dessous 
 | Domaines et licences | **Sciences Juridiques, Politiques et de l'Administration** : Droit et Éthique, Droit Privé, Droit Public, Sciences Politiques · **Sciences Économiques et de Gestion** : Finance et Comptabilité, Économie, Management des Organisations et des Projets, Marketing et Communication · **Agro-Bachelor** : Filières Agricoles et Agroalimentaires Durables · **Génie Informatique** : Systèmes Informatiques et Logiciels (SIL), Systèmes Informatiques Réseaux et Télécommunications (SIRT) | tables `faculties`, `departments`, `programs` |
 | Niveaux | Licence 1 à 3, Master 1 et 2 | table `levels` |
 
-Masters publiés (non chargés dans la base, à ajouter si besoin) : Droit des Affaires, Droit Privé, Droit Public, Économétrie et statistique, MBA Entrepreneuriat et Développement Durable (jour) ; Droits de l'Homme et Action Humanitaire, Relations internationales et diplomatie, Gestion des Conflits et de Paix, Sécurité Internationale et Stratégie, Management des Organisations et des Projets, Gouvernance et RSE, Éthique Économique et Développement Durable, Finance Banque et Assurance, Comptabilité Contrôle et Audit, Gestion des Territoires et Développement Local (soir).
+**Mise à jour du 16/12/2026** (pages Licences et Masters relues en entier) :
+
+- Licence **Psychologie** ajoutée (code `PSY`). Le site la liste sous les licences **sans domaine** : elle est rangée dans un domaine à part « Psychologie (domaine à confirmer) ».
+- Les **15 masters** publiés sont chargés (table `programs`, préfixe « Master … », codes `M-…`), rattachés aux domaines SJPA et SEG comme sur le site, avec le régime (jour / soir) en description :
+  - SJPA, cours du jour : Droit des Affaires, Droit Privé, Droit Public.
+  - SJPA, cours du soir : Droits de l'Homme et Action Humanitaire (DHAH), Relations internationales et diplomatie, Gestion des Conflits et de Paix (GCP), Sécurité Internationale et Stratégie (SIS, en ligne).
+  - SEG, cours du jour : Économétrie et statistique (ES), MBA en Entrepreneuriat et Développement Durable (Executive MBA E4impact, bi-diplômant avec l'Université Catholique du Sacré-Cœur de Milan).
+  - SEG, cours du soir : Management des Organisations et des Projets (MOP), Gouvernance et RSE (GRSE), Éthique Économique et Développement Durable (EEDD), Finance, Banque et Assurance (BFA), Comptabilité, Contrôle et Audit, Gestion des Territoires et Développement Local.
+- Les sigles DHAH, GCP, SIS, ES, MOP, GRSE, EEDD, BFA sont ceux du site. Les codes `M-DA`, `M-DPR`, `M-DPU`, `M-RID`, `M-MBA`, `M-CCA`, `M-GTDL` sont **les nôtres** (le site n'en donne pas).
+- Non chargé : les **formations continues** (page à part, hors filières).
 
 ## Éditeur : projet étudiant « Jeune Riche » (16/12/2026)
 
@@ -35,7 +44,7 @@ Les 15 créneaux de la semaine sont repris tels quels de l'emploi du temps offic
 - **Frais de scolarité** : dans une image ou une page non lue ; **durées**, **horaires du secrétariat** et **calendrier académique 2026-2027** : non indiqués.
 - **Date du dernier test d'entrée 2026-2027** : le site donne trois dates différentes selon la page (5 août, 5 septembre et 18 septembre 2026). Aucune n'a été reprise.
 - Deux adresses électroniques coexistent sur le site (`info@` et `secretariat.universitaire@`).
-- Les pages « Licence » ont 3 pages dont seule la première a été lue ; d'autres filières peuvent exister.
+- Les pages 2 et 3 de « Licence » ne décrivent que les conditions d'admission et l'organisation des études : pas d'autre filière.
 - Pour de vraies données (étudiants, emplois du temps, cours), utiliser les **imports CSV** décrits dans [IMPORT.md](IMPORT.md) à partir des fichiers de la scolarité.
 
 ## Sources

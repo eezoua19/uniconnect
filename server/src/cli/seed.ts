@@ -89,6 +89,24 @@ const fac = domain('GI', 'Génie Informatique');
 const dep = dept(fac, 'GI', 'Département Génie Informatique');
 const prog = program(dep, 'SIL', 'Systèmes Informatiques et Logiciels', 'Licence Systèmes Informatiques et Logiciels (en partenariat avec l’ESATIC)');
 const prog2 = program(dep, 'SIRT', 'Systèmes Informatiques Réseaux et Télécommunications', 'Licence Systèmes Informatiques Réseaux et Télécommunications');
+// Licence « Psychologie » : listée sur la page Licences (consultée le 16/12/2026) sans domaine de rattachement → domaine à part, à confirmer.
+program(dept(domain('PSY', 'Psychologie (domaine à confirmer)'), 'PSY', 'Psychologie'), 'PSY', 'Psychologie', 'Licence Psychologie');
+// Masters publiés sur cerap-inades.org (page Masters, consultée le 16/12/2026). Les sigles donnés entre parenthèses sur le site sont repris ;
+// pour les autres, le code « M-… » est le nôtre (non officiel). Préfixe « M- » pour ne pas se confondre avec les licences du même nom.
+const JOUR = 'Master, cours du jour';
+const SOIR = 'Master, cours du soir (lundi au vendredi 18 h – 21 h, samedi 8 h – 17 h)';
+for (const [c, n, d] of [
+  ['M-DA', 'Droit des Affaires', JOUR], ['M-DPR', 'Droit Privé', JOUR], ['M-DPU', 'Droit Public', JOUR],
+  ['M-DHAH', 'Droits de l’Homme et Action Humanitaire', SOIR], ['M-RID', 'Relations internationales et diplomatie', SOIR],
+  ['M-GCP', 'Gestion des Conflits et de Paix', SOIR], ['M-SIS', 'Sécurité Internationale et Stratégie', `${SOIR}, en ligne`],
+]) program(dSjpa, c, `Master ${n}`, d);
+for (const [c, n, d] of [
+  ['M-ES', 'Économétrie et statistique', JOUR],
+  ['M-MBA', 'MBA en Entrepreneuriat et Développement Durable', 'Executive MBA E4impact, cours du jour, bi-diplômant CERAP – Université Catholique du Sacré-Cœur de Milan'],
+  ['M-MOP', 'Management des Organisations et des Projets', SOIR], ['M-GRSE', 'Gouvernance et Responsabilité Sociétale des Entreprises', SOIR],
+  ['M-EEDD', 'Éthique Économique et Développement Durable', SOIR], ['M-BFA', 'Finance, Banque et Assurance', SOIR],
+  ['M-CCA', 'Comptabilité, Contrôle et Audit', SOIR], ['M-GTDL', 'Gestion des Territoires et Développement Local', SOIR],
+]) program(dSeg, c, c === 'M-MBA' ? n : `Master ${n}`, d);
 run("INSERT OR IGNORE INTO levels(code, name, ord) VALUES ('L1','Licence 1',1),('L2','Licence 2',2),('L3','Licence 3',3),('M1','Master 1',4),('M2','Master 2',5)");
 const l2 = get<any>("SELECT id FROM levels WHERE code='L2'").id;
 const l3 = get<any>("SELECT id FROM levels WHERE code='L3'").id;
