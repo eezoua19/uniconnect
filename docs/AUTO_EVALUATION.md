@@ -2,19 +2,19 @@
 
 > Cette note est **une auto-évaluation** : son auteur n'est pas neutre. Elle reflète uniquement ce qui a été **réellement exécuté et mesuré** (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md)). Elle n'atteint **pas** l'objectif de 90/100 fixé par le cahier des charges ; les raisons et le chemin pour y arriver sont détaillés ci-dessous. Une évaluation indépendante (jury, audit externe, utilisateurs réels) est recommandée.
 
-## Note : **78 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
+## Note : **80 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
 
 | Critère | Note | Barème |
 |---|---:|---:|
 | Identité visuelle et design | **11** | 15 |
-| Expérience utilisateur | **11** | 15 |
-| Fonctionnalités | **17** | 20 |
+| Expérience utilisateur | **12** | 15 |
+| Fonctionnalités | **18** | 20 |
 | Architecture logicielle | **12** | 15 |
 | Sécurité | **12** | 15 |
 | Performance | **6** | 10 |
 | Responsive et accessibilité | **4** | 5 |
 | Tests et documentation | **5** | 5 |
-| **Total** | **78** | **100** |
+| **Total** | **80** | **100** |
 
 ## Justification détaillée
 
@@ -23,11 +23,14 @@
 **Acquis (16/12/2026)** : logo « le U qui relie » choisi parmi trois propositions ([IDENTITE_VISUELLE.md](IDENTITE_VISUELLE.md)), tableau de bord étudiant au style « booster » (bandeau « En ce moment », graphique « Ma semaine », examens à venir), curseur animé sur ordinateur.
 **Faiblesses** : aucune illustration ni imagerie ; **graphiques rudimentaires** (histogramme d'activité et barres de progression, pas de bibliothèque de visualisation) ; animations limitées (entrée de page, modales, toasts, squelettes) — **pas d'animation des graphiques ni de transitions entre modules** malgré la partie 7 ; **le thème sombre n'a pas été inspecté visuellement** ; plusieurs écrans n'ont été vus qu'en structure, pas en capture ; aucune validation du design par de vrais utilisateurs.
 
-### Expérience utilisateur — 11/15
+### Expérience utilisateur — 12/15
+**Acquis (16/12/2026)** : cartes vides du tableau de bord qui proposent une suite ; tableau de bord étudiant qui résume l'entraide et les clubs.
 **Acquis** : visite de bienvenue adaptée au rôle, tableau de bord par profil, recherche globale (Ctrl+K) respectueuse des droits, centre de notifications temps réel, messagerie avec envoi optimiste et nouvel essai, détection des conflits d'emploi du temps **pendant la saisie**, repli hors ligne signalé, déconnexion sûre (confirmation si des modifications ne sont pas synchronisées), retour automatique à la connexion si la session expire, messages d'erreur par champ, états vides explicites.
 **Faiblesses** : aucun test d'utilisabilité ; écrans d'administration denses et sobres ; accès au clavier du Kanban partiel ; parcours mobile vérifié sur quelques pages seulement ; interface en français uniquement (conforme au cahier, mais sans internationalisation).
 
-### Fonctionnalités — 17/20
+### Fonctionnalités — 18/20
+
+**UniCommunauté (16/12/2026)**, la réponse à « une appli pour connecter les étudiants » : profil public (accroche, compétences, liens GitHub/LinkedIn, visibilité campus / filière / personne), annuaire « Camarades » filtrable par filière, niveau et compétence avec bouton « Écrire », clubs et associations (création, adhésion, responsables, passation, fermeture), entraide « je cherche de l'aide / je peux aider » avec mise en relation par la messagerie. Jamais d'e-mail, de téléphone ni de matricule ; un blocage masque aussi le profil ; export et suppression de compte couvrent ces données. 13 tests serveur et 4 tests de bout en bout. **Limites** : pas encore de fil d'actualité ni de publications dans les clubs ; aucun essai avec de vrais étudiants.
 
 **Ajouts récents hors IA** : application installable et notifications push (chiffrées, vie privée respectée, protection SSRF ; **livraison réelle non vérifiée**, voir [PWA_PUSH.md](PWA_PUSH.md)), logo modifiable par le Super Administrateur et répercuté partout ([IDENTITE_VISUELLE.md](IDENTITE_VISUELLE.md)), démo publiable depuis le PC ([DEMO_EN_LIGNE.md](DEMO_EN_LIGNE.md)).
 **Ajouts de cette session (voir [IA.md](IA.md))** : Uni propose des actions (aller à une page, préparer un ticket ou une déclaration, sans jamais rien envoyer), conversation vocale mains libres, copilote administrateur (l'IA ne fait que choisir un indicateur d'une liste fermée), démo publiable depuis le PC. **Limites honnêtes** : la qualité pédagogique du studio sur de vrais cours n'est pas évaluée ; le choix d'actions/d'indicateurs par le vrai Gemini n'est pas testé sur des formulations variées ; « Dis Uni » n'est pas testé ; la voix mains libres n'est pas du temps réel (pas Gemini Live) ; +1 seulement car ces ajouts reposent sur des tests avec faux fournisseur et aucun essai d'utilisateurs réels.
@@ -36,7 +39,7 @@
 
 ### Architecture logicielle — 12/15
 **Acquis** : modules séparés, couche d'accès aux données isolée, migrations versionnées transactionnelles, règles de visibilité réutilisées par la recherche et l'assistant, bus d'événements typé qui découple les modules, configuration par variables d'environnement, choix justifiés et **écarts assumés** documentés ([ARCHITECTURE.md](ARCHITECTURE.md)).
-**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 114 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
+**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 121 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
 
 ### Sécurité — 12/15
 **Acquis** : voir [SECURITE.md](SECURITE.md). Mesures nombreuses, **chacune vérifiée par un test** et, pour les principales, par mutation. La vérification adversariale a révélé et fait corriger **sept failles réelles** (énumération de comptes, XSS persistant, IP forgeable, CSRF non défendu, injection CSV, cache de fichier privé par le service worker, session périmée affichée comme valide).
@@ -52,7 +55,7 @@
 
 ### Tests et documentation — 5/5
 **Acquis** : plus de 380 tests serveur (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md) pour le nombre exact) (sécurité, temps réel, exploitation, imports, performance), éprouvés par mutation ; rapport de tests, API générée depuis le code, guides d'installation, de déploiement, de maintenance, de démonstration, liste de ce qui reste à configurer, documentation des limites.
-**Acquis (nouveau)** : **114 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : un seul navigateur ; la CI GitHub les exécute à chaque PR depuis le 16/12/2026 ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
+**Acquis (nouveau)** : **121 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : un seul navigateur ; la CI GitHub les exécute à chaque PR depuis le 16/12/2026 ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
 
 ## Audit de mise en production (26/11/2026)
 

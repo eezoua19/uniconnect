@@ -17,6 +17,6 @@ jobs:
       - run: node scripts/check-contrast.mjs
       - run: node scripts/gen-api-docs.mjs && git diff --exit-code docs/API.md   # la doc d'API doit refléter le code
       - run: npm run build
-      - run: npx playwright test               # 114 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
+      - run: npx playwright test               # 121 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
       - run: node scripts/check-prod.mjs         # CSP, en-têtes et cookie de session en mode production
       - run: npm audit --audit-level=high

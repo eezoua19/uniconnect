@@ -31,6 +31,9 @@ const NAV: { title: string; items: NavItem[] }[] = [
     { to: '/groupes', label: 'Groupes de travail', icon: 'users', perm: 'groups.use' },
   ] },
   { title: 'Communauté', items: [
+    { to: '/communaute', label: 'Camarades', icon: 'users', perm: 'social.use' },
+    { to: '/communaute/clubs', label: 'Clubs', icon: 'star', perm: 'social.use' },
+    { to: '/communaute/entraide', label: 'Entraide', icon: 'lifebuoy', perm: 'social.use' },
     { to: '/chat', label: 'Messagerie', icon: 'chat', perm: 'chat.use' },
     { to: '/campus', label: 'Campus', icon: 'megaphone', perm: 'campus.read' },
     { to: '/evenements', label: 'Événements', icon: 'ticket', perm: 'events.read' },
@@ -185,7 +188,7 @@ export function Shell() {
                   {g.items.map((it) => {
                     const Icon = I[it.icon];
                     return (
-                      <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                      <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin', '/communaute'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                         <Icon /> {it.label}
                         {it.to === '/chat' && !!chatUnread.data && <span className="nav-count" key={chatUnread.data}>{chatUnread.data}</span>}
                       </NavLink>

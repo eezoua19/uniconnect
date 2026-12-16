@@ -1,6 +1,6 @@
 # UniConnect
 
-Application des étudiants de l'**Université Jésuite d'Abidjan (UJA) – CERAP** : un **projet étudiant** de *Jeune Riche* (étudiants en informatique), non officiel. Plateforme universitaire numérique, collaborative et centralisée : **15 modules**, **5 profils**, messagerie temps réel, assistant documentaire/IA **incarné par une mascotte animée (Uni)**, saisie vocale, présences par QR code, carte étudiante vérifiable, administration auditée.
+Application des étudiants de l'**Université Jésuite d'Abidjan (UJA) – CERAP** : un **projet étudiant** de *Jeune Riche* (étudiants en informatique), non officiel. Plateforme universitaire numérique, collaborative et centralisée : **16 modules** (dont **UniCommunauté** : annuaire des camarades, clubs et associations, entraide), **5 profils**, messagerie temps réel, assistant documentaire/IA **incarné par une mascotte animée (Uni)**, saisie vocale, présences par QR code, carte étudiante vérifiable, administration auditée.
 
 - Langue : français · Public : étudiants, enseignants, responsables administratifs, administrateurs, super administrateurs.
 - Pile : **React 19 + TypeScript + Vite** (interface), **Node.js 24 + Express 5 + Socket.IO** (API et temps réel), **SQLite** intégré à Node (`node:sqlite`, mode WAL).
@@ -52,8 +52,8 @@ Le mot de passe est demandé (ou généré). La MFA est enrôlée à la premièr
 | `npm run setup` | Installation + migrations + données de démonstration |
 | `npm run dev` | Développement (rechargement automatique) |
 | `npm run build` / `npm start` | Compilation de l'interface / serveur de production |
-| `npm test` | **393 tests serveur** (384 fonctionnels/sécurité + 9 de performance exécutés seuls) |
-| `npm run e2e` | **114 tests de bout en bout** dans un vrai Chrome (aucun téléchargement), base temporaire isolée, dont l'accessibilité (axe) |
+| `npm test` | **406 tests serveur** (397 fonctionnels/sécurité + 9 de performance exécutés seuls) |
+| `npm run e2e` | **121 tests de bout en bout** dans un vrai Chrome (aucun téléchargement), base temporaire isolée, dont l'accessibilité (axe) |
 | `npm run ai:setup -w server` | Enregistre votre clé Gemini dans `server/.env` (saisie masquée, jamais affichée) |
 | `npm run ai:check -w server` | Contrôle l'assistant IA **avec le vrai fournisseur Gemini** (clé requise, voir [docs/IA.md](docs/IA.md)) |
 | `npm run typecheck` | Contrôle TypeScript du serveur (tests inclus) et de l'interface |

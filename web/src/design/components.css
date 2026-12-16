@@ -61,6 +61,10 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.accent { background: var(--accent-800); color: #fff; } }
 :root[data-theme='dark'] .badge.warning { background: #3B2A0C; color: #F7D9A2; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.warning { background: #3B2A0C; color: #F7D9A2; } }
+/* Thème sombre : vert et rouge éclaircis (le vert 700 sur fond sombre passait sous 4,5:1) */
+:root[data-theme='dark'] .badge.success { background: #163626; color: #A8E6C6; }
+:root[data-theme='dark'] .badge.danger { background: #3D1A1A; color: #FFB4AE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.success { background: #163626; color: #A8E6C6; } :root:not([data-theme='light']) .badge.danger { background: #3D1A1A; color: #FFB4AE; } }
 :root[data-theme='dark'] .badge.official { background: var(--accent-700); }
 
 /* ───────── Tableaux ───────── */

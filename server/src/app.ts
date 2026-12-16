@@ -38,6 +38,7 @@ import { router as admin } from './modules/admin.ts';
 import { router as superadmin } from './modules/superadmin.ts';
 import { router as privacy } from './modules/privacy.ts';
 import { router as automation } from './modules/automation.ts';
+import { router as social } from './modules/social.ts';
 import { router as site, seoRoutes, renderIndex, isKnownPage } from './modules/site.ts';
 
 let integrationsReady = false;
@@ -111,6 +112,7 @@ export function createApp() {
   app.use('/api/superadmin', superadmin);
   app.use('/api/privacy', privacy);
   app.use('/api/automation', automation);
+  app.use('/api/social', social);
   app.use('/api/site', site);
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Route introuvable', 'not_found')));

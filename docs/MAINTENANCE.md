@@ -43,7 +43,7 @@ sudo -u uniconnect git pull && sudo -u uniconnect npm ci && npm test && npm run 
 npm run backup -w server && sudo systemctl restart uniconnect
 ```
 
-Lancez `npm test` (367 tests) et `npm run e2e` (114 tests dans Chrome) **avant** de redémarrer. `npm audit` et `npm outdated` pour les dépendances. Après une mise à jour de l'interface, les utilisateurs récupèrent la nouvelle version à leur prochaine navigation (`index.html` n'est jamais mis en cache ; les ressources sont hachées).
+Lancez `npm test` (406 tests) et `npm run e2e` (121 tests dans Chrome) **avant** de redémarrer. `npm audit` et `npm outdated` pour les dépendances. Après une mise à jour de l'interface, les utilisateurs récupèrent la nouvelle version à leur prochaine navigation (`index.html` n'est jamais mis en cache ; les ressources sont hachées).
 
 ## 5. Données techniques et conservation
 

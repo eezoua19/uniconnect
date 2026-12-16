@@ -79,6 +79,21 @@ export function Dashboard() {
             <Block title="Événements" to="/evenements" empty={!d.events.length} emptyText="Aucun événement prévu pour le moment." emptyAction={{ label: 'Voir les événements passés', to: '/evenements' }}>
               {d.events.map((e: any) => <Link key={e.id} to={`/evenements/${e.id}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}><I.ticket className="faint" /><div className="grow"><strong>{e.title}</strong><div className="small muted">{fmtDateTime(e.starts_at)} · {e.location}</div></div></Link>)}
             </Block>
+            {d.community && (
+              <Block title="Entraide entre étudiants" to="/communaute/entraide" empty={!d.community.help.length} emptyText="Personne n’a encore demandé ou proposé d’aide." emptyAction={{ label: 'Publier une annonce', to: '/communaute/entraide' }}>
+                <div className="divider-list">{d.community.help.map((h: any) => (
+                  <Link key={h.id} to="/communaute/entraide" className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                    {h.kind === 'need' ? <Badge kind="warning">Cherche</Badge> : <Badge kind="success">Propose</Badge>}
+                    <div className="grow"><strong>{h.topic}</strong><div className="small muted">{h.first_name} {h.last_name} · {relative(h.created_at)}</div></div>
+                  </Link>))}</div>
+              </Block>
+            )}
+            {d.community && (
+              <Block title="Mes clubs" to="/communaute/clubs" empty={!d.community.myClubs.length} emptyText="Tu n’es membre d’aucun club pour l’instant." emptyAction={{ label: 'Découvrir les clubs', to: '/communaute/clubs' }}>
+                <div className="divider-list">{d.community.myClubs.map((c: any) => (
+                  <Link key={c.id} to={`/communaute/clubs/${c.id}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}><I.users className="faint" /><div className="grow"><strong>{c.name}</strong></div><I.chevR size={14} className="faint" /></Link>))}</div>
+              </Block>
+            )}
             <Block title="Opportunités" to="/opportunites" empty={!d.opportunities.length} emptyText="Aucune offre de stage ou de bourse ouverte." emptyAction={{ label: 'Régler mes alertes', to: '/opportunites' }}>
               {d.opportunities.map((o: any) => <Link key={o.id} to={`/opportunites/${o.id}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}><I.briefcase className="faint" /><div className="grow"><strong>{o.title}</strong><div className="small muted">{o.organization}{o.deadline ? ` · avant le ${fmtDate(o.deadline)}` : ''}</div></div></Link>)}
             </Block>

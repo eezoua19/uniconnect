@@ -5,7 +5,7 @@ import { ACCOUNTS, apiLogin } from './helpers';
 // Contrôle automatique d'accessibilité (axe-core, règles WCAG 2.0/2.1 A et AA) sur les écrans principaux.
 // Limite : un outil automatique ne détecte qu'une partie des défauts (≈ 30 à 40 %) ; il ne remplace pas un test au lecteur d'écran.
 const PUBLIC = ['/connexion', '/inscription', '/mot-de-passe-oublie'];
-const PRIVATE = ['/', '/learn', '/planning', '/chat', '/campus', '/assistant', '/profil', '/support', '/evenements', '/carte-etudiant', '/progression'];
+const PRIVATE = ['/', '/learn', '/planning', '/chat', '/campus', '/assistant', '/profil', '/support', '/evenements', '/carte-etudiant', '/progression', '/communaute', '/communaute/clubs', '/communaute/entraide'];
 
 async function scan(page: import('@playwright/test').Page, label: string) {
   await page.waitForTimeout(900);

@@ -58,14 +58,16 @@ export const PERMISSIONS: { code: string; module: string; description: string; s
   { code: 'backups.manage', module: 'Sécurité', description: 'Superviser et déclencher les sauvegardes', sensitive: true },
   { code: 'automation.manage', module: 'Administration', description: 'Créer et suivre les automatisations (notifications déclenchées par des événements)' },
   { code: 'ai.configure', module: 'UniAssist', description: "Superviser la configuration de l'IA", sensitive: true },
+  { code: 'social.use', module: 'UniCommunauté', description: 'Annuaire des camarades, clubs et entraide' },
+  { code: 'clubs.moderate', module: 'UniCommunauté', description: 'Modérer les clubs et les annonces d’entraide' },
 ];
 
-const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create'];
+const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create', 'social.use'];
 
 export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   student: [...COMMON, 'learn.read', 'learn.submit', 'id.own', 'attendance.check_in', 'progress.own', 'opportunities.submit'],
   teacher: [...COMMON, 'learn.read', 'learn.publish', 'learn.grade', 'attendance.manage', 'opportunities.submit', 'events.organize'],
   officer: [...COMMON, 'learn.read', 'campus.publish', 'campus.official', 'planning.manage', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish'],
-  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage'],
+  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate'],
   superadmin: PERMISSIONS.map((p) => p.code),
 };
