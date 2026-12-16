@@ -301,3 +301,16 @@ html[data-motion="reduce"] .auth-card .btn-primary:hover { transform: none; }
   .week-card { padding: 16px 12px; } .week-cols { gap: 6px; } .week-val { font-size: 0.72rem; } .week-day { font-size: 0.72rem; } .week-exam { font-size: 0.62rem; padding: 0 4px; }
   .exam-list li { grid-template-columns: 1fr; } .exam-room { grid-column: 1; }
 }
+
+/* ───────── Emploi du temps (thème UJA) ───────── */
+.tt-event.is-exam { background: var(--navy-900); border-left-color: var(--accent-500); }
+.tt-event.is-exam strong { color: #fff; } .tt-event.is-exam span { color: #C9D6EE; }
+:root[data-theme='dark'] .tt-event.is-exam { background: var(--accent-700); } :root[data-theme='dark'] .tt-event.is-exam span { color: #E3ECFB; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tt-event.is-exam { background: var(--accent-700); } :root:not([data-theme='light']) .tt-event.is-exam span { color: #E3ECFB; } }
+.tt-head .eyebrow { font-size: 0.85rem; font-weight: 700; color: var(--text-muted); }
+.tt-time { font-family: var(--font-display); font-weight: 700; }
+/* Casse normale partout (thème UJA) : en-têtes de tableau, séparateurs de jour, libellés de la connexion */
+.table th, .day-sep span, .hero-label, .auth-eyebrow { text-transform: none; letter-spacing: 0; }
+.auth-eyebrow { font-size: 0.85rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .segmented { background: var(--navy-800); } }
+.segmented button[aria-pressed='true'] { background: var(--accent-700); color: #fff; }

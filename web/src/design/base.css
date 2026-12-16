@@ -22,7 +22,7 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: var(--fs-mono); }
 small, .small { font-size: var(--fs-small); line-height: var(--lh-small); }
 .muted { color: var(--text-muted); }
 .faint { color: var(--text-faint); }
-.eyebrow { font-family: var(--font-body); font-size: 0.78rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); }
+.eyebrow { font-family: var(--font-body); font-size: 0.82rem; font-weight: 650; color: var(--text-faint); }  /* casse normale (thème UJA) : pas de libellés en majuscules */
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: var(--accent-100); color: var(--navy-900); }
 img, svg { max-width: 100%; }

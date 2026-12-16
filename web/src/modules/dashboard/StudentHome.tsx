@@ -17,7 +17,7 @@ export function duration(min: number) {
   const h = Math.floor(min / 60), m = min % 60;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
-const roomText = (s: Slot) => (s.room === 'A-PRECISER' ? 'Salle à préciser' : s.room_name || s.room);
+const roomText = (s: Slot) => (s.room === 'À préciser' ? 'Salle à préciser' : s.room_name || s.room);
 
 /** Heure courante, rafraîchie chaque minute : la barre de progression et le compte à rebours restent justes sans recharger. */
 function useNow() {

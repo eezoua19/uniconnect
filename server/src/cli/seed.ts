@@ -196,7 +196,7 @@ mkEntry(subjects[0], teacher1, rooms[0], grpA, 'EXAMEN', 55, 8, 2);
 // Les comptes enseignants sont SUSPENDUS : ils servent à afficher le nom, personne ne peut s'y connecter.
 // « Trait Sign » est lu comme « Traitement du signal » (abréviation du document, hypothèse à confirmer).
 const grpSirt = run('INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?,?)', prog2, l3, year, 'SIRT-L3').id;
-const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('A-PRECISER','Salle à préciser','salle',40)").id;
+const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('À préciser','Salle à préciser','salle',40)").id;
 const sirtStaff = (key: string, first: string, last: string) =>
   user(`${key}@demo.uniconnect.ci`, first, last, ['teacher'], { department_id: dep, status: 'suspended' });
 const tDembele = sirtStaff('sirt.dembele', 'Mme', 'Dembélé');
