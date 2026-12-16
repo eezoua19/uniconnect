@@ -113,6 +113,24 @@ describe('UniChat — temps réel (Socket.IO)', () => {
     assert.equal((await t).userId, w.ids.stu2);
     await new Promise((r) => setTimeout(r, 200)); assert.equal(leaked, false);
   });
+  test('l’indicateur de saisie est limité à un relais toutes les 2 secondes par conversation', async () => {
+    const sa = await connect(a); const sb = await connect(b);
+    let n = 0; sa.on('typing', () => { n++; });
+    for (let i = 0; i < 10; i++) sb.emit('typing', { conversationId: conv });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(n, 1, 'une rafale de 10 signaux ne donne qu’un seul relais');
+  });
+  test('une page d’un autre site ne peut pas ouvrir de connexion temps réel avec la session (en-tête Origin vérifié)', async () => {
+    await assert.rejects(() => new Promise((res, rej) => {
+      const s = io(w.base, { extraHeaders: { cookie: a.cookie, origin: 'https://site-malveillant.example' }, transports: ['websocket'], reconnection: false });
+      sockets.push(s); s.on('connect', () => res(true)); s.on('connect_error', rej);
+    }));
+    const ok = await new Promise<boolean>((res, rej) => {
+      const s = io(w.base, { extraHeaders: { cookie: a.cookie, origin: w.base }, transports: ['websocket'], reconnection: false });
+      sockets.push(s); s.on('connect', () => res(true)); s.on('connect_error', rej);
+    });
+    assert.equal(ok, true, 'la même origine reste acceptée');
+  });
   test('les notifications sont poussées en temps réel et dédupliquées', async () => {
     const sb = await connect(b);
     const n = once(sb, 'notification');

@@ -94,7 +94,7 @@ Thème (automatique, clair, sombre), taille du texte (100, 112,5 ou 125 %), cont
 
 ## Couleur principale de l'établissement
 
-Réglable par le Super Administrateur (Paramètres). Refusée si le texte blanc des boutons passe sous 5:1 ou si la version éclaircie passe sous 4,5:1 sur le fond marine du thème sombre (mêmes calculs côté serveur et navigateur). Les nuances (700, 800, 600, 500, 100, 50) sont dérivées de la couleur choisie.
+Réglable par le Super Administrateur (Paramètres). Refusée si le texte blanc des boutons passe sous 5:1 ou si la version éclaircie passe sous 4,5:1 sur le fond bleu nuit du thème sombre (mêmes calculs côté serveur et navigateur). Les nuances (700, 800, 600, 500, 100, 50) sont dérivées de la couleur choisie.
 
 ## Ce qui n'est PAS fait (à ne pas présenter comme acquis)
 

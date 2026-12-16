@@ -2,25 +2,26 @@
 
 > Cette note est **une auto-évaluation** : son auteur n'est pas neutre. Elle reflète uniquement ce qui a été **réellement exécuté et mesuré** (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md)). Elle n'atteint **pas** l'objectif de 90/100 fixé par le cahier des charges ; les raisons et le chemin pour y arriver sont détaillés ci-dessous. Une évaluation indépendante (jury, audit externe, utilisateurs réels) est recommandée.
 
-## Note : **76 / 100**
+## Note : **78 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
 
 | Critère | Note | Barème |
 |---|---:|---:|
-| Identité visuelle et design | **10** | 15 |
+| Identité visuelle et design | **11** | 15 |
 | Expérience utilisateur | **11** | 15 |
 | Fonctionnalités | **17** | 20 |
-| Architecture logicielle | **11** | 15 |
+| Architecture logicielle | **12** | 15 |
 | Sécurité | **12** | 15 |
 | Performance | **6** | 10 |
 | Responsive et accessibilité | **4** | 5 |
 | Tests et documentation | **5** | 5 |
-| **Total** | **76** | **100** |
+| **Total** | **78** | **100** |
 
 ## Justification détaillée
 
-### Identité visuelle et design — 10/15
-**Acquis** : une identité propre et cohérente (teal profond, bleu marine, papier chaud ; Manrope pour les titres, Inter pour l'interface, IBM Plex Mono pour les données), des jetons de design en variables CSS, thème clair/sombre, composants écrits à la main (boutons, champs, badges fonctionnels, modales accessibles, tableaux, états vides/erreur/chargement), des compositions propres à certains modules (carte étudiante, grille d'emploi du temps, Kanban, plan du campus), contrastes WCAG AA **calculés** sur 18 paires. Pas de dégradé violet/bleu ni de gabarit SaaS générique.
-**Faiblesses** : pas de logo ni d'identité de marque aboutis (un simple monogramme) ; aucune illustration ni imagerie ; **graphiques rudimentaires** (histogramme d'activité et barres de progression, pas de bibliothèque de visualisation) ; animations limitées (entrée de page, modales, toasts, squelettes) — **pas d'animation des graphiques ni de transitions entre modules** malgré la partie 7 ; **le thème sombre n'a pas été inspecté visuellement** ; plusieurs écrans n'ont été vus qu'en structure, pas en capture ; aucune validation du design par de vrais utilisateurs.
+### Identité visuelle et design — 11/15
+**Acquis** : une identité propre et cohérente aux couleurs de l'UJA (bleu nuit `#041F48`, bleu marial `#1F5FD1`, ambre `#FFB020` pour les examens ; Manrope pour les titres, Inter pour l'interface, IBM Plex Mono pour les données), des jetons de design en variables CSS, thème clair/sombre, composants écrits à la main (boutons, champs, badges fonctionnels, modales accessibles, tableaux, états vides/erreur/chargement), des compositions propres à certains modules (carte étudiante, grille d'emploi du temps, Kanban, plan du campus), contrastes WCAG AA **calculés** sur 18 paires. Pas de dégradé violet/bleu ni de gabarit SaaS générique.
+**Acquis (16/12/2026)** : logo « le U qui relie » choisi parmi trois propositions ([IDENTITE_VISUELLE.md](IDENTITE_VISUELLE.md)), tableau de bord étudiant au style « booster » (bandeau « En ce moment », graphique « Ma semaine », examens à venir), curseur animé sur ordinateur.
+**Faiblesses** : aucune illustration ni imagerie ; **graphiques rudimentaires** (histogramme d'activité et barres de progression, pas de bibliothèque de visualisation) ; animations limitées (entrée de page, modales, toasts, squelettes) — **pas d'animation des graphiques ni de transitions entre modules** malgré la partie 7 ; **le thème sombre n'a pas été inspecté visuellement** ; plusieurs écrans n'ont été vus qu'en structure, pas en capture ; aucune validation du design par de vrais utilisateurs.
 
 ### Expérience utilisateur — 11/15
 **Acquis** : visite de bienvenue adaptée au rôle, tableau de bord par profil, recherche globale (Ctrl+K) respectueuse des droits, centre de notifications temps réel, messagerie avec envoi optimiste et nouvel essai, détection des conflits d'emploi du temps **pendant la saisie**, repli hors ligne signalé, déconnexion sûre (confirmation si des modifications ne sont pas synchronisées), retour automatique à la connexion si la session expire, messages d'erreur par champ, états vides explicites.
@@ -33,9 +34,9 @@
 **Acquis** : les **15 modules** sont opérationnels de bout en bout (API, base réelle, interface, notifications, permissions, tests), 220 routes, cinq profils avec permissions modifiables, statistiques issues de données réelles, aucun contenu simulé présenté comme réel (l'assistant dit lui-même qu'il n'utilise pas d'IA tant qu'aucune clé n'est configurée).
 **Manques** : texte des documents Word/PowerPoint/Excel (non lu ; les PDF et images sont transcrits **uniquement si Gemini est configuré**, voir [IA.md](IA.md)) ; import CSV des **résultats/notes** (l'emploi du temps et les inscriptions sont désormais importables, voir [IMPORT.md](IMPORT.md)) ; vérification de l'e-mail à l'inscription ; notifications push ; vue calendrier des tâches de groupe sous forme de liste par jour (pas de grille) ; pas d'éditeur graphique du plan (positions saisies en nombres) ; images d'annonces/événements acceptées par l'API mais sans interface de téléversement ; **assistant IA et transcription testés contre un faux serveur Gemini uniquement : à valider avec `npm run ai:check -w server` et une vraie clé** ; **service worker non validé dans un vrai navigateur** ; transport SMTP testé seulement contre un serveur inexistant et un transport factice.
 
-### Architecture logicielle — 11/15
+### Architecture logicielle — 12/15
 **Acquis** : modules séparés, couche d'accès aux données isolée, migrations versionnées transactionnelles, règles de visibilité réutilisées par la recherche et l'assistant, bus d'événements typé qui découple les modules, configuration par variables d'environnement, choix justifiés et **écarts assumés** documentés ([ARCHITECTURE.md](ARCHITECTURE.md)).
-**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel) ; pas d'intégration continue.
+**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 114 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
 
 ### Sécurité — 12/15
 **Acquis** : voir [SECURITE.md](SECURITE.md). Mesures nombreuses, **chacune vérifiée par un test** et, pour les principales, par mutation. La vérification adversariale a révélé et fait corriger **sept failles réelles** (énumération de comptes, XSS persistant, IP forgeable, CSRF non défendu, injection CSV, cache de fichier privé par le service worker, session périmée affichée comme valide).
@@ -50,8 +51,8 @@
 **Acquis (nouveau)** : contrôle automatique **axe-core (WCAG 2.0/2.1 A et AA)** sur 14 écrans (publics et connectés, thème clair et sombre, menu et panneau de l'assistant ouverts) : **0 défaut sérieux ou critique** après correction de 9 défauts réels qu'il a révélés (contrastes des liens et du thème sombre, noms accessibles, menu sans rôle `menuitem`, barres de progression sans nom, liens distingués par la seule couleur). **Faiblesses** : un outil automatique ne détecte qu'une partie des défauts ; **aucun test au lecteur d'écran** ; navigation clavier vérifiée seulement sur la connexion ; mobile vérifié en émulation sur quelques pages ; navigateurs autres que Chromium non testés.
 
 ### Tests et documentation — 5/5
-**Acquis** : 376 tests serveur (sécurité, temps réel, exploitation, imports, performance), éprouvés par mutation ; rapport de tests, API générée depuis le code, guides d'installation, de déploiement, de maintenance, de démonstration, liste de ce qui reste à configurer, documentation des limites.
-**Acquis (nouveau)** : **114 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : un seul navigateur ; **la CI n'a jamais été exécutée** (pas de dépôt distant) ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
+**Acquis** : plus de 380 tests serveur (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md) pour le nombre exact) (sécurité, temps réel, exploitation, imports, performance), éprouvés par mutation ; rapport de tests, API générée depuis le code, guides d'installation, de déploiement, de maintenance, de démonstration, liste de ce qui reste à configurer, documentation des limites.
+**Acquis (nouveau)** : **114 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : un seul navigateur ; la CI GitHub les exécute à chaque PR depuis le 16/12/2026 ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
 
 ## Audit de mise en production (26/11/2026)
 

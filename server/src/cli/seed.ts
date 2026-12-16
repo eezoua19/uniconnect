@@ -187,11 +187,11 @@ run("INSERT INTO official_results(student_id, subject_id, semester_id, grade, pu
 
 console.log('UniCampus : annonces, calendrier…');
 run("INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, publish_at) VALUES (?,?,?,'communique',1,1,?,?)",
-  `[Démo] Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', officer, daysFromNow(-3));
+  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', officer, daysFromNow(-3));
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at, target_program_id, target_level_id) VALUES (?,?,?,'examen',1,?,?,?,?)",
-  '[Démo] Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', officer, daysFromNow(-1), prog, l2);
+  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', officer, daysFromNow(-1), prog, l2);
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at) VALUES (?,?,?,'actualite',0,?,?)",
-  '[Démo] Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
+  'Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Examens Semestre 1', 'examen', `${startYear + 1}-01-20`, `${startYear + 1}-01-31`, officer);
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Vacances de fin d’année', 'vacances', `${startYear}-12-20`, `${startYear + 1}-01-04`, officer);
 
@@ -264,7 +264,7 @@ taskDefs.forEach(([title, status, assignee], i) => run('INSERT INTO tasks(projec
 run("INSERT INTO workgroup_activity(group_id, actor_id, action) VALUES (?,?, 'Groupe créé')", wg, alice);
 
 console.log('UniMap…');
-run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5'),('demo.mode','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
 // Éditeur : le projet étudiant « Jeune Riche » (et non l'UJA). Les coordonnées de l'UJA restent dans le service « Secrétariat universitaire » (UniSupport),
 // pas dans les informations légales : adresse, e-mail, téléphone, représentant et hébergeur de l'éditeur restent à renseigner.
 run("DELETE FROM settings WHERE key IN ('legal.address','legal.email','legal.phone')");
@@ -294,16 +294,16 @@ students.slice(0, 7).forEach((sid, i) => run("INSERT INTO attendance_records(ses
 
 console.log('UniEvents…');
 const ev = run("INSERT INTO events(title, description, kind, location, starts_at, ends_at, capacity, registration_deadline, organizer_id) VALUES (?,?,?,?,?,?,?,?,?)",
-  '[Démo] Hackathon 2026', 'Événement de démonstration. Un week-end pour concevoir une innovation numérique en équipe. Mentors, lots à gagner et networking.', 'concours', 'Amphithéâtre A (démo)', daysFromNow(14, 9), daysFromNow(15, 18), 100, daysFromNow(12, 23, 59), admin).id;
+  'Hackathon 2026', 'Événement de démonstration. Un week-end pour concevoir une innovation numérique en équipe. Mentors, lots à gagner et networking.', 'concours', 'Amphithéâtre A', daysFromNow(14, 9), daysFromNow(15, 18), 100, daysFromNow(12, 23, 59), admin).id;
 run("INSERT INTO events(title, description, kind, location, starts_at, ends_at, organizer_id) VALUES (?,?,?,?,?,?,?)",
-  '[Démo] Conférence : carrières en cybersécurité', 'Événement de démonstration. Rencontre avec des professionnels du secteur.', 'conference', 'Amphithéâtre A', daysFromNow(6, 14), daysFromNow(6, 16), teacher2);
+  'Conférence : carrières en cybersécurité', 'Événement de démonstration. Rencontre avec des professionnels du secteur.', 'conference', 'Amphithéâtre A', daysFromNow(6, 14), daysFromNow(6, 16), teacher2);
 run("INSERT INTO event_registrations(event_id, user_id, ticket_code) VALUES (?,?,?)", ev, alice, `EV${ev}-DEMO01`);
 
 console.log('UniOpportunités…');
 run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, url, status, submitted_by, reviewed_by, reviewed_at) VALUES ('stage',?,?,?,?,?,?, 'approved',?,?,?)",
-  '[Démo] Stage développeur full-stack (3 mois)', 'Entreprise fictive (démo)', 'Offre de démonstration. Participation au développement d’une application de gestion.', 'Étudiants L3/M1 en informatique.', dateOnly(30), null, officer, officer, now());
+  'Stage développeur full-stack (3 mois)', 'Entreprise fictive (démo)', 'Offre de démonstration. Participation au développement d’une application de gestion.', 'Étudiants L3/M1 en informatique.', dateOnly(30), null, officer, officer, now());
 run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, status, submitted_by) VALUES ('bourse',?,?,?,?,?, 'pending',?)",
-  '[Démo] Bourse d’excellence numérique', 'Organisme fictif (démo)', 'Offre de démonstration. Bourse destinée aux meilleurs étudiants en informatique.', 'Moyenne ≥ 14/20.', dateOnly(45), teacher1);
+  'Bourse d’excellence numérique', 'Organisme fictif (démo)', 'Offre de démonstration. Bourse destinée aux meilleurs étudiants en informatique.', 'Moyenne ≥ 14/20.', dateOnly(45), teacher1);
 
 console.log('UniSupport…');
 const svcScol = run("INSERT INTO services(code, name, description, hours, sla_hours) VALUES ('SCOL','Secrétariat universitaire','Inscriptions, attestations, relevés de notes. CERAP / UJA, 15 avenue Jean Mermoz, Cocody, 08 BP 2088 Abidjan 08 · secretariat.universitaire@cerap-inades.org · (+225) 27 22 40 47 20 · WhatsApp (+225) 07 09 26 67 66.','Horaires à confirmer auprès du secrétariat',48)").id;

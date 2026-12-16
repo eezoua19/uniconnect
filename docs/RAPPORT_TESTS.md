@@ -6,7 +6,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 
 | Contrôle | Résultat |
 |---|---|
-| `npm test` | **376 tests : 367 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
+| `npm test` | **393 tests : 384 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
 | `npm run typecheck` (serveur, tests inclus + interface) | **0 erreur** |
 | `npm run build` (interface) | réussi — bundle principal 405 kB (**126 kB gzip**), modules chargés à la demande |
 | `node scripts/check-contrast.mjs` | **18 paires de couleurs sur 18 ≥ 4,5:1** (WCAG AA) |
@@ -61,7 +61,7 @@ Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'appl
 
 **Résultat de la dernière exécution complète** : 286 tests serveur + 9 de performance (seuls) + 44 tests Chrome : tout passe ; `npm audit` : 0 vulnérabilité ; contrastes 18/18. **Intermittence constatée** : lors d'une exécution précédente, 2 tests sur 44 (réactions d'Uni aux devoirs) ont échoué pendant que la machine était chargée par d'autres processus ; relancés seuls, puis en suite complète, ils passent. Cause non identifiée avec certitude (probablement des délais d'attente trop justes sous charge) : à surveiller, aucune relance automatique n'est configurée pour ne pas la masquer. Défaut réel trouvé et corrigé pendant cette vérification : la restauration d'une sauvegarde ouvrait le fichier avant de vérifier son empreinte SHA-256.
 
-**Limites** : un seul navigateur (Chrome) ; ces tests **n'appellent pas Gemini** ; l'accessibilité automatique ne couvre qu'une partie des défauts et ne remplace pas un test au lecteur d'écran ; la CI qui les lancerait n'a jamais été exécutée.
+**Limites** : un seul navigateur (Chrome) ; ces tests **n'appellent pas Gemini** ; l'accessibilité automatique ne couvre qu'une partie des défauts et ne remplace pas un test au lecteur d'écran ; ils sont exécutés par la CI GitHub à chaque pull request depuis le 16/12/2026.
 
 ### Types de tests demandés (partie 20)
 

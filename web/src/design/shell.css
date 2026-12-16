@@ -262,3 +262,6 @@
 /* Titres des pages internes : plus compacts que ceux des pages publiques */
 .page .page-head h1 { font-size: clamp(1.6rem, 2.2vw + 0.6rem, 2.1rem); }
 .page .page-head { margin-bottom: 4px; }
+
+/* Pastille « Démo » de la barre du haut (couleurs : .badge.warning, contrastes déjà vérifiés) */
+.demo-badge { font-weight: 700; cursor: help; }

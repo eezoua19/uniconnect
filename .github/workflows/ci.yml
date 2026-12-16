@@ -1,4 +1,4 @@
-# Intégration continue : types, tests, build, audit des dépendances. Non exécutée localement (pas de dépôt distant à ce stade).
+# Intégration continue : types, tests, build, audit des dépendances. Exécutée par GitHub Actions à chaque push sur main et à chaque pull request.
 name: CI
 on:
   push: { branches: [main] }

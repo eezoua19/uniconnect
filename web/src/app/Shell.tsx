@@ -13,7 +13,7 @@ import { Onboarding } from './Onboarding';
 import { useOnline, getQueue, flushQueue } from '../lib/offline';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncPush } from '../lib/push';
-import { BrandMark } from '../components/Brand';
+import { BrandMark, DemoBadge } from '../components/Brand';
 
 interface NavItem { to: string; label: string; icon: keyof typeof I; perm?: string; end?: boolean }
 
@@ -214,6 +214,7 @@ export function Shell() {
           <Button variant="ghost" icon className="menu-btn" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><I.menu /></Button>
           <button className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Rechercher cours, annonces, personnes… Ctrl K"><I.search size={16} /><span>Rechercher cours, annonces, personnes…</span><span className="kbd">Ctrl K</span></button>
           <div className="grow" />
+          <DemoBadge />
           <Button variant="ghost" icon className="theme-btn" aria-label={dark ? 'Thème clair' : 'Thème sombre'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTheme(dark ? 'light' : 'dark', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }}><span className="theme-icon" key={dark ? 'sun' : 'moon'}>{dark ? <I.sun /> : <I.moon />}</span></Button>
           <NotificationBell count={unread.data?.unread ?? 0} />
           <ProfileMenu onLogout={async () => {
