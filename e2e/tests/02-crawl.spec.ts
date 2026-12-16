@@ -6,6 +6,8 @@ const COMMON = ['/', '/learn', '/learn/devoirs', '/trouve', '/campus', '/chat', 
 const BY_ROLE: Record<keyof typeof ACCOUNTS, string[]> = {
   student: COMMON,
   teacher: ['/', '/learn', '/planning', '/presence/enseignant', '/groupes', '/assistant', '/campus', '/support', '/profil'],
+  secretary: ['/', '/planning', '/campus', '/carte', '/assistant', '/profil'],
+  communication: ['/', '/campus', '/evenements', '/communaute/fil', '/assistant', '/profil'],
   officer: ['/', '/admin/gestion', '/support', '/campus', '/evenements', '/planning', '/assistant', '/profil'],
   admin: ['/', '/admin', '/admin/gestion', '/campus', '/opportunites', '/evenements', '/planning', '/assistant', '/profil'],
   superadmin: ['/', '/super', '/admin', '/carte', '/assistant', '/profil'],

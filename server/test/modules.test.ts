@@ -140,7 +140,9 @@ describe('UniCampus — annonces ciblées et officielles', () => {
     const body = { title: 'Communiqué', body: 'Contenu du communiqué officiel.', category: 'communique', is_official: true };
     assert.equal((await s1.post('/api/campus/announcements', body)).status, 403);
     assert.equal((await teacher.post('/api/campus/announcements', body)).status, 403);
-    assert.equal((await officer.post('/api/campus/announcements', body)).status, 201);
+    assert.equal((await officer.post('/api/campus/announcements', body)).status, 403, 'la Scolarité ne publie plus d’officiel : c’est le service communication');
+    assert.equal((await officer.post('/api/campus/announcements', { ...body, is_official: false })).status, 201, 'mais elle publie toujours des annonces simples');
+    assert.equal((await (await as(w, 'comms')).post('/api/campus/announcements', body)).status, 201);
   });
   test('le ciblage filière/niveau limite la visibilité et les notifications', async () => {
     const r = await officer.post('/api/campus/announcements', { title: 'Réservé GL L2', body: 'Annonce destinée uniquement à GL L2.', category: 'annonce', target_program_id: w.ids.prog, target_level_id: w.ids.l2 });

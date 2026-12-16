@@ -244,7 +244,7 @@ export function Shell() {
   );
 }
 
-export const roleLabel = (r?: string) => ({ student: 'Étudiant', teacher: 'Enseignant', officer: 'Responsable administratif', admin: 'Administrateur', superadmin: 'Super administrateur' } as Record<string, string>)[r ?? ''] ?? '';
+export const roleLabel = (r?: string) => ({ student: 'Étudiant', teacher: 'Enseignant', secretary: 'Secrétariat de département', communication: 'Service communication', officer: 'Responsable administratif', admin: 'Administrateur', superadmin: 'Super administrateur' } as Record<string, string>)[r ?? ''] ?? '';
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, fn: () => void) {
   useEffect(() => {

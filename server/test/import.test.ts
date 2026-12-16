@@ -5,7 +5,7 @@ import { parseCsv } from '../src/lib/csv.ts';
 
 let w: World;
 let admin: Client, officer: Client, teacher: Client, stu1: Client;
-before(async () => { w = await boot(); admin = await as(w, 'admin', true); officer = await as(w, 'officer'); teacher = await as(w, 'teacher'); stu1 = await as(w, 'stu1'); });
+before(async () => { w = await boot(); admin = await as(w, 'admin', true); officer = await as(w, 'secretary'); teacher = await as(w, 'teacher'); stu1 = await as(w, 'stu1'); });
 after(() => w.close());
 
 const day = (offset: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -27,11 +27,11 @@ describe('Import CSV de l’emploi du temps', () => {
   test('réservé aux gestionnaires du planning', async () => {
     for (const c of [teacher, stu1, w.client()]) assert.ok([401, 403].includes((await imp(c, `${HEAD}\n${day(5)};08:00;10:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`)).status));
     assert.equal((await imp(officer, `${HEAD}
-${day(5)};08:00;10:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`)).status, 200, 'le responsable administratif possède planning.manage');
-    db.run("INSERT INTO user_permissions(user_id, permission_id, effect) SELECT ?, id, 'deny' FROM permissions WHERE code = 'planning.manage'", w.ids.officer);
-    assert.equal((await imp(await as(w, 'officer'), `${HEAD}
+${day(5)};08:00;10:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`)).status, 200, 'le secrétariat du département possède planning.manage');
+    db.run("INSERT INTO user_permissions(user_id, permission_id, effect) SELECT ?, id, 'deny' FROM permissions WHERE code = 'planning.manage'", w.ids.secretary);
+    assert.equal((await imp(await as(w, 'secretary'), `${HEAD}
 ${day(5)};08:00;10:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`)).status, 403, 'permission retirée individuellement');
-    db.run('DELETE FROM user_permissions WHERE user_id = ?', w.ids.officer);
+    db.run('DELETE FROM user_permissions WHERE user_id = ?', w.ids.secretary);
   });
 
   test('vérification à blanc : rien n’est écrit, l’aperçu et les erreurs sont détaillés par ligne', async () => {

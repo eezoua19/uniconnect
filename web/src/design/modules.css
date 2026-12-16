@@ -200,3 +200,5 @@ html[data-motion="reduce"] .call-avatar.pulse { animation: none; }
 .feed-summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 :root[data-theme='dark'] .feed-type { color: color-mix(in srgb, var(--tone) 45%, #fff); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .feed-type { color: color-mix(in srgb, var(--tone) 45%, #fff); } }
+/* Carte du campus : Google Maps intégré */
+.gmap { display: block; width: 100%; height: clamp(360px, 62vh, 640px); border: 0; background: var(--paper-50); }

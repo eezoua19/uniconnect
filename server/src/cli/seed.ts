@@ -132,6 +132,9 @@ const superadmin = user('super.admin@demo.uniconnect.ci', 'Awa', 'Koné', ['supe
 const admin = user('admin@demo.uniconnect.ci', 'Serge', 'Brou', ['admin']);
 const officer = user('scolarite@demo.uniconnect.ci', 'Mariam', 'Touré', ['officer'], { department_id: dep });
 const support = user('support@demo.uniconnect.ci', 'Yao', 'Kouassi', ['officer'], { department_id: dep });
+// Annonces officielles : service communication. Emplois du temps : secrétariat de chaque département (ici, Génie Informatique).
+const comms = user('communication@demo.uniconnect.ci', 'Nadège', 'Ehui', ['communication']);
+const secretariat = user('secretariat.gi@demo.uniconnect.ci', 'Estelle', 'Amani', ['secretary'], { department_id: dep });
 const teacher1 = user('prof.diarra@demo.uniconnect.ci', 'Ibrahim', 'Diarra', ['teacher'], { department_id: dep });
 const teacher2 = user('prof.aka@demo.uniconnect.ci', 'Céline', 'Aka', ['teacher'], { department_id: dep });
 
@@ -187,9 +190,9 @@ run("INSERT INTO official_results(student_id, subject_id, semester_id, grade, pu
 
 console.log('UniCampus : annonces, calendrier…');
 run("INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, publish_at) VALUES (?,?,?,'communique',1,1,?,?)",
-  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', officer, daysFromNow(-3));
+  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', comms, daysFromNow(-3));
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at, target_program_id, target_level_id) VALUES (?,?,?,'examen',1,?,?,?,?)",
-  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', officer, daysFromNow(-1), prog, l2);
+  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', comms, daysFromNow(-1), prog, l2);
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at) VALUES (?,?,?,'actualite',0,?,?)",
   'Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Examens Semestre 1', 'examen', `${startYear + 1}-01-20`, `${startYear + 1}-01-31`, officer);
@@ -198,7 +201,7 @@ run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, end
 console.log('UniPlanning : emploi du temps…');
 const mkEntry = (subj: number, teach: number, room: number, grp: number, kind: string, day: number, h: number, dur: number) =>
   run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, created_by) VALUES (?,?,?,?,?,?,?,?,?)",
-    subj, teach, room, grp, sem1, kind, daysFromNow(day, h), daysFromNow(day, h + dur), officer);
+    subj, teach, room, grp, sem1, kind, daysFromNow(day, h), daysFromNow(day, h + dur), secretariat);
 mkEntry(subjects[0], teacher1, rooms[0], grpA, 'CM', 1, 8, 2);
 mkEntry(subjects[1], teacher2, rooms[3], grpA, 'TP', 1, 10, 2);
 mkEntry(subjects[2], teacher1, rooms[1], grpA, 'TD', 2, 14, 2);
@@ -230,7 +233,7 @@ const sirtSubj = Object.fromEntries(([
 ] as const).map(([c, n]) => [c, run('INSERT INTO subjects(code, name, program_id, level_id, semester, credits) VALUES (?,?,?,?,?,NULL)', `SIRT-L3-${c}`, n, prog2, l3, 'Semestre 1').id]));
 const sirt = (c: string, teach: number, kind: string, day: string, from: string, to: string, note: string | null = null) =>
   run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, officer); // Abidjan = UTC
+    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, secretariat); // Abidjan = UTC
 sirt('PME', tDembele, 'CM', '14', '08:00', '09:50');
 sirt('PME', tDembele, 'CM', '14', '10:20', '12:10');
 sirt('PT4', tOuloby, 'TD', '14', '14:00', '16:00');

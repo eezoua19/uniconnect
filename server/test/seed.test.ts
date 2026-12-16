@@ -34,7 +34,7 @@ describe('Jeu de démonstration (seed)', () => {
     const after = new DatabaseSync(file, { readOnly: true });
     const real = after.prepare("SELECT program_id, group_id, status FROM users WHERE email = 'vrai.etudiant@exemple.org'").get() as any;
     assert.ok(real, 'le compte réel a été supprimé par le seed'); assert.equal(real.program_id, null, 'le compte devrait être détaché'); assert.equal(real.status, 'active');
-    assert.equal((after.prepare("SELECT COUNT(*) AS n FROM users WHERE email LIKE '%@demo.uniconnect.ci'").get() as any).n, 23, 'les 23 comptes de démonstration (6 personnels + 13 étudiants + 4 comptes L3 SIRT suspendus) doivent être recréés une seule fois');
+    assert.equal((after.prepare("SELECT COUNT(*) AS n FROM users WHERE email LIKE '%@demo.uniconnect.ci'").get() as any).n, 25, 'les 25 comptes de démonstration (8 personnels + 13 étudiants + 4 comptes L3 SIRT suspendus) doivent être recréés une seule fois');
     assert.equal((after.prepare('PRAGMA foreign_key_check').all() as any[]).length, 0);
     after.close();
   });

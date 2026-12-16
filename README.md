@@ -1,6 +1,6 @@
 # UniConnect
 
-Application des étudiants de l'**Université Jésuite d'Abidjan (UJA) – CERAP** : un **projet étudiant** de *Jeune Riche* (étudiants en informatique), non officiel. Plateforme universitaire numérique, collaborative et centralisée : **16 modules** (dont **UniCommunauté** : fil d'actualité du campus, annuaire des camarades, clubs et associations, entraide), **5 profils**, messagerie temps réel, assistant documentaire/IA **incarné par une mascotte animée (Uni)**, saisie vocale, présences par QR code, carte étudiante vérifiable, administration auditée.
+Application des étudiants de l'**Université Jésuite d'Abidjan (UJA) – CERAP** : un **projet étudiant** de *Jeune Riche* (étudiants en informatique), non officiel. Plateforme universitaire numérique, collaborative et centralisée : **16 modules** (dont **UniCommunauté** : fil d'actualité du campus, annuaire des camarades, clubs et associations, entraide), **7 profils**, messagerie temps réel, assistant documentaire/IA **incarné par une mascotte animée (Uni)**, saisie vocale, présences par QR code, carte étudiante vérifiable, administration auditée.
 
 - Langue : français · Public : étudiants, enseignants, responsables administratifs, administrateurs, super administrateurs.
 - Pile : **React 19 + TypeScript + Vite** (interface), **Node.js 24 + Express 5 + Socket.IO** (API et temps réel), **SQLite** intégré à Node (`node:sqlite`, mode WAL).
@@ -30,7 +30,9 @@ Mot de passe commun (temporaire, réservé à la démonstration) : **`UniConnect
 | Étudiant | `etudiant1@demo.uniconnect.ci` (… `etudiant12@`) | SIL-L2 groupe A (1 à 7) / SIL-L3 (8 à 12), licence Systèmes Informatiques et Logiciels |
 | Étudiant L3 SIRT | `etudiant13@demo.uniconnect.ci` | **vrai emploi du temps** de la L3 SIRT (semaine du 14 au 19/12/2026) |
 | Enseignant | `prof.diarra@demo.uniconnect.ci` · `prof.aka@demo.uniconnect.ci` | |
-| Responsable administratif | `scolarite@demo.uniconnect.ci` · `support@demo.uniconnect.ci` | service Scolarité / Support informatique |
+| Secrétariat de département | `secretariat.gi@demo.uniconnect.ci` | **emplois du temps** des filières du département Génie Informatique uniquement |
+| Service communication | `communication@demo.uniconnect.ci` | **annonces officielles** du campus |
+| Responsable administratif | `scolarite@demo.uniconnect.ci` · `support@demo.uniconnect.ci` | service Scolarité (résultats, demandes, opportunités) / Support informatique |
 | Administrateur | `admin@demo.uniconnect.ci` | **MFA obligatoire** |
 | Super administrateur | `super.admin@demo.uniconnect.ci` | **MFA obligatoire** |
 
@@ -52,8 +54,8 @@ Le mot de passe est demandé (ou généré). La MFA est enrôlée à la premièr
 | `npm run setup` | Installation + migrations + données de démonstration |
 | `npm run dev` | Développement (rechargement automatique) |
 | `npm run build` / `npm start` | Compilation de l'interface / serveur de production |
-| `npm test` | **408 tests serveur** (399 fonctionnels/sécurité + 9 de performance exécutés seuls) |
-| `npm run e2e` | **123 tests de bout en bout** dans un vrai Chrome (aucun téléchargement), base temporaire isolée, dont l'accessibilité (axe) |
+| `npm test` | **409 tests serveur** (400 fonctionnels/sécurité + 9 de performance exécutés seuls) |
+| `npm run e2e` | **128 tests de bout en bout** dans un vrai Chrome (aucun téléchargement), base temporaire isolée, dont l'accessibilité (axe) |
 | `npm run ai:setup -w server` | Enregistre votre clé Gemini dans `server/.env` (saisie masquée, jamais affichée) |
 | `npm run ai:check -w server` | Contrôle l'assistant IA **avec le vrai fournisseur Gemini** (clé requise, voir [docs/IA.md](docs/IA.md)) |
 | `npm run lint` | Analyse statique ESLint (hooks React, accessibilité jsx-a11y, TypeScript) : 0 erreur exigée par la CI |

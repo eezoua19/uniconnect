@@ -64,6 +64,7 @@ export function createApp() {
           defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'"], scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"], fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameAncestors: ["'none'"],
           baseUri: ["'self'"], formAction: ["'self'"], manifestSrc: ["'self'"], workerSrc: ["'self'"],
+          frameSrc: ['https://www.google.com', 'https://maps.google.com'],   // carte du campus (Google Maps intégré)
           upgradeInsecureRequests: config.forceHttps ? [] : null,
         } }
       : false,

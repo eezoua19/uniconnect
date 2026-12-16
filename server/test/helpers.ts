@@ -105,6 +105,8 @@ export async function boot(): Promise<World> {
   };
   mk('super', ['superadmin']); mk('super2', ['superadmin']); mk('admin', ['admin']); mk('officer', ['officer']);
   mk('teacher', ['teacher']); mk('teacher2', ['teacher']);
+  mk('secretary', ['secretary'], { department_id: dep }); mk('comms', ['communication']);
+  ids.dep = dep;
   const stu = (key: string, group: number, prog: number, lvl: number, n: string) => mk(key, ['student'], { matricule: n, program_id: prog, level_id: lvl, group_id: group, academic_year_id: year });
   stu('stu1', ids.groupA, ids.prog, ids.l2, 'M0001'); stu('stu2', ids.groupA, ids.prog, ids.l2, 'M0002'); stu('stu3', ids.groupB, ids.prog2, ids.l3, 'M0003');
   run('INSERT INTO service_staff(service_id, user_id, is_lead) VALUES (?,?,1)', ids.svc, ids.officer);

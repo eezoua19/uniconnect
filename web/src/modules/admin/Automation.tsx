@@ -10,7 +10,7 @@ interface Meta {
   limits: { maxRecipients: number; maxRunsPerHour: number };
   system: { event: string; action: string }[];
 }
-const ROLE_LABEL: Record<string, string> = { student: 'Étudiants', teacher: 'Enseignants', officer: 'Scolarité', admin: 'Administrateurs' };
+const ROLE_LABEL: Record<string, string> = { student: 'Étudiants', teacher: 'Enseignants', secretary: 'Secrétariats', communication: 'Service communication', officer: 'Scolarité', admin: 'Administrateurs' };
 const OP_LABEL = { eq: 'est égal à', neq: 'est différent de', contains: 'contient' } as const;
 const PRIORITY_LABEL = { low: 'Secondaire', normal: 'Normale', high: 'Urgente' } as const;
 

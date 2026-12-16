@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-const ROLE_RANK: Record<string, number> = { student: 10, teacher: 20, officer: 30, admin: 40, superadmin: 50 };
+const ROLE_RANK: Record<string, number> = { student: 10, teacher: 20, secretary: 24, communication: 26, officer: 30, admin: 40, superadmin: 50 };
 
 export function loadPermissions(userId: number) {
   const roles = all<{ code: string }>(

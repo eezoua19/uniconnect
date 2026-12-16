@@ -13,7 +13,9 @@ const KINDS = ['academique', 'amphi', 'bibliotheque', 'restauration', 'administr
 router.get('/', requirePerm('map.read'), (_req, res) => {
   const setting = (k: string, d: string) => get<any>('SELECT value FROM settings WHERE key = ?', k)?.value ?? d;
   res.json({
-    plan: { width: Number(setting('map.width', '1000')), height: Number(setting('map.height', '640')), configured: setting('map.configured', 'false') === 'true', name: setting('institution.name', 'Campus') },
+    plan: { width: Number(setting('map.width', '1000')), height: Number(setting('map.height', '640')), configured: setting('map.configured', 'false') === 'true', name: setting('institution.name', 'Campus'),
+      // Carte affichée : Google Maps, centrée sur cette recherche (modifiable en Super administration)
+      google: setting('map.google_query', 'Université Jésuite d’Abidjan (CERAP), Abidjan') },
     buildings: all(`SELECT b.*, (SELECT COUNT(*) FROM reports r WHERE r.entity = 'map_building' AND r.entity_id = b.id AND r.status = 'open') AS open_reports FROM map_buildings b ORDER BY b.name`),
     locations: all('SELECT l.*, r.code AS room_code, r.capacity FROM map_locations l LEFT JOIN rooms r ON r.id = l.room_id ORDER BY l.name'),
     nodes: all('SELECT * FROM map_nodes'),

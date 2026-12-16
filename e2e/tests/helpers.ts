@@ -7,6 +7,8 @@ export const PASSWORD = 'UniConnect2026!';
 export const ACCOUNTS = {
   student: 'etudiant1@demo.uniconnect.ci',
   teacher: 'prof.diarra@demo.uniconnect.ci',
+  secretary: 'secretariat.gi@demo.uniconnect.ci',
+  communication: 'communication@demo.uniconnect.ci',
   officer: 'scolarite@demo.uniconnect.ci',
   admin: 'admin@demo.uniconnect.ci',
   superadmin: 'super.admin@demo.uniconnect.ci',

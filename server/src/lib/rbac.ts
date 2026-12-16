@@ -4,6 +4,8 @@
 export const ROLES = [
   { code: 'student', name: 'Étudiant', rank: 10, description: 'Accès aux services académiques et à la vie de campus' },
   { code: 'teacher', name: 'Enseignant', rank: 20, description: 'Publication pédagogique, devoirs, présences' },
+  { code: 'secretary', name: 'Secrétariat de département', rank: 24, description: 'Emplois du temps des filières de son département' },
+  { code: 'communication', name: 'Service communication', rank: 26, description: 'Annonces officielles et actualités du campus' },
   { code: 'officer', name: 'Responsable administratif', rank: 30, description: 'Gestion des services de son périmètre' },
   { code: 'admin', name: 'Administrateur', rank: 40, description: 'Opérations quotidiennes selon les permissions attribuées' },
   { code: 'superadmin', name: 'Super Administrateur', rank: 50, description: 'Gouvernance globale de la plateforme' },
@@ -67,7 +69,10 @@ const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assis
 export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   student: [...COMMON, 'learn.read', 'learn.submit', 'id.own', 'attendance.check_in', 'progress.own', 'opportunities.submit'],
   teacher: [...COMMON, 'learn.read', 'learn.publish', 'learn.grade', 'attendance.manage', 'opportunities.submit', 'events.organize'],
-  officer: [...COMMON, 'learn.read', 'campus.publish', 'campus.official', 'planning.manage', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish'],
+  // Emplois du temps : secrétariats de département (limités à leur département). Annonces officielles : service communication.
+  secretary: [...COMMON, 'planning.manage'],
+  communication: [...COMMON, 'campus.publish', 'campus.official', 'events.organize', 'stats.read'],
+  officer: [...COMMON, 'learn.read', 'campus.publish', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish'],
   admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate'],
   superadmin: PERMISSIONS.map((p) => p.code),
 };

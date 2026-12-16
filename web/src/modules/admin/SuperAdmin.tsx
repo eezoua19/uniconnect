@@ -117,7 +117,7 @@ function RolesModal({ user, run, onClose, onDone }: { user: any; run: any; onClo
   return (
     <Modal title={`Rôles de ${user.first_name} ${user.last_name}`} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={busy} disabled={!sel.length} onClick={go}>Appliquer</Button></>}>
       <div className="stack"><div className="alert warning small">Changer un rôle modifie immédiatement les accès de la personne. La promotion Super Administrateur est limitée en nombre, notifiée et auditée.</div>
-        {['student', 'teacher', 'officer', 'admin', 'superadmin'].map((r) => <label key={r} className="check"><input type="checkbox" checked={sel.includes(r)} onChange={(e) => setSel(e.target.checked ? [...sel, r] : sel.filter((x) => x !== r))} /> {roleLabel(r)}</label>)}</div>
+        {['student', 'teacher', 'secretary', 'communication', 'officer', 'admin', 'superadmin'].map((r) => <label key={r} className="check"><input type="checkbox" checked={sel.includes(r)} onChange={(e) => setSel(e.target.checked ? [...sel, r] : sel.filter((x) => x !== r))} /> {roleLabel(r)}</label>)}</div>
     </Modal>
   );
 }
