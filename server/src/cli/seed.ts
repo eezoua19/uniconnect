@@ -214,6 +214,8 @@ mkEntry(subjects[0], teacher1, rooms[0], grpA, 'EXAMEN', 55, 8, 2);
 // Les comptes enseignants sont SUSPENDUS : ils servent à afficher le nom, personne ne peut s'y connecter.
 // « Trait Sign » est lu comme « Traitement du signal » (abréviation du document, hypothèse à confirmer).
 const grpSirt = run('INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?,?)', prog2, l3, year, 'SIRT-L3').id;
+// Compte étudiant de démonstration inscrit en L3 SIRT, pour voir le vrai emploi du temps (personne fictive).
+user('etudiant13@demo.uniconnect.ci', 'Yannick', 'Kouadio', ['student'], { matricule: `SIRT${startYear}001`, program_id: prog2, level_id: l3, group_id: grpSirt, department_id: dep, academic_year_id: year });
 const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('À préciser','Salle à préciser','salle',40)").id;
 const sirtStaff = (key: string, first: string, last: string) =>
   user(`${key}@demo.uniconnect.ci`, first, last, ['teacher'], { department_id: dep, status: 'suspended' });
@@ -325,6 +327,6 @@ tx(seed);
 
 console.log(`\n✅ Jeu de démonstration prêt.`);
 console.log(`   Mot de passe commun : ${DEMO_PASSWORD}`);
-console.log(`   Comptes : super.admin@ / admin@ / scolarite@ / support@ / prof.diarra@ / prof.aka@ / etudiant1..12@  (@demo.uniconnect.ci)`);
+console.log(`   Comptes : super.admin@ / admin@ / scolarite@ / support@ / prof.diarra@ / prof.aka@ / etudiant1..13@  (@demo.uniconnect.ci)`);
 console.log(`   ⚠ Les comptes sensibles (superadmin/admin) devront configurer la double authentification à la première connexion.`);
 process.exit(0);
