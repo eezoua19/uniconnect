@@ -24,8 +24,11 @@ jobs:
       - run: npm audit --audit-level=high
 
   # Parcours principaux dans Firefox et WebKit (le moteur de Safari, donc de l'iPhone) : connexion, toutes les pages des rôles, communauté.
+  # À titre indicatif (choix de Lionel, 16/12/2026) : sous Firefox et WebKit, le moteur de rendu plante parfois en CI
+  # après une longue série de tests (chaque page passe seule). Un échec ici reste visible mais ne bloque pas la PR.
   browsers:
     runs-on: ubuntu-latest
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix: { engine: [firefox, webkit] }
