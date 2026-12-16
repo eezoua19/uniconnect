@@ -103,22 +103,24 @@ function Users() {
 
 function CreateUser({ run, onClose }: { run: (fn: () => Promise<any>, onOk?: (r: any) => void) => Promise<void>; onClose: () => void }) {
   const { can } = useAuth(); const qc = useQueryClient(); const toast = useToast();
-  const [f, setF] = useState({ email: '', first_name: '', last_name: '', role: 'teacher', password: '' });
+  const [f, setF] = useState({ email: '', first_name: '', last_name: '', role: 'teacher', password: '', department_id: '' });
+  const dir = useQuery({ queryKey: ['directory'], queryFn: () => api.get<any>('/campus/directory'), enabled: f.role === 'secretary' });
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const roles = ['student', 'teacher', ...(can('users.manage_admins') ? ['officer', 'admin'] : [])];
+  const roles = ['student', 'teacher', ...(can('users.manage_admins') ? ['secretary', 'communication', 'officer', 'admin'] : [])];
   const submit = async () => {
     setBusy(true); setErr({});
     try {
-      await run(() => api.post('/admin/users', { ...f, roles: [f.role] }), () => { toast('Compte créé. Transmettez le mot de passe temporaire par un canal sûr.', 'success'); qc.invalidateQueries({ queryKey: ['admin-users'] }); onClose(); });
+      await run(() => api.post('/admin/users', { ...f, department_id: f.role === 'secretary' && f.department_id ? Number(f.department_id) : undefined, roles: [f.role] }), () => { toast('Compte créé. Transmettez le mot de passe temporaire par un canal sûr.', 'success'); qc.invalidateQueries({ queryKey: ['admin-users'] }); onClose(); });
     } catch (e: any) { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); } finally { setBusy(false); }
   };
   return (
-    <Modal title="Créer un compte" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={busy} disabled={!f.email || !f.first_name || !f.last_name || f.password.length < 10} onClick={submit}>Créer</Button></>}>
+    <Modal title="Créer un compte" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={busy} disabled={!f.email || !f.first_name || !f.last_name || f.password.length < 10 || (f.role === 'secretary' && !f.department_id)} onClick={submit}>Créer</Button></>}>
       <div className="stack">
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Prénom" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /><TextField label="Nom" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></div>
         <TextField label="Adresse e-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} error={err.email} />
         <Field label="Rôle">{(id) => <select id={id} className="select" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{roles.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>}</Field>
+        {f.role === 'secretary' && <Field label="Département géré" hint="Le secrétariat ne gère que les emplois du temps de ce département.">{(id) => <select id={id} className="select" value={f.department_id} onChange={(e) => setF({ ...f, department_id: e.target.value })}><option value="">Choisir…</option>{(dir.data?.departments ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}</Field>}
         <TextField label="Mot de passe temporaire" type="text" autoComplete="off" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} hint="10 caractères minimum. Le Super Administrateur ne peut pas être créé ici." />
       </div>
     </Modal>

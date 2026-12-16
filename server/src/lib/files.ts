@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
 import { config } from '../config.ts';
-import { get, run } from '../db.ts';
+import { all, get, run } from '../db.ts';
 import type { AuthUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './http.ts';
 
@@ -24,7 +24,7 @@ const ALLOWED: Record<string, { mime: string; sig?: number[][] }> = {
   png: { mime: 'image/png', sig: [[0x89, 0x50, 0x4e, 0x47]] },
   jpg: { mime: 'image/jpeg', sig: [[0xff, 0xd8, 0xff]] },
   jpeg: { mime: 'image/jpeg', sig: [[0xff, 0xd8, 0xff]] },
-  webp: { mime: 'image/webp', sig: [[0x52, 0x49, 0x46, 0x46]] },
+  webp: { mime: 'image/webp', sig: [[0x52, 0x49, 0x46, 0x46]] },   // « RIFF », complété par « WEBP » aux octets 8 à 11 (voir registerUpload)
   txt: { mime: 'text/plain' },
   md: { mime: 'text/markdown' },
 };
@@ -48,22 +48,53 @@ export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope
   const ext = path.extname(file.originalname).slice(1).toLowerCase();
   const spec = ALLOWED[ext];
   const full = path.join(config.storageDir, file.filename);
-  const head = Buffer.alloc(8);
+  const head = Buffer.alloc(12);
   const fd = fs.openSync(full, 'r');
-  fs.readSync(fd, head, 0, 8, 0);
+  fs.readSync(fd, head, 0, 12, 0);
   fs.closeSync(fd);
-  const sigOk = !spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b));
+  // Un fichier RIFF peut aussi être du son (WAV) ou de la vidéo (AVI) : une image WebP porte « WEBP » juste après la taille
+  const sigOk = (!spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b))) && (ext !== 'webp' || head.subarray(8, 12).toString('latin1') === 'WEBP');
   if (!sigOk || (imagesOnly && !IMAGE_EXT.has(ext))) {
     fs.rmSync(full, { force: true });
     throw badRequest(imagesOnly ? 'Seules les images PNG, JPEG ou WebP sont acceptées' : 'Le contenu du fichier ne correspond pas à son extension');
   }
-  const sha = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+  const sha = sha256File(full);
   const safeName = path.basename(file.originalname).replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 150);
   const r = run(
     'INSERT INTO files(owner_id, scope, original_name, stored_name, mime, size, sha256) VALUES (?,?,?,?,?,?,?)',
     owner.id, scope, safeName, file.filename, spec.mime, file.size, sha,
   );
   return { id: r.id, name: safeName, mime: spec.mime, size: file.size };
+}
+
+/** Empreinte SHA-256 lue par blocs de 1 Mo : jamais le fichier entier (jusqu'à MAX_UPLOAD_MB) en mémoire d'un coup. */
+function sha256File(full: string) {
+  const hash = crypto.createHash('sha256');
+  const buf = Buffer.alloc(1024 * 1024);
+  const fd = fs.openSync(full, 'r');
+  try {
+    for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n));
+  } finally { fs.closeSync(fd); }
+  return hash.digest('hex');
+}
+
+/**
+ * Supprime les fichiers téléversés mais jamais rattachés (formulaire abandonné) depuis plus de `hours` heures :
+ * sans cela, chaque envoi interrompu laisse un fichier sur le disque pour toujours. Retourne le nombre de fichiers supprimés.
+ */
+export function purgeOrphanFiles(nowMs = Date.now(), hours = 48) {
+  const before = new Date(nowMs - hours * 3600_000).toISOString();
+  const orphans = all<{ id: number; stored_name: string }>(
+    'SELECT id, stored_name FROM files WHERE scope_id IS NULL AND deleted_at IS NULL AND created_at < ?', before,
+  );
+  let removed = 0;
+  for (const f of orphans) {
+    // la ligne d'abord : si une autre table y fait encore référence (clé étrangère), on n'efface rien
+    try { run('DELETE FROM files WHERE id = ?', f.id); } catch { continue; }
+    fs.rmSync(filePath(f), { force: true });
+    removed++;
+  }
+  return removed;
 }
 
 /** Rattache un fichier téléversé à l'entité métier ; seul son propriétaire peut le faire. */

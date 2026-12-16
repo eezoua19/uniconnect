@@ -196,6 +196,7 @@ function EntryForm({ entry, onClose }: { entry: any | null; onClose: () => void 
   return (
     <Modal title={entry ? 'Modifier le créneau' : 'Nouveau créneau'} wide onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Fermer</Button><Button variant="primary" loading={save.isPending} disabled={!complete || !!check?.conflicts.length} onClick={() => save.mutate()}>Enregistrer</Button></>}>
       <div className="stack">
+        {refs.data?.department && <div className="alert info small">Secrétariat du {refs.data.department.name} : seuls les groupes et matières de ce département sont proposés.</div>}
         {check?.conflicts.length ? <div className="alert error" role="alert"><div><strong>Conflit détecté</strong>{check.conflicts.map((c: any) => <div key={c.id} className="small">Même {c.conflict_on} : {c.kind} {c.subject_name} — {fmtDateTime(c.starts_at)} ({c.room_code}, {c.teacher_name}, {c.group_name})</div>)}</div></div> : check ? <div className="alert success">Aucun conflit de salle, d’enseignant ou de groupe.</div> : null}
         {check?.capacityWarning && <div className="alert warning">{check.capacityWarning}</div>}
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>

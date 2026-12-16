@@ -13,7 +13,7 @@ import { Onboarding } from './Onboarding';
 import { useOnline, getQueue, flushQueue } from '../lib/offline';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncPush } from '../lib/push';
-import { BrandMark } from '../components/Brand';
+import { BrandMark, DemoBadge } from '../components/Brand';
 
 interface NavItem { to: string; label: string; icon: keyof typeof I; perm?: string; end?: boolean }
 
@@ -31,6 +31,10 @@ const NAV: { title: string; items: NavItem[] }[] = [
     { to: '/groupes', label: 'Groupes de travail', icon: 'users', perm: 'groups.use' },
   ] },
   { title: 'Communauté', items: [
+    { to: '/communaute/fil', label: 'Fil du campus', icon: 'list', perm: 'social.use' },
+    { to: '/communaute', label: 'Camarades', icon: 'users', perm: 'social.use' },
+    { to: '/communaute/clubs', label: 'Clubs', icon: 'star', perm: 'social.use' },
+    { to: '/communaute/entraide', label: 'Entraide', icon: 'lifebuoy', perm: 'social.use' },
     { to: '/chat', label: 'Messagerie', icon: 'chat', perm: 'chat.use' },
     { to: '/campus', label: 'Campus', icon: 'megaphone', perm: 'campus.read' },
     { to: '/evenements', label: 'Événements', icon: 'ticket', perm: 'events.read' },
@@ -163,7 +167,8 @@ export function Shell() {
 
   // Barre d'accès rapide sur téléphone : les quatre pages les plus utiles pour ce rôle, puis « Menu »
   const tabItems = useMemo(() => TABS.filter((t) => !t.perm || can(t.perm)).slice(0, 4), [can]);
-  const groups = useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length), [can]);
+  const isStudent = !!me?.roles.includes('student');
+  const groups = useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)).map((i) => (i.to === '/communaute' && !isStudent ? { ...i, label: 'Annuaire' } : i)) })).filter((g) => g.items.length), [can, isStudent]);
 
   return (
     <div className="app">
@@ -185,7 +190,7 @@ export function Shell() {
                   {g.items.map((it) => {
                     const Icon = I[it.icon];
                     return (
-                      <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                      <NavLink key={it.to} to={it.to} end={it.end ?? ['/presence', '/admin', '/communaute'].includes(it.to)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                         <Icon /> {it.label}
                         {it.to === '/chat' && !!chatUnread.data && <span className="nav-count" key={chatUnread.data}>{chatUnread.data}</span>}
                       </NavLink>
@@ -214,6 +219,7 @@ export function Shell() {
           <Button variant="ghost" icon className="menu-btn" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><I.menu /></Button>
           <button className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Rechercher cours, annonces, personnes… Ctrl K"><I.search size={16} /><span>Rechercher cours, annonces, personnes…</span><span className="kbd">Ctrl K</span></button>
           <div className="grow" />
+          <DemoBadge />
           <Button variant="ghost" icon className="theme-btn" aria-label={dark ? 'Thème clair' : 'Thème sombre'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTheme(dark ? 'light' : 'dark', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }}><span className="theme-icon" key={dark ? 'sun' : 'moon'}>{dark ? <I.sun /> : <I.moon />}</span></Button>
           <NotificationBell count={unread.data?.unread ?? 0} />
           <ProfileMenu onLogout={async () => {
@@ -222,7 +228,7 @@ export function Shell() {
               try { if (navigator.onLine) await flushQueue(); } catch { /* réseau instable : on demande confirmation ci-dessous */ }
               if (getQueue().length && !confirm('Des modifications faites hors connexion ne sont pas encore synchronisées. Se déconnecter les supprimera définitivement. Continuer ?')) return;
             }
-            await logout(); nav('/connexion', { replace: true });
+            try { await logout(); } finally { nav('/connexion', { replace: true }); }
           }} />
         </header>
         <main id="contenu" ref={mainRef} className="page page-enter" key={loc.pathname} tabIndex={-1}><ErrorBoundary><Suspense fallback={<ListSkeleton rows={4} />}><Outlet /></Suspense></ErrorBoundary></main>
@@ -238,7 +244,7 @@ export function Shell() {
   );
 }
 
-export const roleLabel = (r?: string) => ({ student: 'Étudiant', teacher: 'Enseignant', officer: 'Responsable administratif', admin: 'Administrateur', superadmin: 'Super administrateur' } as Record<string, string>)[r ?? ''] ?? '';
+export const roleLabel = (r?: string) => ({ student: 'Étudiant', teacher: 'Enseignant', secretary: 'Secrétariat de département', communication: 'Service communication', officer: 'Responsable administratif', admin: 'Administrateur', superadmin: 'Super administrateur' } as Record<string, string>)[r ?? ''] ?? '';
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, fn: () => void) {
   useEffect(() => {

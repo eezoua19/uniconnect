@@ -2,10 +2,12 @@ import { test, expect } from '@playwright/test';
 import { ACCOUNTS, apiLogin, expectHealthy, trackErrors } from './helpers';
 
 // Parcours strict de TOUTES les pages de chaque rôle : chargement direct (comme un rechargement du navigateur) puis navigation interne.
-const COMMON = ['/', '/learn', '/learn/devoirs', '/trouve', '/campus', '/chat', '/planning', '/groupes', '/assistant', '/carte', '/carte-etudiant', '/presence', '/progression', '/evenements', '/opportunites', '/support', '/support/nouveau', '/profil', '/hors-ligne'];
+const COMMON = ['/', '/learn', '/learn/devoirs', '/trouve', '/campus', '/chat', '/planning', '/groupes', '/assistant', '/carte', '/carte-etudiant', '/presence', '/progression', '/evenements', '/opportunites', '/support', '/support/nouveau', '/profil', '/hors-ligne', '/communaute', '/communaute/fil', '/communaute/clubs', '/communaute/entraide'];
 const BY_ROLE: Record<keyof typeof ACCOUNTS, string[]> = {
   student: COMMON,
   teacher: ['/', '/learn', '/planning', '/presence/enseignant', '/groupes', '/assistant', '/campus', '/support', '/profil'],
+  secretary: ['/', '/planning', '/campus', '/carte', '/assistant', '/profil'],
+  communication: ['/', '/campus', '/evenements', '/communaute/fil', '/assistant', '/profil'],
   officer: ['/', '/admin/gestion', '/support', '/campus', '/evenements', '/planning', '/assistant', '/profil'],
   admin: ['/', '/admin', '/admin/gestion', '/campus', '/opportunites', '/evenements', '/planning', '/assistant', '/profil'],
   superadmin: ['/', '/super', '/admin', '/carte', '/assistant', '/profil'],

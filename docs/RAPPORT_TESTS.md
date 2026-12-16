@@ -6,7 +6,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 
 | Contrôle | Résultat |
 |---|---|
-| `npm test` | **376 tests : 367 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
+| `npm test` | **409 tests : 400 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
 | `npm run typecheck` (serveur, tests inclus + interface) | **0 erreur** |
 | `npm run build` (interface) | réussi — bundle principal 405 kB (**126 kB gzip**), modules chargés à la demande |
 | `node scripts/check-contrast.mjs` | **18 paires de couleurs sur 18 ≥ 4,5:1** (WCAG AA) |
@@ -35,7 +35,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 | `seed.test.ts` | 2 | jeu de démonstration réexécutable avec un compte réel présent ; refus en production |
 | `test-perf/perf.test.ts` | 9 | latences sous charge, débit, écritures concurrentes, courses sur renvoi simultané, plans d'exécution (index) |
 
-### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 114 tests, ≈ 15 min
+### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 128 tests, ≈ 7 min
 
 Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'application compilée, branchée sur une **base temporaire neuve** avec les données de démonstration (`e2e/start-server.mjs`, port 4101 ; jamais votre base). Aucune relance automatique : un test intermittent apparaît comme un échec.
 
@@ -61,7 +61,7 @@ Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'appl
 
 **Résultat de la dernière exécution complète** : 286 tests serveur + 9 de performance (seuls) + 44 tests Chrome : tout passe ; `npm audit` : 0 vulnérabilité ; contrastes 18/18. **Intermittence constatée** : lors d'une exécution précédente, 2 tests sur 44 (réactions d'Uni aux devoirs) ont échoué pendant que la machine était chargée par d'autres processus ; relancés seuls, puis en suite complète, ils passent. Cause non identifiée avec certitude (probablement des délais d'attente trop justes sous charge) : à surveiller, aucune relance automatique n'est configurée pour ne pas la masquer. Défaut réel trouvé et corrigé pendant cette vérification : la restauration d'une sauvegarde ouvrait le fichier avant de vérifier son empreinte SHA-256.
 
-**Limites** : un seul navigateur (Chrome) ; ces tests **n'appellent pas Gemini** ; l'accessibilité automatique ne couvre qu'une partie des défauts et ne remplace pas un test au lecteur d'écran ; la CI qui les lancerait n'a jamais été exécutée.
+**Limites** : un seul navigateur (Chrome) ; ces tests **n'appellent pas Gemini** ; l'accessibilité automatique ne couvre qu'une partie des défauts et ne remplace pas un test au lecteur d'écran ; ils sont exécutés par la CI GitHub à chaque pull request depuis le 16/12/2026.
 
 ### Types de tests demandés (partie 20)
 
@@ -209,3 +209,14 @@ npm run test:perf -w server       # performance seule (ne rien lancer d'autre en
 cd server && node --test test/auth.test.ts      # un fichier
 npm run typecheck && npm run build
 ```
+
+## Qualité continue (16/12/2026)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Analyse statique | `npm run lint` | 0 erreur, 52 avertissements (variables inutilisées, dépendances de hooks) à résorber progressivement |
+| Tests unitaires de l'interface | `npm test -w web` | 21/21 (liens sûrs, paramètres de requête, contrastes de la couleur principale, onglets, barre de progression, états vides) |
+| Couverture serveur | `npm run test:coverage -w server` | 91,2 % des lignes, 80,8 % des branches, 84,4 % des fonctions |
+| Firefox et WebKit (Safari) | job CI `browsers` | connexion, parcours de toutes les pages des rôles, tableau de bord, communauté |
+| Image Docker | job CI `docker` | construction puis démarrage, sonde `/api/health` |
+

@@ -44,13 +44,13 @@ router.get('/users/:id', requirePerm('users.read'), (req, res) => {
 function assertCanManage(actor, targetRoles: string[]) {
   // On ne gère que des comptes de rang strictement inférieur au sien
   if (roleRank(targetRoles) >= roleRank(actor.roles) && !actor.roles.includes('superadmin')) throw forbidden('Vous ne pouvez pas gérer un compte de rang égal ou supérieur');
-  if (targetRoles.some((r) => r === 'admin' || r === 'officer' || r === 'superadmin') && !can(actor, 'users.manage_admins')) throw forbidden('La gestion des comptes administratifs est réservée');
+  if (targetRoles.some((r) => ['admin', 'officer', 'secretary', 'communication', 'superadmin'].includes(r)) && !can(actor, 'users.manage_admins')) throw forbidden('La gestion des comptes administratifs est réservée');
 }
 
 const createUserSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(160),
   first_name: text(1, 80), last_name: text(1, 80),
-  roles: z.array(z.enum(['student', 'teacher', 'officer', 'admin'])).min(1),
+  roles: z.array(z.enum(['student', 'teacher', 'secretary', 'communication', 'officer', 'admin'])).min(1),
   matricule: optText(20), program_id: optId, level_id: optId, group_id: optId, department_id: optId,
   password: z.string().min(10).max(200),
 });
@@ -60,6 +60,7 @@ router.post('/users', requirePerm('users.manage'), requireRecentReauth, (req, re
   const b = parse(createUserSchema, req.body);
   assertCanManage(req.user!, b.roles);
   if (b.roles.includes('admin') && !can(req.user!, 'users.manage_admins')) throw forbidden('Création d’administrateur non autorisée');
+  if (b.roles.includes('secretary') && (!b.department_id || !get('SELECT 1 FROM departments WHERE id = ?', b.department_id))) throw badRequest('Un secrétariat doit être rattaché à un département', { department_id: 'obligatoire' });
   const issues = passwordIssues(b.password);
   if (issues.length) throw badRequest(`Mot de passe temporaire trop faible : ${issues.join(', ')}`);
   if (get('SELECT 1 FROM users WHERE email = ?', b.email)) throw conflict('Cette adresse est déjà utilisée', { email: 'déjà utilisée' });

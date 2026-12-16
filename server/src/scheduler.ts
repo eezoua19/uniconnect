@@ -6,6 +6,7 @@ import { notify, audienceStudents, sendDigests } from './lib/notify.ts';
 import { flushMail } from './lib/mailer.ts';
 import { config } from './config.ts';
 import { createBackup } from './lib/backup.ts';
+import { purgeOrphanFiles } from './lib/files.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -23,6 +24,7 @@ export function purgeExpired(nowMs = Date.now()) {
     loginHistory: run('DELETE FROM login_history WHERE created_at < ?', before(r.loginHistory)).changes,
     notifications: run('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < ?', before(r.readNotifications)).changes,
     mail: run("DELETE FROM mail_outbox WHERE status IN ('sent','failed') AND created_at < ?", before(r.mail)).changes,
+    orphanFiles: purgeOrphanFiles(nowMs),
   };
 }
 

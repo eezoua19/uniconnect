@@ -61,7 +61,7 @@ router.put('/users/:id/roles', requirePerm('users.manage_admins'), requireRecent
   const uid = Number(req.params.id);
   const u = get<any>('SELECT * FROM users WHERE id = ?', uid);
   if (!u) throw notFound('Utilisateur');
-  const { roles } = parse(z.object({ roles: z.array(z.enum(['student', 'teacher', 'officer', 'admin', 'superadmin'])).min(1) }), req.body);
+  const { roles } = parse(z.object({ roles: z.array(z.enum(['student', 'teacher', 'secretary', 'communication', 'officer', 'admin', 'superadmin'])).min(1) }), req.body);
   const before = loadPermissions(uid).roles;
   const wasSuper = before.includes('superadmin');
   const willSuper = roles.includes('superadmin');

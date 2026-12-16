@@ -379,6 +379,27 @@
 | POST | `/api/automation/rules/:id/preview` | perm: `automation.manage` |  |
 | GET | `/api/automation/runs` | perm: `automation.manage` |  |
 
+## social
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/social/people` | perm: `social.use` |  |
+| GET | `/api/social/people-filters` | perm: `social.use` |  |
+| GET | `/api/social/people/:id` | perm: `social.use` |  |
+| PATCH | `/api/social/me` | perm: `social.use` |  |
+| GET | `/api/social/clubs` | perm: `social.use` |  |
+| GET | `/api/social/clubs/:id` | perm: `social.use` |  |
+| POST | `/api/social/clubs` | perm: `social.use` |  |
+| PATCH | `/api/social/clubs/:id` | perm: `social.use` |  |
+| DELETE | `/api/social/clubs/:id` | perm: `social.use` |  |
+| POST | `/api/social/clubs/:id/join` | perm: `social.use` |  |
+| POST | `/api/social/clubs/:id/leave` | perm: `social.use` |  |
+| POST | `/api/social/clubs/:id/members/:userId/role` | perm: `social.use` |  |
+| GET | `/api/social/help` | perm: `social.use` |  |
+| POST | `/api/social/help` | perm: `social.use` |  |
+| POST | `/api/social/help/:id/close` | perm: `social.use` |  |
+| GET | `/api/social/feed` | perm: `social.use` |  |
+
 ## site
 
 | Méthode | Chemin | Accès | Remarques |
@@ -388,4 +409,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**236 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**252 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

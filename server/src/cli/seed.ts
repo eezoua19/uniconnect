@@ -24,7 +24,7 @@ const dateOnly = (n: number) => daysFromNow(n).slice(0, 10);
 function roleId(code: string) { return get<any>('SELECT id FROM roles WHERE code = ?', code).id; }
 function addRole(userId: number, code: string) { run('INSERT OR IGNORE INTO user_roles(user_id, role_id) VALUES (?,?)', userId, roleId(code)); }
 
-let created = { users: 0 };
+const created = { users: 0 };
 function user(email: string, first: string, last: string, roles: string[], extra: Record<string, any> = {}) {
   const existing = get<any>('SELECT id FROM users WHERE email = ?', email);
   if (existing) { for (const r of roles) addRole(existing.id, r); return existing.id as number; }
@@ -40,7 +40,7 @@ console.log('Nettoyage des données de démonstration…');
 tx(() => {
   // 1) Contenu qui référence les utilisateurs ou l'organisation : supprimé en premier
   // workgroups.course_id référence courses sans CASCADE : supprimé avant courses
-  const contentTables = ['task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
+  const contentTables = ['help_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
     'attendance_records', 'attendance_sessions', 'official_results', 'goals', 'submissions', 'assignments', 'course_resources', 'courses',
     'messages', 'conversation_members', 'conversations', 'user_blocks', 'ticket_events', 'ticket_messages', 'tickets', 'service_staff',
     'event_registrations', 'events', 'opportunity_alerts', 'opportunities', 'lost_item_events', 'lost_items', 'reports',
@@ -132,6 +132,9 @@ const superadmin = user('super.admin@demo.uniconnect.ci', 'Awa', 'Koné', ['supe
 const admin = user('admin@demo.uniconnect.ci', 'Serge', 'Brou', ['admin']);
 const officer = user('scolarite@demo.uniconnect.ci', 'Mariam', 'Touré', ['officer'], { department_id: dep });
 const support = user('support@demo.uniconnect.ci', 'Yao', 'Kouassi', ['officer'], { department_id: dep });
+// Annonces officielles : service communication. Emplois du temps : secrétariat de chaque département (ici, Génie Informatique).
+const comms = user('communication@demo.uniconnect.ci', 'Nadège', 'Ehui', ['communication']);
+const secretariat = user('secretariat.gi@demo.uniconnect.ci', 'Estelle', 'Amani', ['secretary'], { department_id: dep });
 const teacher1 = user('prof.diarra@demo.uniconnect.ci', 'Ibrahim', 'Diarra', ['teacher'], { department_id: dep });
 const teacher2 = user('prof.aka@demo.uniconnect.ci', 'Céline', 'Aka', ['teacher'], { department_id: dep });
 
@@ -187,18 +190,18 @@ run("INSERT INTO official_results(student_id, subject_id, semester_id, grade, pu
 
 console.log('UniCampus : annonces, calendrier…');
 run("INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, publish_at) VALUES (?,?,?,'communique',1,1,?,?)",
-  `[Démo] Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', officer, daysFromNow(-3));
+  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', comms, daysFromNow(-3));
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at, target_program_id, target_level_id) VALUES (?,?,?,'examen',1,?,?,?,?)",
-  '[Démo] Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', officer, daysFromNow(-1), prog, l2);
+  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', comms, daysFromNow(-1), prog, l2);
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at) VALUES (?,?,?,'actualite',0,?,?)",
-  '[Démo] Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
+  'Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Examens Semestre 1', 'examen', `${startYear + 1}-01-20`, `${startYear + 1}-01-31`, officer);
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Vacances de fin d’année', 'vacances', `${startYear}-12-20`, `${startYear + 1}-01-04`, officer);
 
 console.log('UniPlanning : emploi du temps…');
 const mkEntry = (subj: number, teach: number, room: number, grp: number, kind: string, day: number, h: number, dur: number) =>
   run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, created_by) VALUES (?,?,?,?,?,?,?,?,?)",
-    subj, teach, room, grp, sem1, kind, daysFromNow(day, h), daysFromNow(day, h + dur), officer);
+    subj, teach, room, grp, sem1, kind, daysFromNow(day, h), daysFromNow(day, h + dur), secretariat);
 mkEntry(subjects[0], teacher1, rooms[0], grpA, 'CM', 1, 8, 2);
 mkEntry(subjects[1], teacher2, rooms[3], grpA, 'TP', 1, 10, 2);
 mkEntry(subjects[2], teacher1, rooms[1], grpA, 'TD', 2, 14, 2);
@@ -215,7 +218,7 @@ mkEntry(subjects[0], teacher1, rooms[0], grpA, 'EXAMEN', 55, 8, 2);
 // « Trait Sign » est lu comme « Traitement du signal » (abréviation du document, hypothèse à confirmer).
 const grpSirt = run('INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?,?)', prog2, l3, year, 'SIRT-L3').id;
 // Compte étudiant de démonstration inscrit en L3 SIRT, pour voir le vrai emploi du temps (personne fictive).
-user('etudiant13@demo.uniconnect.ci', 'Yannick', 'Kouadio', ['student'], { matricule: `SIRT${startYear}001`, program_id: prog2, level_id: l3, group_id: grpSirt, department_id: dep, academic_year_id: year });
+const yannick = user('etudiant13@demo.uniconnect.ci', 'Yannick', 'Kouadio', ['student'], { matricule: `SIRT${startYear}001`, program_id: prog2, level_id: l3, group_id: grpSirt, department_id: dep, academic_year_id: year });
 const roomTbd = run("INSERT INTO rooms(code, name, kind, capacity) VALUES ('À préciser','Salle à préciser','salle',40)").id;
 const sirtStaff = (key: string, first: string, last: string) =>
   user(`${key}@demo.uniconnect.ci`, first, last, ['teacher'], { department_id: dep, status: 'suspended' });
@@ -230,7 +233,7 @@ const sirtSubj = Object.fromEntries(([
 ] as const).map(([c, n]) => [c, run('INSERT INTO subjects(code, name, program_id, level_id, semester, credits) VALUES (?,?,?,?,?,NULL)', `SIRT-L3-${c}`, n, prog2, l3, 'Semestre 1').id]));
 const sirt = (c: string, teach: number, kind: string, day: string, from: string, to: string, note: string | null = null) =>
   run("INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, semester_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, officer); // Abidjan = UTC
+    sirtSubj[c], teach, roomTbd, grpSirt, sem1, kind, `2026-12-${day}T${from}:00.000Z`, `2026-12-${day}T${to}:00.000Z`, note, secretariat); // Abidjan = UTC
 sirt('PME', tDembele, 'CM', '14', '08:00', '09:50');
 sirt('PME', tDembele, 'CM', '14', '10:20', '12:10');
 sirt('PT4', tOuloby, 'TD', '14', '14:00', '16:00');
@@ -264,7 +267,7 @@ taskDefs.forEach(([title, status, assignee], i) => run('INSERT INTO tasks(projec
 run("INSERT INTO workgroup_activity(group_id, actor_id, action) VALUES (?,?, 'Groupe créé')", wg, alice);
 
 console.log('UniMap…');
-run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+run("INSERT INTO settings(key, value) VALUES ('institution.name','Université Jésuite d’Abidjan (UJA) — CERAP'),('institution.short','UJA'),('legal.publisher','Jeune Riche'),('legal.notice','UniConnect est un projet étudiant réalisé par Jeune Riche, étudiants en informatique. Ce n’est pas un service officiel de l’Université Jésuite d’Abidjan (UJA) – CERAP, qui n’en est ni l’éditeur ni le responsable.'),('map.width','1000'),('map.height','640'),('map.configured','true'),('map.metres_per_unit','0.5'),('demo.mode','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
 // Éditeur : le projet étudiant « Jeune Riche » (et non l'UJA). Les coordonnées de l'UJA restent dans le service « Secrétariat universitaire » (UniSupport),
 // pas dans les informations légales : adresse, e-mail, téléphone, représentant et hébergeur de l'éditeur restent à renseigner.
 run("DELETE FROM settings WHERE key IN ('legal.address','legal.email','legal.phone')");
@@ -294,16 +297,42 @@ students.slice(0, 7).forEach((sid, i) => run("INSERT INTO attendance_records(ses
 
 console.log('UniEvents…');
 const ev = run("INSERT INTO events(title, description, kind, location, starts_at, ends_at, capacity, registration_deadline, organizer_id) VALUES (?,?,?,?,?,?,?,?,?)",
-  '[Démo] Hackathon 2026', 'Événement de démonstration. Un week-end pour concevoir une innovation numérique en équipe. Mentors, lots à gagner et networking.', 'concours', 'Amphithéâtre A (démo)', daysFromNow(14, 9), daysFromNow(15, 18), 100, daysFromNow(12, 23, 59), admin).id;
+  'Hackathon 2026', 'Événement de démonstration. Un week-end pour concevoir une innovation numérique en équipe. Mentors, lots à gagner et networking.', 'concours', 'Amphithéâtre A', daysFromNow(14, 9), daysFromNow(15, 18), 100, daysFromNow(12, 23, 59), admin).id;
 run("INSERT INTO events(title, description, kind, location, starts_at, ends_at, organizer_id) VALUES (?,?,?,?,?,?,?)",
-  '[Démo] Conférence : carrières en cybersécurité', 'Événement de démonstration. Rencontre avec des professionnels du secteur.', 'conference', 'Amphithéâtre A', daysFromNow(6, 14), daysFromNow(6, 16), teacher2);
+  'Conférence : carrières en cybersécurité', 'Événement de démonstration. Rencontre avec des professionnels du secteur.', 'conference', 'Amphithéâtre A', daysFromNow(6, 14), daysFromNow(6, 16), teacher2);
 run("INSERT INTO event_registrations(event_id, user_id, ticket_code) VALUES (?,?,?)", ev, alice, `EV${ev}-DEMO01`);
 
 console.log('UniOpportunités…');
 run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, url, status, submitted_by, reviewed_by, reviewed_at) VALUES ('stage',?,?,?,?,?,?, 'approved',?,?,?)",
-  '[Démo] Stage développeur full-stack (3 mois)', 'Entreprise fictive (démo)', 'Offre de démonstration. Participation au développement d’une application de gestion.', 'Étudiants L3/M1 en informatique.', dateOnly(30), null, officer, officer, now());
+  'Stage développeur full-stack (3 mois)', 'Entreprise fictive (démo)', 'Offre de démonstration. Participation au développement d’une application de gestion.', 'Étudiants L3/M1 en informatique.', dateOnly(30), null, officer, officer, now());
 run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, status, submitted_by) VALUES ('bourse',?,?,?,?,?, 'pending',?)",
-  '[Démo] Bourse d’excellence numérique', 'Organisme fictif (démo)', 'Offre de démonstration. Bourse destinée aux meilleurs étudiants en informatique.', 'Moyenne ≥ 14/20.', dateOnly(45), teacher1);
+  'Bourse d’excellence numérique', 'Organisme fictif (démo)', 'Offre de démonstration. Bourse destinée aux meilleurs étudiants en informatique.', 'Moyenne ≥ 14/20.', dateOnly(45), teacher1);
+
+console.log('UniCommunauté : profils, clubs, entraide (exemples)…');
+// Profils publics de démonstration : accroche et compétences (personnes fictives)
+const profiles: [number, string, string[]][] = [
+  [alice, 'Passionné de développement web, je cherche un binôme pour le hackathon', ['React', 'JavaScript', 'Figma']],
+  [students[1], 'Bases de données et data, toujours partante pour réviser à plusieurs', ['SQL', 'Python', 'Excel']],
+  [students[2], 'Réseaux et sécurité', ['Linux', 'Cisco', 'Wireshark']],
+  [students[3], 'Design et communication du club tech', ['Canva', 'UI/UX', 'Rédaction']],
+  [students[7], 'L3, je peux aider en algorithmique', ['Algorithmique', 'C', 'Java']],
+  [yannick, 'L3 SIRT, téléphonie IP et réseaux mobiles', ['VoIP', 'Réseaux mobiles', 'Asterisk']],
+];
+for (const [id, headline, skills] of profiles) run('UPDATE users SET headline = ?, skills = ? WHERE id = ?', headline, JSON.stringify(skills), id);
+const club = (name: string, category: string, description: string, contact: string, lead: number, members: number[]) => {
+  const c = run('INSERT INTO clubs(name, category, description, contact, created_by) VALUES (?,?,?,?,?)', name, category, description, contact, lead).id;
+  run("INSERT INTO club_members(club_id, user_id, role) VALUES (?,?, 'lead')", c, lead);
+  for (const m of members) run("INSERT INTO club_members(club_id, user_id, role) VALUES (?,?, 'member')", c, m);
+  return c;
+};
+club('Club Tech CERAP', 'tech', 'Exemple de club : ateliers de code, préparation des hackathons et entraide sur les projets tuteurés. Ouvert à toutes les filières.', 'Exemple : jeudi 17 h', alice, [students[1], students[2], students[3], yannick]);
+club('Club Entrepreneuriat', 'entrepreneuriat', 'Exemple de club : rencontres avec des entrepreneurs, montage de projets et préparation aux Journées des PME.', 'Exemple : un samedi sur deux', students[3], [alice, students[7]]);
+club('Club Sport et Bien-être', 'sport', 'Exemple de club : football, basket et course à pied entre étudiants, tous niveaux.', 'Exemple : mercredi 16 h', students[2], [students[4], students[5]]);
+const help = (u: number, kind: string, topic: string, details: string) => run('INSERT INTO help_posts(user_id, kind, topic, details) VALUES (?,?,?,?)', u, kind, topic, details);
+help(students[1], 'need', 'Graphes : algorithme de Dijkstra', 'Exemple : je bloque sur la preuve et l’implémentation, une heure à la bibliothèque ?');
+help(students[7], 'offer', 'Algorithmique et C', 'Exemple : je peux aider les L1 et L2 le mardi après les cours.');
+help(yannick, 'offer', 'Téléphonie IP (Asterisk)', 'Exemple : je montre comment monter un petit serveur VoIP pour le projet.');
+help(students[4], 'need', 'Anglais technique', 'Exemple : je cherche quelqu’un pour pratiquer l’oral avant l’examen.');
 
 console.log('UniSupport…');
 const svcScol = run("INSERT INTO services(code, name, description, hours, sla_hours) VALUES ('SCOL','Secrétariat universitaire','Inscriptions, attestations, relevés de notes. CERAP / UJA, 15 avenue Jean Mermoz, Cocody, 08 BP 2088 Abidjan 08 · secretariat.universitaire@cerap-inades.org · (+225) 27 22 40 47 20 · WhatsApp (+225) 07 09 26 67 66.','Horaires à confirmer auprès du secrétariat',48)").id;

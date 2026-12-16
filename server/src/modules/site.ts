@@ -21,7 +21,7 @@ const siteUrl = () => config.publicUrl.replace(/\/+$/, '');
 // ─────────────────────────── Pages publiques (référencement) ───────────────────────────
 interface PageMeta { path: string; title: string; description: string; index: boolean; sitemap: boolean }
 export const PUBLIC_PAGES: PageMeta[] = [
-  { path: '/', title: 'UniConnect | La plateforme numérique de votre université', description: 'Cours, emploi du temps, messagerie, présences, démarches et assistant : tout le quotidien universitaire au même endroit, sur ordinateur et téléphone.', index: true, sitemap: true },
+  { path: '/', title: 'UniConnect | L’appli des étudiants de l’UJA – CERAP', description: 'Emploi du temps, cours, messagerie, événements et entraide : l’appli qui connecte les étudiants de l’Université Jésuite d’Abidjan (CERAP). Projet étudiant de Jeune Riche, non officiel.', index: true, sitemap: true },
   { path: '/connexion', title: 'Connexion | UniConnect', description: 'Connectez-vous à votre espace UniConnect pour retrouver vos cours, votre emploi du temps et vos messages.', index: true, sitemap: true },
   { path: '/inscription', title: 'Créer un compte étudiant | UniConnect', description: 'Étudiants : créez votre compte UniConnect avec votre matricule et confirmez votre adresse e-mail par un code à 6 chiffres.', index: true, sitemap: true },
   { path: '/mot-de-passe-oublie', title: 'Mot de passe oublié | UniConnect', description: 'Recevez par e-mail un code à 6 chiffres pour choisir un nouveau mot de passe.', index: false, sitemap: false },
@@ -114,7 +114,8 @@ router.get('/legal', (_req, res) => {
 /** Couleur principale de l'établissement (publique : la page de connexion l'applique aussi). Vide = couleur d'origine. */
 router.get('/theme', (_req, res) => {
   const v = setting('brand.accent');
-  res.json({ accent: v && !accentProblem(v) ? v : null });
+  // demo : la base contient des contenus de démonstration (activé par le seed, désactivable en Super administration).
+  res.json({ accent: v && !accentProblem(v) ? v : null, demo: setting('demo.mode') === 'true' });
 });
 export function validateAccent(value: string) {
   if (value === '') return;
@@ -124,7 +125,7 @@ export function validateAccent(value: string) {
 
 // ─────────────────────────── Mesure d'audience sans donnée personnelle ───────────────────────────
 // Ne compte que des pages vues, par jour et par section. Le navigateur n'appelle cette route qu'après consentement.
-const SECTIONS = new Set(['', 'connexion', 'inscription', 'mot-de-passe-oublie', 'confidentialite', 'conditions', 'cookies', 'learn', 'trouve', 'campus', 'chat', 'planning', 'groupes', 'assistant', 'carte', 'carte-etudiant', 'presence', 'progression', 'evenements', 'opportunites', 'support', 'profil', 'hors-ligne', 'admin', 'super']);
+const SECTIONS = new Set(['', 'connexion', 'inscription', 'mot-de-passe-oublie', 'confidentialite', 'conditions', 'cookies', 'learn', 'trouve', 'campus', 'chat', 'planning', 'groupes', 'assistant', 'carte', 'carte-etudiant', 'presence', 'progression', 'evenements', 'opportunites', 'support', 'profil', 'hors-ligne', 'admin', 'super', 'communaute']);
 const SPA_ONLY = new Set(['confirmer-email', 'reinitialiser', 'mfa', 'verifier']);
 /** Vrai si la première section de l'adresse correspond à une page de l'application (sinon le serveur répond 404 avec la page « introuvable »). */
 export function isKnownPage(p: string) {

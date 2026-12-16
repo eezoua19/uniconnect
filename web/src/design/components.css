@@ -61,6 +61,10 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.accent { background: var(--accent-800); color: #fff; } }
 :root[data-theme='dark'] .badge.warning { background: #3B2A0C; color: #F7D9A2; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.warning { background: #3B2A0C; color: #F7D9A2; } }
+/* Thème sombre : vert et rouge éclaircis (le vert 700 sur fond sombre passait sous 4,5:1) */
+:root[data-theme='dark'] .badge.success { background: #163626; color: #A8E6C6; }
+:root[data-theme='dark'] .badge.danger { background: #3D1A1A; color: #FFB4AE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .badge.success { background: #163626; color: #A8E6C6; } :root:not([data-theme='light']) .badge.danger { background: #3D1A1A; color: #FFB4AE; } }
 :root[data-theme='dark'] .badge.official { background: var(--accent-700); }
 
 /* ───────── Tableaux ───────── */
@@ -137,3 +141,10 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   a.small, .small > a, .auth-card p a { display: inline-flex; align-items: center; min-height: 28px; }
   input[type="checkbox"], input[type="radio"] { flex: none; width: 24px; height: 24px; }
 }
+
+/* Carte vide du tableau de bord : plus compacte, avec une suite proposée */
+.card.card-empty { padding-block: var(--space-4); }
+.card.card-empty .card-head { margin-bottom: var(--space-2); }
+.empty-inline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.empty-inline p { margin: 0; }
+.empty-inline-action { font-weight: 600; white-space: nowrap; }

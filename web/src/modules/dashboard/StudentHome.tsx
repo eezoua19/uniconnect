@@ -17,7 +17,7 @@ export function duration(min: number) {
   const h = Math.floor(min / 60), m = min % 60;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
-const roomText = (s: Slot) => (s.room === 'À préciser' ? 'Salle à préciser' : s.room_name || s.room);
+const roomText = (s: Slot) => (s.room === 'À préciser' ? 'Salle communiquée plus tard' : s.room_name || s.room);
 
 /** Heure courante, rafraîchie chaque minute : la barre de progression et le compte à rebours restent justes sans recharger. */
 function useNow() {
@@ -131,7 +131,7 @@ export function ExamList({ exams }: { exams: Slot[] }) {
           <li key={e.starts_at + e.subject}>
             <span className="exam-when">{rel(e.starts_at)}</span>
             <span className="exam-what"><strong>{e.subject}</strong><span>{cap(fmtDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }))}, {fmtTime(e.starts_at)} – {fmtTime(e.ends_at)}</span></span>
-            <span className="exam-room">{roomText(e)}</span>
+            <span className={`exam-room${e.room === 'À préciser' ? ' is-tbd' : ''}`}>{roomText(e)}</span>
           </li>
         ))}
       </ul>

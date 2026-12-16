@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { roleLabel } from '../../app/Shell';
 import { Avatar, Badge, Button, ErrorBox, Field, FilePicker, ListSkeleton, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { PublicProfileEditor } from '../community/Community';
 import { setTheme, setDisplay, useDisplay, type Theme } from '../../lib/display';
 import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
 import { flushQueue, getBundle, getQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
@@ -45,7 +46,7 @@ function AcademicCard() {
 }
 
 function ProfileTab() {
-  const { me, refresh } = useAuth(); const toast = useToast(); const nav = useNavigate();
+  const { me, refresh, can } = useAuth(); const toast = useToast(); const nav = useNavigate();
   const u = me!.user;
   const [f, setF] = useState({ first_name: u.first_name, last_name: u.last_name, bio: u.bio ?? '', phone: u.phone ?? '', show_online: !!u.show_online });
   const [photo, setPhoto] = useState<File | null>(null);
@@ -62,7 +63,7 @@ function ProfileTab() {
       <div className="row"><Avatar size="lg" first={u.first_name} last={u.last_name} fileId={u.avatar_file_id} /><div className="grow"><strong>{u.email}</strong><div className="small muted">{me!.roles.map(roleLabel).join(', ')}{u.matricule ? ` · ${u.matricule}` : ''}</div>{u.program_name && <div className="small muted">{u.program_name} · {u.level_name} {u.group_name ? `· ${u.group_name}` : ''} · {u.academic_year}</div>}</div></div>
       <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Prénom" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /><TextField label="Nom" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></div>
       <TextField label="Téléphone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint="Visible uniquement par l’administration, jamais par les autres utilisateurs" />
-      <label className="field"><span className="label">Présentation</span><textarea className="textarea" maxLength={500} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
+      <label className="field"><span className="label">Présentation (visible sur ton profil public)</span><textarea className="textarea" maxLength={500} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={mascotOn} onChange={(e) => { setMascotOn(e.target.checked); setMascotEnabled(e.target.checked); }} /> Mascotte animée « Uni » (se promène sur la page ; elle s’immobilise si vous réduisez les animations)</label>
       <fieldset className="skin-picker">
         <legend>Aspect d’Uni</legend>
@@ -78,6 +79,7 @@ function ProfileTab() {
       <div className="row wrap"><FilePicker onPick={setPhoto} accept=".png,.jpg,.jpeg,.webp" label="Changer ma photo" /></div>
       <div className="row"><Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>Enregistrer</Button><Button variant="ghost" onClick={() => api.post('/auth/onboarding', { done: false }).then(() => refresh())}>Revoir la visite guidée</Button></div>
     </div>
+    {can('social.use') && <PublicProfileEditor />}
     <DisplayCard />
     </div>
   );

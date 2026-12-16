@@ -337,3 +337,6 @@ html.cursor-fx .cursor-ring.press { width: 24px; height: 24px; margin: -12px 0 0
   animation: cursor-wave .5s cubic-bezier(.2, .7, .3, 1) forwards;
 }
 @keyframes cursor-wave { to { transform: scale(5.5); opacity: 0; border-width: 1px; } }
+/* Salle pas encore connue : simple mention discrète, pas une pastille mise en avant */
+.exam-room.is-tbd, :root[data-theme='dark'] .exam-room.is-tbd { background: none; padding: 0; color: var(--text-muted); font-family: inherit; font-weight: 400; font-style: italic; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .exam-room.is-tbd { color: var(--text-muted); } }

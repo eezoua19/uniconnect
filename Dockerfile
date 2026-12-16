@@ -1,5 +1,5 @@
 # UniConnect — image de production (API + temps réel + interface compilée sur un seul port)
-# ⚠ Non testé sur la machine de développement (Docker Desktop n'était pas démarré) : à valider avant usage.
+# Construite et démarrée à chaque pull request par la CI (job « docker » : sonde /api/health).
 
 FROM node:24-alpine AS build
 WORKDIR /app

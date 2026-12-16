@@ -14,13 +14,34 @@ const SELECT = `t.*, s.name AS subject_name, s.code AS subject_code, r.code AS r
 const JOINS = `JOIN subjects s ON s.id = t.subject_id JOIN rooms r ON r.id = t.room_id JOIN users u ON u.id = t.teacher_id
   JOIN class_groups g ON g.id = t.group_id JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id`;
 
-/** Périmètre consultable : groupe de l'étudiant, cours de l'enseignant, tout pour les gestionnaires. */
+/**
+ * Département d'un secrétariat : il ne gère que les emplois du temps des filières de son département.
+ * null = aucune limite (administration, super administration, ou permission accordée individuellement).
+ */
+export function managedDepartment(user: AuthUser): number | null {
+  if (user.roles.includes('admin') || user.roles.includes('superadmin')) return null;
+  if (user.roles.includes('secretary')) return user.department_id ?? -1;
+  return null;
+}
+
+function groupDepartment(groupId: number): number | null {
+  return get<any>('SELECT p.department_id FROM class_groups g JOIN programs p ON p.id = g.program_id WHERE g.id = ?', groupId)?.department_id ?? null;
+}
+
+/** Refuse toute action d'un secrétariat sur un groupe d'un autre département. */
+function assertGroupManaged(user: AuthUser, groupId: number) {
+  const dep = managedDepartment(user);
+  if (dep !== null && groupDepartment(groupId) !== dep) throw forbidden('Ce groupe ne relève pas de votre département');
+}
+
+/** Périmètre consultable : groupe de l'étudiant, cours de l'enseignant, tout pour les gestionnaires (leur département pour un secrétariat). */
 function scope(user: AuthUser, q: any) {
   const groupId = Number(q.group_id) || null;
   const teacherId = Number(q.teacher_id) || null;
   const roomId = Number(q.room_id) || null;
   if (can(user, 'planning.manage')) {
-    return { sql: '(? IS NULL OR t.group_id = ?) AND (? IS NULL OR t.teacher_id = ?) AND (? IS NULL OR t.room_id = ?)', params: [groupId, groupId, teacherId, teacherId, roomId, roomId] };
+    const dep = managedDepartment(user);
+    return { sql: '(? IS NULL OR t.group_id = ?) AND (? IS NULL OR t.teacher_id = ?) AND (? IS NULL OR t.room_id = ?) AND (? IS NULL OR p.department_id = ?)', params: [groupId, groupId, teacherId, teacherId, roomId, roomId, dep, dep] };
   }
   if (user.roles.includes('teacher')) {
     if (groupId) {
@@ -48,12 +69,14 @@ router.get('/exams', requirePerm('planning.read'), (req, res) => {
   res.json(all(`SELECT ${SELECT} FROM timetable_entries t ${JOINS} WHERE ${sc.sql} AND t.kind = 'EXAMEN' AND t.ends_at > ? ORDER BY t.starts_at LIMIT 30`, ...sc.params, now()));
 });
 
-router.get('/refs', requirePerm('planning.manage'), (_req, res) => {
+router.get('/refs', requirePerm('planning.manage'), (req, res) => {
+  const dep = managedDepartment(req.user!);
   res.json({
+    department: dep === null ? null : get('SELECT id, code, name FROM departments WHERE id = ?', dep) ?? null,
     rooms: all('SELECT * FROM rooms ORDER BY code'),
-    subjects: all('SELECT s.*, p.code AS program_code, l.code AS level_code FROM subjects s JOIN programs p ON p.id = s.program_id JOIN levels l ON l.id = s.level_id ORDER BY s.name'),
+    subjects: all('SELECT s.*, p.code AS program_code, l.code AS level_code FROM subjects s JOIN programs p ON p.id = s.program_id JOIN levels l ON l.id = s.level_id WHERE (? IS NULL OR p.department_id = ?) ORDER BY s.name', dep, dep),
     groups: all(`SELECT g.*, p.code AS program_code, l.code AS level_code FROM class_groups g JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id
-                 JOIN academic_years ay ON ay.id = g.academic_year_id WHERE ay.is_current = 1 ORDER BY p.code, l.ord, g.name`),
+                 JOIN academic_years ay ON ay.id = g.academic_year_id WHERE ay.is_current = 1 AND (? IS NULL OR p.department_id = ?) ORDER BY p.code, l.ord, g.name`, dep, dep),
     teachers: all(`SELECT u.id, u.first_name, u.last_name FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
                    WHERE r.code = 'teacher' AND u.status = 'active' ORDER BY u.last_name`),
   });
@@ -107,7 +130,7 @@ const COLS: Record<string, string[]> = {
 const REQUIRED = ['date', 'debut', 'fin', 'type', 'matiere', 'enseignant', 'salle', 'groupe'];
 
 function parseDate(v: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? (() => { const d = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v); return d ? [d[0], d[3], d[2].padStart(2, '0'), d[1].padStart(2, '0')] : null; })();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? (() => { const d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); return d ? [d[0], d[3], d[2].padStart(2, '0'), d[1].padStart(2, '0')] : null; })();
   if (!m) return null;
   const iso = `${m[1]}-${m[2]}-${m[3]}`;
   const d = new Date(`${iso}T00:00:00.000Z`);
@@ -120,7 +143,7 @@ function parseTime(v: string): string | null {
   return h > 23 || mi > 59 ? null : `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-function analyseImport(csv: string) {
+function analyseImport(csv: string, dep: number | null = null) {
   const table = parseCsv(csv);
   if (table.length < 2) throw badRequest('Le fichier doit contenir une ligne d’en-tête et au moins un créneau');
   if (table.length - 1 > 1000) throw badRequest('Un import est limité à 1 000 créneaux : découpez le fichier');
@@ -131,7 +154,7 @@ function analyseImport(csv: string) {
   if (missing.length) throw badRequest(`Colonnes manquantes : ${missing.join(', ')}. Colonnes attendues : date, debut, fin, type, matiere, enseignant, salle, groupe (+ filiere, niveau, note facultatives).`);
 
   const year = get<any>('SELECT id FROM academic_years WHERE is_current = 1');
-  const groups = all<any>('SELECT g.id, g.name, g.program_id, g.level_id, p.code AS pcode, p.name AS pname, l.code AS lcode, l.name AS lname FROM class_groups g JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id WHERE g.academic_year_id = ?', year?.id ?? -1);
+  const groups = all<any>('SELECT g.id, g.name, g.program_id, g.level_id, p.department_id, p.code AS pcode, p.name AS pname, l.code AS lcode, l.name AS lname FROM class_groups g JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id WHERE g.academic_year_id = ?', year?.id ?? -1);
   const subjects = all<any>('SELECT id, code, name, program_id, level_id FROM subjects');
   const rooms = all<any>('SELECT id, code, name, capacity FROM rooms');
   const teachers = all<any>("SELECT u.id, u.email FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id WHERE r.code = 'teacher' AND u.status = 'active'");
@@ -159,7 +182,10 @@ function analyseImport(csv: string) {
       let cands = groups.filter((g) => norm(g.name) === gname);
       if (cell('filiere')) cands = cands.filter((g) => [norm(g.pcode), norm(g.pname)].includes(norm(cell('filiere'))));
       if (cell('niveau')) cands = cands.filter((g) => [norm(g.lcode), norm(g.lname)].includes(norm(cell('niveau'))));
-      if (cands.length === 1) group = cands[0];
+      if (cands.length === 1) {
+        group = cands[0];
+        if (dep !== null && group.department_id !== dep) { msgs.push(`le groupe « ${cell('groupe')} » ne relève pas de votre département`); group = null; }
+      }
       else msgs.push(cands.length ? `groupe « ${cell('groupe')} » ambigu (${cands.map((g) => `${g.pcode} ${g.lcode}`).join(', ')}) : ajoutez les colonnes filiere et niveau` : `groupe inconnu « ${cell('groupe')} » (année en cours)`);
     }
     const sn = norm(cell('matiere'));
@@ -196,7 +222,7 @@ function analyseImport(csv: string) {
 
 router.post('/import', requirePerm('planning.manage'), (req, res) => {
   const b = parse(z.object({ csv: z.string().min(10).max(300_000), dry_run: z.boolean().default(true) }), req.body);
-  const a = analyseImport(b.csv);
+  const a = analyseImport(b.csv, managedDepartment(req.user!));
   const summary = {
     total: a.total, creatable: a.creatable.length, skippedExisting: a.skippedExisting, errors: a.errors, warnings: a.warnings,
     preview: a.creatable.slice(0, 25).map((c) => ({ line: c.line, label: c.label, group: c.groupName, room: c.roomCode, starts_at: c.starts_at, ends_at: c.ends_at })),
@@ -217,11 +243,13 @@ router.post('/import', requirePerm('planning.manage'), (req, res) => {
 
 router.post('/check', requirePerm('planning.manage'), (req, res) => {
   const b = validateEntry(parse(entrySchema, req.body));
+  assertGroupManaged(req.user!, b.group_id);
   res.json({ conflicts: findConflicts(b, Number(req.query.exclude) || undefined), capacityWarning: b.capacityWarning });
 });
 
 router.post('/', requirePerm('planning.manage'), (req, res) => {
   const b = validateEntry(parse(entrySchema, req.body));
+  assertGroupManaged(req.user!, b.group_id);
   const conflicts = findConflicts(b);
   if (conflicts.length) throw conflict('Ce créneau entre en conflit avec le planning existant', { conflicts });
   const id = run(
@@ -241,7 +269,9 @@ function fmt(iso: string) {
 router.patch('/:id', requirePerm('planning.manage'), (req, res) => {
   const cur = get<any>('SELECT * FROM timetable_entries WHERE id = ?', Number(req.params.id));
   if (!cur) throw notFound('Créneau');
+  assertGroupManaged(req.user!, cur.group_id);
   const b = validateEntry(parse(entrySchema, { ...cur, ...req.body }));
+  assertGroupManaged(req.user!, b.group_id);
   const conflicts = findConflicts(b, cur.id);
   if (conflicts.length) throw conflict('La modification crée un conflit', { conflicts });
   const changed = (['subject_id', 'teacher_id', 'room_id', 'group_id', 'kind', 'starts_at', 'ends_at', 'note'] as const)
@@ -264,6 +294,7 @@ router.post('/:id/cancel', requirePerm('planning.manage'), (req, res) => {
   const { reason } = parse(z.object({ reason: text(3, 300) }), req.body);
   const cur = get<any>(`SELECT ${SELECT} FROM timetable_entries t ${JOINS} WHERE t.id = ?`, Number(req.params.id));
   if (!cur) throw notFound('Créneau');
+  assertGroupManaged(req.user!, cur.group_id);
   if (cur.status === 'cancelled') return res.json({ ok: true });
   tx(() => {
     run("UPDATE timetable_entries SET status = 'cancelled', note = ?, updated_at = ? WHERE id = ?", reason, now(), cur.id);

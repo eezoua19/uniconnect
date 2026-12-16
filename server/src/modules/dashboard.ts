@@ -3,6 +3,7 @@ import { all, get, now } from '../db.ts';
 import { requireAuth, can } from '../lib/auth.ts';
 import { courseVisibility } from './learn.ts';
 import { announcementVisibility } from './campus.ts';
+import { communitySummary } from './social.ts';
 
 export const router = Router();
 
@@ -56,6 +57,7 @@ router.get('/', requireAuth, (req, res) => {
       announcements: all(`SELECT a.id, a.title, a.is_official, a.publish_at FROM announcements a WHERE ${av.sql} AND a.publish_at <= ? AND a.archived = 0 ORDER BY a.pinned DESC, a.publish_at DESC LIMIT 4`, ...av.params, t),
       events: all("SELECT id, title, starts_at, location FROM events WHERE status = 'published' AND starts_at > ? ORDER BY starts_at LIMIT 3", t),
       opportunities: all("SELECT id, title, organization, deadline FROM opportunities WHERE status = 'approved' AND (deadline IS NULL OR deadline >= ?) ORDER BY deadline IS NULL, deadline LIMIT 3", t.slice(0, 10)),
+      community: can(u, 'social.use') ? communitySummary(u) : null,
     });
   }
 

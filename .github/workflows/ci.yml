@@ -1,4 +1,4 @@
-# Intégration continue : types, tests, build, audit des dépendances. Non exécutée localement (pas de dépôt distant à ce stade).
+# Intégration continue : types, analyse statique, tests, build, audit des dépendances. Exécutée par GitHub Actions à chaque push sur main et à chaque pull request.
 name: CI
 on:
   push: { branches: [main] }
@@ -12,11 +12,51 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint                        # ESLint : 0 erreur exigée (les avertissements ne bloquent pas)
       - run: npm run test:fast -w server        # fonctionnel, sécurité, temps réel, exploitation
       - run: npm run test:perf -w server        # seul : les seuils de latence supposent un processeur non partagé
+      - run: npm test -w web                    # tests unitaires de l'interface (Vitest)
       - run: node scripts/check-contrast.mjs
       - run: node scripts/gen-api-docs.mjs && git diff --exit-code docs/API.md   # la doc d'API doit refléter le code
       - run: npm run build
-      - run: npx playwright test               # 114 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
+      - run: npx playwright test               # 121 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
       - run: node scripts/check-prod.mjs         # CSP, en-têtes et cookie de session en mode production
       - run: npm audit --audit-level=high
+
+  # Parcours principaux dans Firefox et WebKit (le moteur de Safari, donc de l'iPhone) : connexion, toutes les pages des rôles, communauté.
+  # À titre indicatif (choix de Lionel, 16/12/2026) : sous Firefox et WebKit, le moteur de rendu plante parfois en CI
+  # après une longue série de tests (chaque page passe seule). Un échec ici reste visible mais ne bloque pas la PR.
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { engine: [firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - id: e2e
+        continue-on-error: true
+        run: npx playwright test e2e/tests/01-auth.spec.ts e2e/tests/02-crawl.spec.ts e2e/tests/19-tableau-de-bord.spec.ts e2e/tests/24-communaute.spec.ts
+        env: { E2E_ENGINE: '${{ matrix.engine }}' }
+      - if: steps.e2e.outcome == 'failure'
+        run: |
+          echo "::warning::Des tests ${{ matrix.engine }} ont échoué (à titre indicatif) : voir le journal de l'étape e2e et l'artefact."
+      - uses: actions/upload-artifact@v4
+        if: steps.e2e.outcome == 'failure'
+        with: { name: 'e2e-${{ matrix.engine }}', path: .e2e-data/results, retention-days: 7 }
+
+  # L'image Docker se construit et démarre réellement (le Dockerfile n'avait jamais été exécuté).
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t uniconnect:ci .
+      - name: Démarrage et sonde de santé
+        run: |
+          docker run -d --name uc -p 4000:4000 -e APP_SECRET="$(openssl rand -base64 48)" -e PUBLIC_URL=http://localhost:4000 uniconnect:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:4000/api/health && exit 0; sleep 2; done
+          docker logs uc; exit 1

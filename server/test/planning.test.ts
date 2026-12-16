@@ -4,7 +4,7 @@ import { boot, as, db, type World, type Client } from './helpers.ts';
 
 let w: World;
 let officer: Client, s1: Client, s3: Client, teacher: Client;
-before(async () => { w = await boot(); officer = await as(w, 'officer'); s1 = await as(w, 'stu1'); s3 = await as(w, 'stu3'); teacher = await as(w, 'teacher'); });
+before(async () => { w = await boot(); officer = await as(w, 'secretary'); s1 = await as(w, 'stu1'); s3 = await as(w, 'stu3'); teacher = await as(w, 'teacher'); });
 after(() => w.close());
 
 // Un créneau demain 08:00–10:00 (heure UTC) pour ne dépendre d'aucun fuseau
@@ -92,5 +92,35 @@ describe('UniPlanning — consultation et notifications', () => {
     assert.match(r.text, /BEGIN:VCALENDAR/); assert.match(r.text, /SUMMARY:CM · Algorithmique/);
     assert.ok(!r.text.includes('Réseaux'), 'séance d’un autre groupe exportée');
     assert.ok(!r.text.includes('CANCELLED'));
+  });
+});
+
+describe('UniPlanning — secrétariat de département', () => {
+  test('un secrétariat ne gère que les groupes de son département ; la Scolarité ne gère plus le planning', async () => {
+    // Un second département, avec sa filière, son groupe et sa matière
+    const fac = db.get<any>('SELECT faculty_id FROM departments WHERE id = ?', w.ids.dep).faculty_id;
+    const dep2 = db.run("INSERT INTO departments(faculty_id, code, name) VALUES (?, 'D2', 'Autre département')", fac).id;
+    const prog = db.run("INSERT INTO programs(department_id, code, name) VALUES (?, 'DRT', 'Droit')", dep2).id;
+    const year = db.get<any>('SELECT id FROM academic_years WHERE is_current = 1').id;
+    const grp = db.run("INSERT INTO class_groups(program_id, level_id, academic_year_id, name) VALUES (?,?,?, 'DRT-L2 A')", prog, w.ids.l2, year).id;
+    const subj = db.run("INSERT INTO subjects(code, name, program_id, level_id) VALUES ('DCIV','Droit civil',?,?)", prog, w.ids.l2).id;
+    const other = slot({ subject_id: subj, group_id: grp, room_id: w.ids.room1, starts_at: at(8, 6), ends_at: at(10, 6) });
+
+    const sec = await as(w, 'secretary');
+    assert.equal((await sec.post('/api/planning', other)).status, 403, 'groupe d’un autre département');
+    const refs = (await sec.get('/api/planning/refs')).json;
+    assert.equal(refs.department.id, w.ids.dep);
+    assert.ok(!refs.groups.some((g: any) => g.id === grp), 'les listes ne proposent que son département');
+
+    // L'administration, elle, crée le créneau ; le secrétariat ne peut ni le modifier, ni l'annuler, ni le voir
+    const admin = await as(w, 'admin', true);
+    const created = await admin.post('/api/planning', other);
+    assert.equal(created.status, 201);
+    assert.equal((await sec.patch(`/api/planning/${created.json.id}`, { note: 'x' })).status, 403);
+    assert.equal((await sec.post(`/api/planning/${created.json.id}/cancel`, { reason: 'Essai' })).status, 403);
+    const list = (await sec.get(`/api/planning?from=${at(0, 5)}&to=${at(23, 7)}`)).json.entries;
+    assert.ok(!list.some((e: any) => e.id === created.json.id));
+
+    assert.equal((await (await as(w, 'officer')).post('/api/planning', slot({ starts_at: at(8, 8), ends_at: at(10, 8) }))).status, 403, 'la Scolarité n’a plus planning.manage');
   });
 });

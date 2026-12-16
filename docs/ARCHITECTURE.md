@@ -71,7 +71,7 @@ Autres liaisons : UniTrouve → UniChat (`openDirectConversation` avec contexte 
 ## 5. Sécurité par couches (résumé — détail dans [SECURITE.md](SECURITE.md))
 
 1. **Authentification** : sessions opaques (jeton aléatoire de 256 bits, seul son hachage SHA-256 est stocké), verrouillage progressif, MFA obligatoire pour les rôles sensibles.
-2. **Autorisation** : 45 permissions, 5 rôles, exceptions individuelles (accorder / retirer). Chaque route déclare sa permission ; les filtres de données (groupe, filière, propriété) sont appliqués **dans la requête SQL**.
+2. **Autorisation** : 47 permissions, 7 rôles (dont secrétariat de département et service communication), exceptions individuelles (accorder / retirer). Chaque route déclare sa permission ; les filtres de données (groupe, filière, propriété) sont appliqués **dans la requête SQL**.
 3. **Opérations sensibles** : réauthentification de moins de 10 min (HTTP 428), journalisation de niveau « critique ».
 4. **Traçabilité** : journal d'audit chaîné (chaque entrée contient le hash de la précédente) + déclencheurs SQL interdisant UPDATE/DELETE.
 5. **Fichiers** : extension en liste blanche **et** signature binaire vérifiée, noms aléatoires, accès contrôlé par type de rattachement, en-têtes `nosniff` + CSP `sandbox`.

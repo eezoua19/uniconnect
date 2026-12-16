@@ -37,12 +37,14 @@ const OWNED: [string, string, string][] = [
   ['demandes_support', 'tickets', 'requester_id'],
   ['messages_envoyes', 'messages', 'sender_id'],
   ['historique_connexions', 'login_history', 'user_id'],
+  ['clubs', 'club_members', 'user_id'],
+  ['entraide', 'help_posts', 'user_id'],
 ];
 
 router.get('/export', requireAuth, limiter, (req, res) => {
   const id = req.user!.id;
   const profile = get<any>(
-    `SELECT id, email, first_name, last_name, status, matricule, department_id, program_id, level_id, group_id, bio, phone, show_online, mfa_enabled, onboarded_at, created_at, last_seen_at
+    `SELECT id, email, first_name, last_name, status, matricule, department_id, program_id, level_id, group_id, bio, headline, skills, links, profile_visibility, phone, show_online, mfa_enabled, onboarded_at, created_at, last_seen_at
      FROM users WHERE id = ?`, id);
   const out: Record<string, unknown> = {
     genere_le: now(),
@@ -74,17 +76,22 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
   }
   tx(() => {
     // Données purement personnelles : supprimées
-    for (const t of ['sessions', 'notifications', 'notification_prefs', 'favorites', 'goals', 'activity_log', 'user_blocks', 'student_cards', 'offline_sync_records', 'opportunity_alerts', 'password_resets', 'event_registrations', 'user_permissions', 'user_roles']) {
+    for (const t of ['sessions', 'notifications', 'notification_prefs', 'favorites', 'goals', 'activity_log', 'user_blocks', 'student_cards', 'offline_sync_records', 'opportunity_alerts', 'password_resets', 'event_registrations', 'user_permissions', 'user_roles', 'club_members', 'help_posts']) {
       if (t === 'user_blocks') run('DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', u.id, u.id);
       else run(`DELETE FROM ${t} WHERE user_id = ?`, u.id);
     }
+    // Clubs : un club resté sans membre est fermé ; un club resté sans responsable confie ce rôle à son plus ancien membre
+    run('UPDATE clubs SET archived_at = ? WHERE archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = clubs.id)', now());
+    run(`UPDATE club_members SET role = 'lead' WHERE rowid IN (
+           SELECT (SELECT m.rowid FROM club_members m WHERE m.club_id = c.id ORDER BY m.joined_at, m.user_id LIMIT 1) FROM clubs c
+           WHERE c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_members l WHERE l.club_id = c.id AND l.role = 'lead'))`);
     run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)
     run('DELETE FROM conversation_members WHERE user_id = ?', u.id);
     run('UPDATE files SET deleted_at = ? WHERE owner_id = ? AND scope IN (?, ?) AND deleted_at IS NULL', now(), u.id, 'avatar', 'chat');
     run('UPDATE login_history SET email = ?, ip = NULL, user_agent = NULL WHERE user_id = ?', `supprime-${u.id}@supprime.invalid`, u.id);
     // Identité : anonymisée. Le compte devient inutilisable (suspendu, mot de passe aléatoire non communiqué).
     run(
-      `UPDATE users SET email = ?, first_name = 'Compte', last_name = 'supprimé', status = 'suspended', matricule = NULL, avatar_file_id = NULL, bio = NULL, phone = NULL,
+      `UPDATE users SET email = ?, first_name = 'Compte', last_name = 'supprimé', status = 'suspended', matricule = NULL, avatar_file_id = NULL, bio = NULL, headline = NULL, skills = '[]', links = '{}', profile_visibility = 'private', phone = NULL,
          password_hash = ?, mfa_secret = NULL, mfa_enabled = 0, show_online = 0, updated_at = ? WHERE id = ?`,
       `supprime-${u.id}@supprime.invalid`, hashPassword(randomToken(24)), now(), u.id,
     );

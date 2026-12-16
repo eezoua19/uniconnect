@@ -1,0 +1,15 @@
+# Contexte de construction Docker : ni dépendances locales, ni données, ni secrets
+.git
+**/node_modules
+**/dist
+.env
+**/.env
+server/data
+server/storage
+server/backups
+.e2e-data
+.e2e-data-prod
+.demo-public
+test-results
+playwright-report
+*.log

@@ -32,7 +32,7 @@ describe('Couleur principale : API', () => {
   test('publique en lecture : aucune couleur par défaut', async () => {
     const r = await w.client().get('/api/site/theme');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.json, { accent: null });
+    assert.deepEqual(r.json, { accent: null, demo: false });
   });
   test('réservée au Super Administrateur ; une couleur illisible est refusée, une bonne est enregistrée, vide = retour à l’origine', async () => {
     assert.equal((await (await as(w, 'stu1')).put('/api/superadmin/settings', { 'brand.accent': '#0F6B63' })).status, 403);
@@ -40,16 +40,16 @@ describe('Couleur principale : API', () => {
     const bad = await su.put('/api/superadmin/settings', { 'brand.accent': '#FFD700' });
     assert.equal(bad.status, 422);
     assert.match(bad.json.error.message, /trop claire/i);
-    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null }, 'rien n’a changé après un refus');
+    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null, demo: false }, 'rien n’a changé après un refus');
     assert.equal((await su.put('/api/superadmin/settings', { 'brand.accent': '#1E5FA8' })).status, 200);
-    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: '#1E5FA8' });
+    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: '#1E5FA8', demo: false });
     assert.equal((await su.put('/api/superadmin/settings', { 'brand.accent': '' })).status, 200);
-    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null });
+    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null, demo: false });
   });
   test('une valeur invalide qui serait déjà en base n’est jamais servie au navigateur', async () => {
     const { db } = await import('./helpers.ts');
     db.run("INSERT INTO settings(key,value) VALUES ('brand.accent','url(javascript:alert(1))') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null });
+    assert.deepEqual((await w.client().get('/api/site/theme')).json, { accent: null, demo: false });
     db.run("DELETE FROM settings WHERE key = 'brand.accent'");
   });
 });

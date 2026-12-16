@@ -30,6 +30,21 @@ function contactsOf(userId: number) {
   ).map((r) => r.user_id);
 }
 
+/**
+ * Origine autorisée pour la connexion temps réel : l'adresse publique de l'application ou le même hôte.
+ * Les clients hors navigateur (tests, outils) n'envoient pas d'en-tête Origin et ne sont pas concernés.
+ * Complète SameSite=Lax : une page d'un autre site, ou d'un sous-domaine voisin, ne peut pas ouvrir de WebSocket avec la session.
+ */
+export function socketOriginAllowed(origin: string | undefined, host: string | undefined) {
+  if (!origin) return true;
+  let o: URL;
+  try { o = new URL(origin); } catch { return false; }
+  try { if (o.origin === new URL(config.publicUrl).origin) return true; } catch { /* PUBLIC_URL invalide : on compare à l'hôte */ }
+  return !!host && o.host === host;
+}
+
+const TYPING_EVERY_MS = 2_000;   // un relais « en train d'écrire » au plus toutes les 2 s par conversation et par connexion
+
 export function initRealtime(server: HttpServer) {
   io = new Server(server, {
     path: '/socket.io',
@@ -37,6 +52,10 @@ export function initRealtime(server: HttpServer) {
     pingInterval: 20_000,
     pingTimeout: 20_000,
     maxHttpBufferSize: 64 * 1024,
+    allowRequest: (req, cb) => {
+      const host = config.trustProxy > 0 ? String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '') : req.headers.host;
+      cb(null, socketOriginAllowed(req.headers.origin, host));
+    },
   });
 
   io.use((socket, next) => {
@@ -55,9 +74,14 @@ export function initRealtime(server: HttpServer) {
     const visible = get<any>('SELECT show_online FROM users WHERE id = ?', uid)?.show_online;
     if (count === 1 && visible) for (const c of contactsOf(uid)) io!.to(`user:${c}`).emit('presence', { userId: uid, online: true });
 
-    // Indicateur de saisie : relayé uniquement aux membres de la conversation
+    // Indicateur de saisie : relayé uniquement aux membres de la conversation, et limité en fréquence (chaque relais coûte une requête)
+    const lastTyping = new Map<number, number>();
     socket.on('typing', (payload: { conversationId: number }) => {
       const convId = Number(payload?.conversationId);
+      if (!Number.isInteger(convId) || convId <= 0) return;
+      const t = Date.now();
+      if (t - (lastTyping.get(convId) ?? 0) < TYPING_EVERY_MS) return;
+      lastTyping.set(convId, t);
       const members = all<{ user_id: number }>('SELECT user_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId);
       if (!members.some((m) => m.user_id === uid)) return;
       for (const m of members) if (m.user_id !== uid) io!.to(`user:${m.user_id}`).emit('typing', { conversationId: convId, userId: uid });

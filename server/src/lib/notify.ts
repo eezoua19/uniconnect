@@ -15,6 +15,7 @@ export const NOTIFICATION_CATEGORIES = {
   opportunity: 'Opportunités',
   attendance: 'Présences',
   security: 'Sécurité du compte',
+  community: 'Clubs et entraide',
 } as const;
 export type Category = keyof typeof NOTIFICATION_CATEGORIES;
 

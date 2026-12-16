@@ -35,7 +35,7 @@ export const EVENT_FIELDS: Record<string, { label: string; fields: Record<string
   'attendance.recorded': { label: 'Une présence est enregistrée', fields: { studentId: { label: 'Étudiant', kind: 'user' }, status: { label: 'Statut', kind: 'text' } } },
 };
 
-export const ROLE_CODES = ['student', 'teacher', 'officer', 'admin'] as const;
+export const ROLE_CODES = ['student', 'teacher', 'secretary', 'communication', 'officer', 'admin'] as const;
 
 export interface Condition { field: string; op: 'eq' | 'neq' | 'contains'; value: string }
 export type Audience =
