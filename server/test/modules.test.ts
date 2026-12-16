@@ -227,7 +227,7 @@ describe('UniOpportunités — validation par un responsable', () => {
     assert.ok(db.get<any>("SELECT 1 AS x FROM notifications WHERE user_id = ? AND title LIKE '%publiée%'", w.ids.stu1), 'le proposant est prévenu');
   });
   test('une offre expirée disparaît de la liste', async () => {
-    const r = await officer.post('/api/opportunities', { kind: 'bourse', title: 'Bourse expirée', organization: 'Y', description: 'Description suffisante.', deadline: '2020-01-01' });
+    const r = await officer.post('/api/opportunities', { kind: 'bourse', title: 'Bourse expirée', organization: 'Y', description: 'Description suffisante.', deadline: '2020-01-01', url: 'https://bourses.diplomatie.gouv.ci/bourse/details/1' });
     assert.ok(!(await s1.get('/api/opportunities')).json.some((o: any) => o.id === r.json.id));
   });
 });
