@@ -5,6 +5,11 @@ type P = SVGProps<SVGSVGElement> & { size?: number };
 const mk = (d: React.ReactNode) => ({ size, ...p }: P) => <svg {...base} width={size ?? 18} height={size ?? 18} {...p}>{d}</svg>;
 
 export const I = {
+  reply: mk(<><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 016 6v4" /></>),
+  smile: mk(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 007 0" /><path d="M9 9.5h.01M15 9.5h.01" strokeWidth={2.6} /></>),
+  checks: mk(<><path d="M2 12.5l4.5 4.5L15 8" /><path d="M10.5 16.5l.5.5L21 8" /></>),
+  camera: mk(<><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" /><circle cx="12" cy="13.5" r="3.5" /></>),
+  type: mk(<><path d="M5 6V4h14v2" /><path d="M12 4v16M9 20h6" /></>),
   home: mk(<><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></>),
   book: mk(<><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 19V5" /></>),
   search: mk(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>),

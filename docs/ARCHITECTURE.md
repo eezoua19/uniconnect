@@ -34,7 +34,7 @@ Chaque module est un fichier `server/src/modules/<nom>.ts` exposant un `Router`.
 | 1 | UniLearn | `learn.ts` | courses, course_resources (versions), assignments, submissions, favorites |
 | 2 | UniTrouve | `lost.ts` | lost_items, lost_item_events, reports |
 | 3 | UniCampus | `campus.ts` | announcements (ciblage, programmation), academic_calendar |
-| 4 | UniChat | `chat.ts`, `realtime.ts` | conversations, conversation_members, messages, user_blocks |
+| 4 | UniChat (messagerie et statuts 24 h) | `chat.ts`, `status.ts`, `realtime.ts` | conversations, conversation_members, messages, message_reactions, user_blocks, statuses, status_views |
 | 5 | UniPlanning | `planning.ts` | timetable_entries, timetable_changes, rooms |
 | 6 | UniGroup | `groups.ts` | workgroups, projects, tasks, task_comments, workgroup_activity |
 | 7 | UniAssist | `assist.ts` | assistant_conversations, assistant_messages |

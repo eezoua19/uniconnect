@@ -11,7 +11,7 @@ export const router = Router();
 // Photos de profil : visibles de tout utilisateur connecté, mais seulement une fois rattachées à un profil (scope_id défini)
 registerFileScope('avatar', () => true);
 
-const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event']);
+const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event', 'status']);
 
 // Téléversement en deux temps : on obtient un file_id, puis on le rattache à l'entité lors de sa création.
 router.post('/', requireAuth, upload.single('file'), (req, res) => {
@@ -21,14 +21,14 @@ router.post('/', requireAuth, upload.single('file'), (req, res) => {
     fs.rmSync(filePath({ stored_name: req.file.filename }), { force: true });
     throw badRequest('Catégorie de fichier inconnue');
   }
-  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar');
+  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar' || scope === 'status');
   res.status(201).json(meta);
 });
 
 // Image d'illustration (annonces, événements) : images uniquement
 router.post('/image', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) throw badRequest('Aucun fichier reçu');
-  const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost']) }), req.body);
+  const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost', 'status']) }), req.body);
   res.status(201).json(registerUpload(req.file, req.user!, scope, true));
 });
 

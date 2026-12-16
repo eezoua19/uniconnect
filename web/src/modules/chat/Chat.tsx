@@ -1,81 +1,166 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, fmtTime, fmtDate, fileUrl, fmtSize, relative } from '../../lib/api';
+import { api, fileUrl, fmtSize, fmtTime } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { EMOJIS, REACTIONS, TICK_LABEL, dayLabel, groupReactions, listStamp, previewText, tickFor, type Tick } from './chatUtils';
+import { StatusRail } from './Status';
 
-interface Msg { id: number | string; conversation_id: number; sender_id: number; body: string | null; client_id: string; created_at: string; deleted_at?: string | null; file_id?: number | null; file_name?: string; file_mime?: string; file_size?: number; pending?: boolean; failed?: boolean }
+interface Reaction { user_id: number; emoji: string }
+interface Msg {
+  id: number | string; conversation_id: number; sender_id: number; body: string | null; client_id: string; created_at: string; deleted_at?: string | null;
+  file_id?: number | null; file_name?: string; file_mime?: string; file_size?: number; pending?: boolean; failed?: boolean;
+  reply_to?: { id: number; sender_id: number; body: string | null; deleted: boolean; has_file: boolean } | null;
+  status_reply?: { id: number | null; preview: string; expired: boolean } | null;
+  reactions?: Reaction[];
+}
 
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+type Filter = 'all' | 'unread' | 'groups';
+
+/** Conversations où quelqu'un écrit en ce moment (indicateur « écrit… » dans la liste). */
+function useTypingMap(myId: number) {
+  const [typing, setTyping] = useState<Record<number, number>>({});
+  useEffect(() => {
+    const timers = new Map<number, number>();
+    const off = onSocket('typing', (t: any) => {
+      if (t.userId === myId) return;
+      setTyping((cur) => ({ ...cur, [t.conversationId]: t.userId }));
+      clearTimeout(timers.get(t.conversationId));
+      timers.set(t.conversationId, window.setTimeout(() => setTyping((cur) => { const n = { ...cur }; delete n[t.conversationId]; return n; }), 3500));
+    });
+    const offMsg = onSocket('message', (m: any) => setTyping((cur) => { if (!(m.conversation_id in cur)) return cur; const n = { ...cur }; delete n[m.conversation_id]; return n; }));
+    return () => { off(); offMsg(); timers.forEach((t) => clearTimeout(t)); };
+  }, [myId]);
+  return typing;
+}
 
 export function ChatPage() {
   const { id } = useParams();
   const nav = useNavigate();
+  const { me } = useAuth();
+  const qc = useQueryClient();
+  const myId = me!.user.id;
   const active = id ? Number(id) : null;
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
   const convs = useQuery({ queryKey: ['conversations'], queryFn: () => api.get('/chat/conversations'), refetchInterval: 45_000 });
   const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
   const results = useQuery({ queryKey: ['chat-search', search], queryFn: () => api.get(`/chat/search?q=${encodeURIComponent(search)}`), enabled: search.trim().length >= 2 });
   const current = convs.data?.find((c: any) => c.id === active);
+  const typing = useTypingMap(myId);
+
+  // La liste suit le temps réel : nouveaux messages, accusés de réception et de lecture
+  useEffect(() => {
+    const refresh = () => qc.invalidateQueries({ queryKey: ['conversations'] });
+    const offs = [onSocket('message', refresh), onSocket('delivered', refresh), onSocket('read', refresh), onSocket('message_deleted', refresh)];
+    return () => offs.forEach((o) => o());
+  }, [qc]);
+
+  const list: any[] = convs.data ?? [];
+  const unreadCount = list.filter((c) => c.unread > 0).length;
+  const shown = list.filter((c) => filter === 'all' || (filter === 'unread' ? c.unread > 0 || c.id === active : c.kind === 'group'));
 
   return (
     <div className="chat-layout">
       <h1 className="sr-only">Messagerie UniChat</h1>
       <aside className={`chat-list ${active ? 'has-active' : ''}`}>
-        <div className="row spread" style={{ padding: '14px 16px' }}><h3>Messages</h3><Button size="sm" variant="primary" data-uni="chat-new" onClick={() => setCreating(true)}><I.plus size={15} /> Nouveau</Button></div>
-        <div style={{ padding: '0 12px 10px' }}><input className="input" placeholder="Rechercher un message…" aria-label="Rechercher dans les conversations" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div className="chat-list-head">
+          <h2>Discussions</h2>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="chat-round" aria-label="Rechercher dans les messages" aria-pressed={searching} onClick={() => { setSearching(!searching); setSearch(''); }}><I.search size={17} /></button>
+            <button className="chat-round primary" data-uni="chat-new" aria-label="Nouvelle discussion" onClick={() => setCreating(true)}><I.plus size={18} /></button>
+          </div>
+        </div>
+        {searching && <div style={{ padding: '0 16px 10px' }}><input className="input" autoFocus placeholder="Rechercher un message…" aria-label="Rechercher dans les conversations" value={search} onChange={(e) => setSearch(e.target.value)} /></div>}
+        <div className="chat-filters" role="group" aria-label="Filtrer les discussions">
+          <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Toutes</button>
+          <button aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')}>Non lues{unreadCount ? ` · ${unreadCount}` : ''}</button>
+          <button aria-pressed={filter === 'groups'} onClick={() => setFilter('groups')}>Groupes</button>
+        </div>
         <div className="chat-scroll">
+          {!searching && <StatusRail />}
           {search.trim().length >= 2 ? (
             results.data?.length ? results.data.map((m: any) => (
-              <button key={m.id} className="chat-item" onClick={() => { setSearch(''); nav(`/chat/${m.conversation_id}`); }}>
-                <div className="grow"><strong>{m.title ?? m.sender_name}</strong><div className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.sender_name} : {m.body}</div></div><span className="small faint">{relative(m.created_at)}</span>
+              <button key={m.id} className="chat-item" onClick={() => { setSearch(''); setSearching(false); nav(`/chat/${m.conversation_id}`); }}>
+                <div className="grow" style={{ minWidth: 0 }}><div className="chat-item-top"><strong>{m.title ?? m.sender_name}</strong><span className="chat-stamp">{listStamp(m.created_at)}</span></div><div className="chat-preview">{m.sender_name} : {m.body}</div></div>
               </button>)) : <div className="empty small">Aucun message trouvé.</div>
-          ) : convs.isLoading ? <div style={{ padding: 12 }}><ListSkeleton rows={5} /></div> : convs.error ? <div style={{ padding: 12 }}><ErrorBox error={convs.error} /></div> : convs.data.length === 0 ? <Empty title="Aucune conversation" icon={<I.chat size={32} />}>Démarrez une discussion avec un camarade ou un enseignant.</Empty> : convs.data.map((c: any) => {
-            return (
-              <button key={c.id} className={`chat-item ${c.id === active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={() => nav(`/chat/${c.id}`)}>
-                <ConvAvatar conv={c} />
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="row spread"><strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.display_title}</strong><span className="small faint">{c.last_message ? fmtTime(c.last_message.created_at) : ''}</span></div>
-                  <div className="row spread"><span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.last_message ? (c.last_message.body ?? 'Pièce jointe') : 'Nouvelle conversation'}</span>{c.unread > 0 && <span className="nav-count" key={c.unread}>{c.unread}</span>}</div>
-                </div>
-              </button>);
-          })}
+          ) : convs.isLoading ? <div style={{ padding: 12 }}><ListSkeleton rows={5} /></div> : convs.error ? <div style={{ padding: 12 }}><ErrorBox error={convs.error} /></div> : list.length === 0 ? <Empty title="Aucune conversation" icon={<I.chat size={32} />}>Démarrez une discussion avec un camarade ou un enseignant.</Empty>
+            : shown.length === 0 ? <div className="empty small">{filter === 'unread' ? 'Tout est lu 👌' : 'Aucun groupe pour l’instant.'}</div>
+            : shown.map((c: any) => <ConvItem key={c.id} conv={c} active={c.id === active} typingUser={typing[c.id]} myId={myId} onOpen={() => nav(`/chat/${c.id}`)} />)}
         </div>
       </aside>
       <section className={`chat-thread ${active ? 'has-active' : ''}`}>
-        {active && current ? <Thread key={active} conv={current} onBack={() => nav('/chat')} /> : (
-          <div className="grow" style={{ display: 'grid', placeItems: 'center' }}><Empty title="Sélectionnez une conversation" icon={<I.chat size={40} />}>Vos échanges sont privés : seuls les membres d’une conversation peuvent la lire.</Empty></div>)}
+        {active && current ? <Thread key={active} conv={current} typingUser={typing[active]} onBack={() => nav('/chat')} /> : (
+          <div className="grow chat-wall" style={{ display: 'grid', placeItems: 'center' }}><Empty title="Sélectionnez une discussion" icon={<I.chat size={40} />}>Vos échanges sont privés : seuls les membres d’une conversation peuvent la lire.</Empty></div>)}
       </section>
       {creating && <NewConversation onClose={() => setCreating(false)} onCreated={(cid) => { setCreating(false); nav(`/chat/${cid}`); }} />}
     </div>
   );
 }
 
-function ConvAvatar({ conv }: { conv: any }) {
-  const { me } = useAuth();
-  const others = conv.members.filter((m: any) => m.id !== me!.user.id);
-  if (conv.kind === 'group') return <span className="avatar" style={{ background: 'var(--navy-900)', color: '#fff' }}><I.users size={16} /></span>;
-  const o = others[0];
-  return <div style={{ position: 'relative' }}><Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />{o?.online && <span style={{ position: 'absolute', right: 0, bottom: 0, width: 10, height: 10, borderRadius: 5, background: 'var(--success-500)', border: '2px solid var(--surface)' }} title="En ligne" />}</div>;
+function ConvItem({ conv: c, active, typingUser, myId, onOpen }: { conv: any; active: boolean; typingUser?: number; myId: number; onOpen: () => void }) {
+  const last = c.last_message;
+  const mine = last && last.sender_id === myId;
+  const sender = last && !mine && c.kind === 'group' ? c.members.find((m: any) => m.id === last.sender_id) : null;
+  const typist = typingUser ? c.members.find((m: any) => m.id === typingUser) : null;
+  return (
+    <button className={`chat-item ${active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={onOpen}>
+      <ConvAvatar conv={c} />
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="chat-item-top"><strong>{c.display_title}</strong><span className={`chat-stamp ${c.unread > 0 ? 'hot' : ''}`}>{listStamp(last?.created_at ?? c.created_at)}</span></div>
+        <div className="chat-item-bottom">
+          {typist ? <span className="chat-preview typing">{c.kind === 'group' ? `${typist.first_name} écrit…` : 'écrit…'}</span> : (
+            <span className="chat-preview">
+              {mine && <Ticks state={tickFor(last, c.others_delivered_id ?? 0, c.others_read_id ?? 0)} />}
+              {sender && `${sender.first_name} : `}{previewText(last)}
+            </span>)}
+          {c.unread > 0 && <span className="chat-unread" aria-label={`${c.unread} non lu${c.unread > 1 ? 's' : ''}`}>{c.unread > 99 ? '99+' : c.unread}</span>}
+        </div>
+      </div>
+    </button>
+  );
 }
 
-function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
+export function Ticks({ state }: { state: Tick }) {
+  const label = TICK_LABEL[state];
+  if (state === 'pending') return <span className="ticks" title={label} aria-label={label}><I.clock size={13} /></span>;
+  if (state === 'failed') return <span className="ticks failed" title={label} aria-label={label}><I.alert size={13} /></span>;
+  return <span className={`ticks ${state}`} title={label} aria-label={label}>{state === 'sent' ? <I.check size={15} /> : <I.checks size={16} />}</span>;
+}
+
+function ConvAvatar({ conv, size }: { conv: any; size?: 'sm' }) {
+  const { me } = useAuth();
+  const others = conv.members.filter((m: any) => m.id !== me!.user.id);
+  if (conv.kind === 'group') return <span className={`avatar chat-av group ${size ?? ''}`}><I.users size={18} /></span>;
+  const o = others[0];
+  return <div className="chat-av-wrap"><Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />{o?.online && <span className="chat-online" title="En ligne" />}</div>;
+}
+
+const nameColor = (id: number) => ['#1F5FD1', '#C8791E', '#2E9E6E', '#7A3FC2', '#C53A2E', '#12408F'][id % 6];
+
+function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; onBack: () => void }) {
   const call = useCall();
   const { me } = useAuth();
+  const myId = me!.user.id;
   const qc = useQueryClient(); const toast = useToast();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [reads, setReads] = useState<Record<number, number>>({});
+  const [delivered, setDelivered] = useState<Record<number, number>>({});
   const [text, setText] = useState('');
-  const [typing, setTyping] = useState(false);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [picker, setPicker] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | string | null>(null); // écran tactile : un appui sur la bulle affiche ses actions
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [info, setInfo] = useState(false);
   const [reporting, setReporting] = useState<Msg | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const typingTimer = useRef<number>(0);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastTypingEmit = useRef(0);
 
   const load = useQuery({ queryKey: ['messages', conv.id], queryFn: () => api.get(`/chat/conversations/${conv.id}/messages`) });
@@ -88,11 +173,12 @@ function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
       return [...server, ...cur.filter((m) => m.pending && !known.has(m.client_id))];
     });
     setReads(Object.fromEntries(load.data.reads.map((r: any) => [r.user_id, r.last_read_id])));
+    setDelivered(Object.fromEntries(load.data.reads.map((r: any) => [r.user_id, r.last_delivered_id ?? r.last_read_id])));
   }, [load.data]);
 
   const markRead = (last: number) => api.post(`/chat/conversations/${conv.id}/read`, { last_id: last }).then(() => { qc.invalidateQueries({ queryKey: ['conversations'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }); }).catch(() => {});
 
-  // Temps réel : nouveaux messages, lecture, saisie
+  // Temps réel : nouveaux messages, reçu, lu, réactions
   useEffect(() => {
     const offs = [
       onSocket('message', (m: Msg) => {
@@ -103,12 +189,12 @@ function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
           if (i >= 0) { const next = [...cur]; next[i] = m; return next; }
           return [...cur, m];
         });
-        if (m.sender_id !== me!.user.id) markRead(Number(m.id));
-        else qc.invalidateQueries({ queryKey: ['conversations'] });
+        if (m.sender_id !== myId) markRead(Number(m.id));
       }),
-      onSocket('read', (r: any) => { if (r.conversationId === conv.id) setReads((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastReadId) })); }),
-      onSocket('message_deleted', (r: any) => { if (r.conversationId === conv.id) setMsgs((cur) => cur.map((m) => (m.id === r.id ? { ...m, body: null, deleted_at: new Date().toISOString(), file_id: null } : m))); }),
-      onSocket('typing', (t: any) => { if (t.conversationId === conv.id && t.userId !== me!.user.id) { setTyping(true); clearTimeout(typingTimer.current); typingTimer.current = window.setTimeout(() => setTyping(false), 3000); } }),
+      onSocket('read', (r: any) => { if (r.conversationId === conv.id) { setReads((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastReadId) })); setDelivered((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastReadId) })); } }),
+      onSocket('delivered', (r: any) => { if (r.conversationId === conv.id) setDelivered((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastDeliveredId) })); }),
+      onSocket('reaction', (r: any) => { if (r.conversationId === conv.id) setMsgs((cur) => cur.map((m) => (m.id === r.messageId ? { ...m, reactions: r.reactions } : m))); }),
+      onSocket('message_deleted', (r: any) => { if (r.conversationId === conv.id) setMsgs((cur) => cur.map((m) => (m.id === r.id ? { ...m, body: null, deleted_at: new Date().toISOString(), file_id: null, reactions: [] } : m))); }),
     ];
     return () => offs.forEach((o) => o());
   }, [conv.id]);
@@ -116,14 +202,15 @@ function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
     const last = [...msgs].reverse().find((m) => typeof m.id === 'number');
-    if (last && last.sender_id !== me!.user.id && (reads[me!.user.id] ?? 0) < Number(last.id)) markRead(Number(last.id));
+    if (last && last.sender_id !== myId && (reads[myId] ?? 0) < Number(last.id)) markRead(Number(last.id));
   }, [msgs.length]);
 
-  async function send(body: string, fileId?: number | null, clientId = uid(), retry = false) {
-    if (!retry) setMsgs((cur) => [...cur, { id: `tmp-${clientId}`, conversation_id: conv.id, sender_id: me!.user.id, body, client_id: clientId, created_at: new Date().toISOString(), pending: true }]);
+  async function send(body: string, fileId?: number | null, clientId = uid(), retry = false, reply: Msg | null = null) {
+    const replyInfo = reply && typeof reply.id === 'number' ? { id: reply.id, sender_id: reply.sender_id, body: reply.body, deleted: !!reply.deleted_at, has_file: !!reply.file_id } : null;
+    if (!retry) setMsgs((cur) => [...cur, { id: `tmp-${clientId}`, conversation_id: conv.id, sender_id: myId, body, client_id: clientId, created_at: new Date().toISOString(), pending: true, reply_to: replyInfo }]);
     else setMsgs((cur) => cur.map((m) => (m.client_id === clientId ? { ...m, failed: false, pending: true } : m)));
     try {
-      const saved = await api.post(`/chat/conversations/${conv.id}/messages`, { body, file_id: fileId ?? null, client_id: clientId });
+      const saved = await api.post(`/chat/conversations/${conv.id}/messages`, { body, file_id: fileId ?? null, client_id: clientId, reply_to_id: replyInfo?.id ?? null });
       setMsgs((cur) => { const i = cur.findIndex((x) => x.client_id === clientId); if (i < 0) return [...cur, saved]; const n = [...cur]; n[i] = saved; return n; });
       qc.invalidateQueries({ queryKey: ['conversations'] });
     } catch (e) {
@@ -132,70 +219,105 @@ function Thread({ conv, onBack }: { conv: any; onBack: () => void }) {
     }
   }
 
-  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); send(t); };
+  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); setEmojiOpen(false); const r = replyTo; setReplyTo(null); send(t, null, uid(), false, r); };
   const onType = (v: string) => {
     setText(v);
     if (Date.now() - lastTypingEmit.current > 2000) { lastTypingEmit.current = Date.now(); getSocket()?.emit('typing', { conversationId: conv.id }); }
   };
   async function attach(file: File) {
-    try { const up = await api.upload(file, 'chat'); await send('', up.id); } catch (e) { toast(errMsg(e), 'error'); }
+    try { const up = await api.upload(file, 'chat'); const r = replyTo; setReplyTo(null); await send('', up.id, uid(), false, r); } catch (e) { toast(errMsg(e), 'error'); }
   }
   const del = useMutation({ mutationFn: (id: number) => api.del(`/chat/messages/${id}`) });
+  const react = useMutation({
+    mutationFn: (r: { id: number; emoji: string }) => api.put(`/chat/messages/${r.id}/reaction`, { emoji: r.emoji }),
+    onSuccess: (res, r) => setMsgs((cur) => cur.map((m) => (m.id === r.id ? { ...m, reactions: res.reactions } : m))),
+    onError: (e) => toast(errMsg(e), 'error'),
+  });
   const report = useMutation({ mutationFn: (r: { m: Msg; reason: string }) => api.post(`/chat/messages/${r.m.id}/report`, { reason: r.reason }), onSuccess: () => { toast('Message signalé aux modérateurs', 'success'); setReporting(null); } });
 
-  const others = conv.members.filter((m: any) => m.id !== me!.user.id);
-  const otherRead = Math.min(...others.map((o: any) => reads[o.id] ?? 0), Infinity);
+  const others = conv.members.filter((m: any) => m.id !== myId);
+  const minOf = (map: Record<number, number>) => others.length ? Math.min(...others.map((o: any) => map[o.id] ?? 0)) : 0;
+  const otherRead = minOf(reads);
+  const otherDelivered = Math.max(minOf(delivered), otherRead);
+  const nameOf = (id: number) => { if (id === myId) return 'Vous'; const p = conv.members.find((x: any) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : 'Ancien membre'; };
+  const typist = typingUser ? conv.members.find((m: any) => m.id === typingUser) : null;
 
-  // Séparateurs de jour
-  const withDays = useMemo(() => msgs.map((m, i) => ({ m, newDay: i === 0 || new Date(m.created_at).toDateString() !== new Date(msgs[i - 1].created_at).toDateString() })), [msgs]);
+  // Séparateurs de jour et regroupement des bulles consécutives d'une même personne
+  const rows = useMemo(() => msgs.map((m, i) => {
+    const prev = msgs[i - 1];
+    const newDay = !prev || new Date(m.created_at).toDateString() !== new Date(prev.created_at).toDateString();
+    return { m, newDay, cont: !newDay && prev?.sender_id === m.sender_id };
+  }), [msgs]);
+
+  const status = typist ? (conv.kind === 'group' ? `${typist.first_name} écrit…` : 'écrit…') : conv.kind === 'group' ? conv.members.map((m: any) => m.id === myId ? 'Vous' : m.first_name).join(', ') : others[0]?.online ? 'en ligne' : '';
 
   return (
     <>
-      <header className="row" style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+      <header className="chat-head">
         <Button variant="ghost" size="sm" icon className="chat-back" onClick={onBack} aria-label="Retour"><I.chevL /></Button>
         <ConvAvatar conv={conv} />
-        <div className="grow"><strong>{conv.display_title}</strong><div className="small muted">{typing ? 'écrit…' : conv.kind === 'group' ? `${conv.members.length} membres` : others[0]?.online ? 'En ligne' : ''}{conv.context_entity === 'lost_item' && <> · <Badge kind="accent">À propos d’un objet perdu</Badge></>}</div></div>
+        <button className="grow chat-head-title" onClick={() => setInfo(true)}>
+          <strong>{conv.display_title}</strong>
+          <span className={`small ${typist ? 'chat-typing-text' : others[0]?.online && conv.kind === 'direct' ? 'chat-online-text' : 'muted'}`}>{status}{conv.context_entity === 'lost_item' && <> · <Badge kind="accent">À propos d’un objet perdu</Badge></>}</span>
+        </button>
         {conv.kind === 'direct' && others[0] && callsSupported() && <>
-          <Button variant="ghost" size="sm" icon aria-label={`Appel vocal avec ${conv.display_title}`} title="Appel vocal" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, false)}><I.phone size={17} /></Button>
-          <Button variant="ghost" size="sm" icon aria-label={`Appel vidéo avec ${conv.display_title}`} title="Appel vidéo" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, true)}><I.video size={17} /></Button>
+          <button className="chat-round" aria-label={`Appel vocal avec ${conv.display_title}`} title="Appel vocal" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, false)}><I.phone size={17} /></button>
+          <button className="chat-round" aria-label={`Appel vidéo avec ${conv.display_title}`} title="Appel vidéo" disabled={call.phase !== 'idle'} onClick={() => startCall(conv.id, conv.display_title, true)}><I.video size={17} /></button>
         </>}
-        <Button variant="ghost" size="sm" icon aria-label="Informations" onClick={() => setInfo(true)}><I.users size={17} /></Button>
+        <button className="chat-round" aria-label="Informations sur la discussion" onClick={() => setInfo(true)}><I.users size={17} /></button>
       </header>
-      <div className="chat-messages" ref={listRef}>
+      <div className="chat-messages chat-wall" onClick={() => picker !== null && setPicker(null)}>
         {load.isLoading && <ListSkeleton rows={4} />}
         {load.error && <ErrorBox error={load.error} retry={() => load.refetch()} />}
-        {withDays.map(({ m, newDay }) => {
-          const mine = m.sender_id === me!.user.id;
-          const sender = conv.members.find((x: any) => x.id === m.sender_id);
-          const seen = mine && typeof m.id === 'number' && otherRead !== Infinity && otherRead >= m.id;
+        {rows.map(({ m, newDay, cont }) => {
+          const mine = m.sender_id === myId;
+          const numeric = typeof m.id === 'number';
+          const reactions = groupReactions(m.reactions, myId);
+          const myReaction = m.reactions?.find((r) => r.user_id === myId)?.emoji;
           return (
             <div key={m.client_id ?? m.id}>
-              {newDay && <div className="day-sep"><span>{fmtDate(m.created_at, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>}
-              <div className={`msg ${mine ? 'mine' : ''}`}>
-                {!mine && conv.kind === 'group' && <div className="small faint" style={{ marginBottom: 2 }}>{sender ? `${sender.first_name} ${sender.last_name}` : 'Ancien membre'}</div>}
-                <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`}>
-                  {m.deleted_at ? <em className="faint">Message supprimé</em> : <>
-                    {m.file_id && (m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} style={{ maxWidth: 240, borderRadius: 8, display: 'block', marginBottom: m.body ? 6 : 0 }} /> : <a href={fileUrl(m.file_id)} className="row" style={{ color: 'inherit' }}><I.file size={16} /> {m.file_name} <span className="small faint">{fmtSize(m.file_size)}</span></a>)}
-                    {m.body && <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</span>}</>}
+              {newDay && <div className="day-sep"><span>{dayLabel(m.created_at)}</span></div>}
+              <div className={`msg ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${reactions.length ? 'has-reactions' : ''} ${sel === m.id ? 'selected' : ''}`}>
+                <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)}>
+                  {!mine && !cont && conv.kind === 'group' && <div className="bubble-author" style={{ color: nameColor(m.sender_id) }}>{nameOf(m.sender_id)}</div>}
+                  {m.deleted_at ? <em className="bubble-deleted">🚫 Message supprimé</em> : <>
+                    {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
+                    {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
+                    {m.file_id && (m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /> : <a href={fileUrl(m.file_id)} className="bubble-file"><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
+                    {m.body && <span className="bubble-text">{m.body}</span>}</>}
+                  <span className="bubble-meta">{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
+                  {reactions.length > 0 && <span className="bubble-reactions">{reactions.map((r) => <button key={r.emoji} className={r.mine ? 'mine' : ''} aria-label={`${r.emoji} ${r.count}${r.mine ? ', dont vous' : ''}`} onClick={() => numeric && react.mutate({ id: m.id as number, emoji: r.emoji })}>{r.emoji}{r.count > 1 && ` ${r.count}`}</button>)}</span>}
                 </div>
-                <div className="small faint msg-meta">
-                  {fmtTime(m.created_at)}{m.pending && ' · envoi…'}{seen && ' · vu'}
-                  {m.failed && <> · <button className="link-btn" onClick={() => send(m.body ?? '', m.file_id, m.client_id, true)}>Réessayer</button></>}
-                  {!mine && !m.deleted_at && <button className="link-btn" onClick={() => setReporting(m)}>Signaler</button>}
-                  {mine && !m.deleted_at && typeof m.id === 'number' && <button className="link-btn" onClick={() => confirm('Supprimer ce message ?') && del.mutate(m.id as number)}>Supprimer</button>}
-                </div>
+                {m.failed && <div className="small msg-failed">Non envoyé · <button className="link-btn" onClick={() => send(m.body ?? '', m.file_id, m.client_id, true)}>Réessayer</button></div>}
+                {numeric && !m.deleted_at && (
+                  <div className="msg-tools">
+                    <button aria-label="Réagir" title="Réagir" onClick={(e) => { e.stopPropagation(); setPicker(picker === m.id ? null : (m.id as number)); }}><I.smile size={16} /></button>
+                    <button aria-label="Répondre" title="Répondre" onClick={() => { setReplyTo(m); inputRef.current?.focus(); }}><I.reply size={16} /></button>
+                    {mine ? <button aria-label="Supprimer" title="Supprimer" onClick={() => confirm('Supprimer ce message pour tout le monde ?') && del.mutate(m.id as number)}><I.trash size={15} /></button>
+                      : <button aria-label="Signaler" title="Signaler" onClick={() => setReporting(m)}><I.alert size={15} /></button>}
+                  </div>)}
+                {picker === m.id && (
+                  <div className="reaction-picker" role="group" aria-label="Choisir une réaction">
+                    {REACTIONS.map((e) => <button key={e} className={myReaction === e ? 'on' : ''} aria-label={`Réagir ${e}`} onClick={() => { react.mutate({ id: m.id as number, emoji: e }); setPicker(null); }}>{e}</button>)}
+                  </div>)}
               </div>
             </div>);
         })}
-        {!load.isLoading && msgs.length === 0 && <div className="empty small">Aucun message. Dites bonjour 👋</div>}
+        {typist && <div className="msg"><div className="bubble typing-bubble" aria-label={`${typist.first_name} écrit`}><i /><i /><i /></div></div>}
+        {!load.isLoading && msgs.length === 0 && <div className="day-sep"><span>Aucun message. Dites bonjour 👋</span></div>}
         <div ref={endRef} />
       </div>
       {conv.blocked ? <div className="alert warning" style={{ margin: 12 }}>Cette conversation est bloquée.</div> : (
-        <form className="row" onSubmit={submit} style={{ padding: 12, borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>
-          <label className="btn btn-ghost btn-icon" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.upload /><input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} /></label>
-          <textarea className="textarea" rows={1} style={{ minHeight: 42, maxHeight: 140, resize: 'none' }} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e as any); } }} />
-          <Button type="submit" variant="primary" icon aria-label="Envoyer" disabled={!text.trim()}><I.send /></Button>
-        </form>)}
+        <div className="chat-compose-wrap">
+          {replyTo && <div className="chat-replying"><div><b>{nameOf(replyTo.sender_id)}</b><span>{replyTo.body ?? (replyTo.file_id ? '📎 Pièce jointe' : '')}</span></div><button className="chat-round ghost" aria-label="Annuler la réponse" onClick={() => setReplyTo(null)}><I.x size={16} /></button></div>}
+          {emojiOpen && <div className="emoji-panel" role="group" aria-label="Émojis">{EMOJIS.map((e) => <button key={e} onClick={() => { setText((t) => t + e); inputRef.current?.focus(); }}>{e}</button>)}</div>}
+          <form className="chat-compose" onSubmit={submit}>
+            <button type="button" className="chat-round ghost" aria-label="Émojis" aria-pressed={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><I.smile size={19} /></button>
+            <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} /></label>
+            <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e as any); } if (e.key === 'Escape') setReplyTo(null); }} />
+            <button type="submit" className="chat-send" aria-label="Envoyer" disabled={!text.trim()}><I.send size={18} /></button>
+          </form>
+        </div>)}
       {info && <ConversationInfo conv={conv} onClose={() => setInfo(false)} />}
       {reporting && <ReportModal onClose={() => setReporting(null)} onSubmit={(reason) => report.mutate({ m: reporting, reason })} busy={report.isPending} />}
     </>
