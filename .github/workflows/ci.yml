@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
-      - run: npx playwright test e2e/tests/01-auth.spec.ts e2e/tests/02-crawl.spec.ts e2e/tests/19-tableau-de-bord.spec.ts e2e/tests/24-communaute.spec.ts
+      - run: npx playwright test e2e/tests/00-diag-moteurs.spec.ts e2e/tests/01-auth.spec.ts e2e/tests/02-crawl.spec.ts e2e/tests/19-tableau-de-bord.spec.ts e2e/tests/24-communaute.spec.ts
         env: { E2E_ENGINE: '${{ matrix.engine }}', DEBUG: 'pw:browser' }   # journal du navigateur : explique un éventuel « Page crashed »
       - uses: actions/upload-artifact@v4
         if: failure()
