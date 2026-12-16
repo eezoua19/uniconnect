@@ -398,6 +398,7 @@
 | GET | `/api/social/help` | perm: `social.use` |  |
 | POST | `/api/social/help` | perm: `social.use` |  |
 | POST | `/api/social/help/:id/close` | perm: `social.use` |  |
+| GET | `/api/social/feed` | perm: `social.use` |  |
 
 ## site
 
@@ -408,4 +409,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**251 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**252 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

@@ -50,3 +50,14 @@ test.describe('Communauté', () => {
     expect(o.sw).toBeLessThanOrEqual(o.vw + 1);
   });
 });
+
+test('fil du campus : nouveaux clubs et entraide, filtrables par type', async ({ page }) => {
+  await apiLogin(page, ACCOUNTS.student);
+  await page.goto('/communaute/fil');
+  await expect(page.locator('.feed-item').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Nouveau club' }).click();
+  await expect(page.locator('.feed-item[data-tone="green"]').first()).toBeVisible();
+  expect(await page.locator('.feed-item:not([data-tone="green"])').count()).toBe(0);
+  await page.locator('.feed-item .feed-card').first().click();
+  await expect(page).toHaveURL(/\/communaute\/clubs\/\d+/);
+});

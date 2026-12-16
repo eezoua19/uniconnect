@@ -265,3 +265,10 @@
 
 /* Pastille « Démo » de la barre du haut (couleurs : .badge.warning, contrastes déjà vérifiés) */
 .demo-badge { font-weight: 700; cursor: help; }
+
+/* Style « booster » commun à toutes les pages : gros titre serré, surtitre en couleur de marque avec un trait */
+.page-head h1 { font-size: clamp(2rem, 3.4vw, 2.9rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+.page-head .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-700); font-weight: 750; }
+.page-head .eyebrow::before { content: ''; width: 22px; height: 3px; border-radius: 3px; background: var(--accent-600); }
+:root[data-theme='dark'] .page-head .eyebrow { color: var(--accent-500); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .page-head .eyebrow { color: var(--accent-500); } }

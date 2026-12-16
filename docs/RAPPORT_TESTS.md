@@ -6,7 +6,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 
 | Contrôle | Résultat |
 |---|---|
-| `npm test` | **406 tests : 397 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
+| `npm test` | **408 tests : 399 fonctionnels/sécurité (2 fichiers en parallèle) puis 9 de performance exécutés seuls** |
 | `npm run typecheck` (serveur, tests inclus + interface) | **0 erreur** |
 | `npm run build` (interface) | réussi — bundle principal 405 kB (**126 kB gzip**), modules chargés à la demande |
 | `node scripts/check-contrast.mjs` | **18 paires de couleurs sur 18 ≥ 4,5:1** (WCAG AA) |
@@ -35,7 +35,7 @@ Rapport établi à partir de l'exécution réelle de `npm test` (Node 26, Window
 | `seed.test.ts` | 2 | jeu de démonstration réexécutable avec un compte réel présent ; refus en production |
 | `test-perf/perf.test.ts` | 9 | latences sous charge, débit, écritures concurrentes, courses sur renvoi simultané, plans d'exécution (index) |
 
-### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 121 tests, ≈ 7 min
+### Tests de bout en bout dans un vrai navigateur (`npm run e2e`) — 122 tests, ≈ 7 min
 
 Un **vrai Chrome** (celui de la machine, rien n'est téléchargé) pilote l'application compilée, branchée sur une **base temporaire neuve** avec les données de démonstration (`e2e/start-server.mjs`, port 4101 ; jamais votre base). Aucune relance automatique : un test intermittent apparaît comme un échec.
 

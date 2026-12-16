@@ -40,6 +40,7 @@ const AutomationPage = L(() => import('../modules/admin/Automation'), 'Automatio
 const PrivacyPage = L(() => import('../modules/legal/Legal'), 'PrivacyPage');
 const TermsPage = L(() => import('../modules/legal/Legal'), 'TermsPage');
 const CookiesPage = L(() => import('../modules/legal/Legal'), 'CookiesPage');
+const FeedPage = L(() => import('../modules/community/Community'), 'FeedPage');
 const PeoplePage = L(() => import('../modules/community/Community'), 'PeoplePage');
 const PersonPage = L(() => import('../modules/community/Community'), 'PersonPage');
 const ClubsPage = L(() => import('../modules/community/Community'), 'ClubsPage');
@@ -141,6 +142,7 @@ export function App() {
         <Route path="support" element={<Guard perm="support.create"><SupportHome /></Guard>} />
         <Route path="support/nouveau" element={<Guard perm="support.create"><NewTicket /></Guard>} />
         <Route path="support/:id" element={<Guard perm="support.create"><TicketDetail /></Guard>} />
+        <Route path="communaute/fil" element={<Guard perm="social.use"><FeedPage /></Guard>} />
         <Route path="communaute" element={<Guard perm="social.use"><PeoplePage /></Guard>} />
         <Route path="communaute/profil/:id" element={<Guard perm="social.use"><PersonPage /></Guard>} />
         <Route path="communaute/clubs" element={<Guard perm="social.use"><ClubsPage /></Guard>} />

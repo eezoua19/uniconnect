@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qs, relative, safeHref } from '../../lib/api';
+import { api, fmtDate, fmtDateTime, qs, relative, safeHref } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
@@ -30,15 +30,61 @@ function useWriteTo() {
 
 function SectionTabs() {
   const { pathname } = useLocation(); const nav = useNavigate();
-  const tab = pathname.startsWith('/communaute/clubs') ? 'clubs' : pathname.startsWith('/communaute/entraide') ? 'help' : 'people';
-  return <Tabs value={tab} onChange={(t) => nav(t === 'people' ? '/communaute' : t === 'clubs' ? '/communaute/clubs' : '/communaute/entraide')}
-    items={[{ id: 'people', label: 'Camarades' }, { id: 'clubs', label: 'Clubs et associations' }, { id: 'help', label: 'Entraide' }]} />;
+  const tab = pathname.startsWith('/communaute/clubs') ? 'clubs' : pathname.startsWith('/communaute/entraide') ? 'help' : pathname.startsWith('/communaute/fil') ? 'feed' : 'people';
+  const to = { feed: '/communaute/fil', people: '/communaute', clubs: '/communaute/clubs', help: '/communaute/entraide' } as const;
+  return <Tabs value={tab} onChange={(t) => nav(to[t])}
+    items={[{ id: 'feed', label: 'Fil du campus' }, { id: 'people', label: 'Camarades' }, { id: 'clubs', label: 'Clubs et associations' }, { id: 'help', label: 'Entraide' }]} />;
 }
 
 function Head() {
   return <PageHead eyebrow="Communauté" title="Connecte-toi au campus"
     subtitle="Trouve des camarades de ta filière ou d’ailleurs, rejoins un club, demande ou propose de l’aide."
     actions={<Link to="/profil#profil-public" className="btn btn-secondary"><I.edit size={16} /> Mon profil public</Link>} />;
+}
+
+// ─────────────────────────── Fil du campus ───────────────────────────
+
+const FEED_TYPES: Record<string, { label: string; icon: keyof typeof I; tone: string }> = {
+  announcement: { label: 'Annonce', icon: 'megaphone', tone: 'accent' },
+  event: { label: 'Événement', icon: 'ticket', tone: 'violet' },
+  opportunity: { label: 'Opportunité', icon: 'briefcase', tone: 'amber' },
+  club: { label: 'Nouveau club', icon: 'star', tone: 'green' },
+  help: { label: 'Entraide', icon: 'users', tone: 'rose' },
+};
+
+export function FeedPage() {
+  const [type, setType] = useState('');
+  const q = useQuery({ queryKey: ['feed'], queryFn: () => api.get('/social/feed?limit=60') });
+  const items = (q.data ?? []).filter((i: any) => !type || i.type === type);
+  return (
+    <div className="stack" style={{ ['--gap' as any]: '20px' }}>
+      <Head />
+      <SectionTabs />
+      <div className="feed-filters" role="group" aria-label="Filtrer le fil">
+        {[['', 'Tout'], ...Object.entries(FEED_TYPES).map(([k, v]) => [k, v.label])].map(([k, label]) => (
+          <button key={k} type="button" className={`chip-filter${type === k ? ' on' : ''}`} aria-pressed={type === k} onClick={() => setType(k)}>{label}</button>))}
+      </div>
+      {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorBox error={q.error} retry={() => q.refetch()} /> : !items.length
+        ? <Empty title="Rien de neuf pour l’instant" icon={<I.megaphone size={36} />} action={<Link to="/communaute/clubs" className="btn btn-primary">Créer un club</Link>}>Le fil se remplit avec les annonces, événements, clubs et demandes d’entraide.</Empty>
+        : <ol className="feed">{items.map((i: any) => {
+            const t = FEED_TYPES[i.type]; const Icon = I[t.icon];
+            return (
+              <li key={`${i.type}-${i.id}`} className="feed-item" data-tone={t.tone}>
+                <span className="feed-icon" aria-hidden><Icon size={18} /></span>
+                <Link to={i.link} className="card feed-card">
+                  <div className="feed-top"><span className="feed-type">{i.type === 'help' ? (i.meta.kind === 'need' ? 'Cherche de l’aide' : 'Propose son aide') : t.label}</span>
+                    {i.meta.official && <Badge kind="official">Officiel</Badge>}<span className="small faint">{relative(i.at)}</span></div>
+                  <h3 className="feed-title">{i.title}</h3>
+                  {i.type === 'help' ? <p className="small muted">{i.meta.author}{i.summary ? ` · ${i.summary}` : ''}</p>
+                    : i.summary && <p className="small muted feed-summary">{i.summary}</p>}
+                  {i.type === 'event' && i.meta.starts_at && <p className="small"><I.calendar size={14} style={{ verticalAlign: -2 }} /> {fmtDateTime(i.meta.starts_at)}</p>}
+                  {i.type === 'club' && <p className="small"><strong>{i.meta.members}</strong> membre{i.meta.members > 1 ? 's' : ''} · {CLUB_CATEGORIES[i.meta.category]}</p>}
+                  {i.type === 'opportunity' && i.meta.deadline && <p className="small">Avant le {fmtDate(i.meta.deadline)}</p>}
+                </Link>
+              </li>);
+          })}</ol>}
+    </div>
+  );
 }
 
 // ─────────────────────────── Camarades ───────────────────────────

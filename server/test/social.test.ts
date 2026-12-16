@@ -123,3 +123,30 @@ describe('Entraide', () => {
     assert.equal(db.get<any>("SELECT COUNT(*) AS n FROM clubs WHERE created_by = ? AND archived_at IS NULL", w.ids.stu3).n, 0, 'ses clubs restés vides sont fermés');
   });
 });
+
+describe('Fil d’actualité du campus', () => {
+  test('rassemble clubs et entraide récents, triés du plus récent au plus ancien, sans les annonces d’un profil masqué', async () => {
+    const s4 = await as(w, 'stu2');
+    const club = (await s4.post('/api/social/clubs', { name: 'Club Fil', category: 'culture', description: 'Club créé pour vérifier le fil d’actualité.' })).json.id;
+    const help = (await s4.post('/api/social/help', { kind: 'offer', topic: 'Aide pour le fil', details: null })).json.id;
+    const feed = (await s1.get('/api/social/feed')).json;
+    assert.ok(feed.some((i: any) => i.type === 'club' && i.id === club && i.link === `/communaute/clubs/${club}`));
+    assert.ok(feed.some((i: any) => i.type === 'help' && i.id === help));
+    const dates = feed.map((i: any) => i.at);
+    assert.deepEqual(dates, [...dates].sort().reverse(), 'trié par date décroissante');
+    for (const i of feed) assert.equal(JSON.stringify(i).includes('@'), false, 'aucune adresse e-mail dans le fil');
+    // Profil privé : son annonce d'entraide sort du fil des autres
+    await s4.patch('/api/social/me', { profile_visibility: 'private' });
+    assert.equal((await s1.get('/api/social/feed')).json.some((i: any) => i.type === 'help' && i.id === help), false);
+    await s4.patch('/api/social/me', { profile_visibility: 'campus' });
+  });
+  test('une annonce ciblée sur une autre filière n’apparaît pas ; celle de sa filière, si', async () => {
+    const officer = await as(w, 'officer');
+    const other = await officer.post('/api/campus/announcements', { title: 'Réservé à la filière SIR', body: 'Message pour une autre filière uniquement.', category: 'annonce', target_program_id: w.ids.prog2 });
+    const mine = await officer.post('/api/campus/announcements', { title: 'Pour la filière GL', body: 'Message pour la filière de stu1.', category: 'annonce', target_program_id: w.ids.prog });
+    assert.equal(other.status, 201); assert.equal(mine.status, 201);
+    const feed = (await s1.get('/api/social/feed')).json;
+    assert.equal(feed.some((i: any) => i.type === 'announcement' && i.id === other.json.id), false);
+    assert.ok(feed.some((i: any) => i.type === 'announcement' && i.id === mine.json.id));
+  });
+});

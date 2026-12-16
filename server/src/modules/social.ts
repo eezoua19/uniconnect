@@ -10,6 +10,7 @@ import { requirePerm, can, type AuthUser } from '../lib/auth.ts';
 import { parse, notFound, forbidden, conflict, text, optText, like, pageParams, httpUrl, HttpError } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
 import { notify } from '../lib/notify.ts';
+import { announcementVisibility } from './campus.ts';
 
 export const router = Router();
 
@@ -281,6 +282,43 @@ router.post('/help/:id/close', requirePerm('social.use'), (req, res) => {
   run("UPDATE help_posts SET status = 'closed', closed_at = ? WHERE id = ?", now(), h.id);
   if (h.user_id !== req.user!.id) audit(req, 'social.help_closed_by_moderator', 'help_post', h.id, {}, 'warning');
   res.json({ ok: true });
+});
+
+// ─────────────────────────── Fil d'actualité du campus ───────────────────────────
+// Un seul fil, trié par date, qui rassemble ce qui bouge : annonces, événements, opportunités, nouveaux clubs, entraide.
+// Chaque source respecte ses propres droits (permission du module, ciblage des annonces, visibilité des profils).
+
+type FeedItem = { type: 'announcement' | 'event' | 'opportunity' | 'club' | 'help'; id: number; title: string; summary: string | null; at: string; link: string; meta: Record<string, unknown> };
+
+export function campusFeed(u: AuthUser, limit = 30): FeedItem[] {
+  const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+  const t = now();
+  const items: FeedItem[] = [];
+  if (can(u, 'campus.read')) {
+    const av = announcementVisibility(u);
+    for (const a of all<any>(`SELECT a.id, a.title, a.summary, a.category, a.is_official, a.publish_at FROM announcements a WHERE ${av.sql} AND a.publish_at <= ? AND a.publish_at >= ? AND a.archived = 0 ORDER BY a.publish_at DESC LIMIT 15`, ...av.params, t, since))
+      items.push({ type: 'announcement', id: a.id, title: a.title, summary: a.summary, at: a.publish_at, link: `/campus/${a.id}`, meta: { official: !!a.is_official, category: a.category } });
+  }
+  if (can(u, 'events.read')) {
+    for (const e of all<any>("SELECT id, title, kind, location, starts_at, created_at FROM events WHERE status = 'published' AND starts_at > ? AND created_at >= ? ORDER BY created_at DESC LIMIT 10", t, since))
+      items.push({ type: 'event', id: e.id, title: e.title, summary: e.location, at: e.created_at, link: `/evenements/${e.id}`, meta: { starts_at: e.starts_at, kind: e.kind } });
+  }
+  if (can(u, 'opportunities.read')) {
+    for (const o of all<any>("SELECT id, title, organization, kind, deadline, COALESCE(reviewed_at, created_at) AS at FROM opportunities WHERE status = 'approved' AND (deadline IS NULL OR deadline >= ?) AND COALESCE(reviewed_at, created_at) >= ? ORDER BY at DESC LIMIT 10", t.slice(0, 10), since))
+      items.push({ type: 'opportunity', id: o.id, title: o.title, summary: o.organization, at: o.at, link: `/opportunites/${o.id}`, meta: { kind: o.kind, deadline: o.deadline } });
+  }
+  if (can(u, 'social.use')) {
+    for (const c of all<any>('SELECT c.id, c.name, c.category, c.description, c.created_at, (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id) AS members FROM clubs c WHERE c.archived_at IS NULL AND c.created_at >= ? ORDER BY c.created_at DESC LIMIT 10', since))
+      items.push({ type: 'club', id: c.id, title: c.name, summary: c.description, at: c.created_at, link: `/communaute/clubs/${c.id}`, meta: { category: c.category, members: c.members } });
+    for (const h of all<any>(`SELECT h.id, h.kind, h.topic, h.details, h.created_at, u.first_name, u.last_name, h.user_id FROM help_posts h JOIN users u ON u.id = h.user_id
+        WHERE h.status = 'open' AND h.created_at >= ? AND ${VISIBLE_SQL} ORDER BY h.created_at DESC LIMIT 10`, since, ...visibleParams(u)))
+      items.push({ type: 'help', id: h.id, title: h.topic, summary: h.details, at: h.created_at, link: '/communaute/entraide', meta: { kind: h.kind, author: `${h.first_name} ${h.last_name}`, author_id: h.user_id, mine: h.user_id === u.id } });
+  }
+  return items.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, limit);
+}
+
+router.get('/feed', requirePerm('social.use'), (req, res) => {
+  res.json(campusFeed(req.user!, Math.min(Math.max(Number(req.query.limit) || 30, 1), 60)));
 });
 
 /** Petit résumé pour le tableau de bord : clubs de la personne et annonces d'entraide de sa filière. */

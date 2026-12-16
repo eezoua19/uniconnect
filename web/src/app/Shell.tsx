@@ -31,6 +31,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     { to: '/groupes', label: 'Groupes de travail', icon: 'users', perm: 'groups.use' },
   ] },
   { title: 'Communauté', items: [
+    { to: '/communaute/fil', label: 'Fil du campus', icon: 'list', perm: 'social.use' },
     { to: '/communaute', label: 'Camarades', icon: 'users', perm: 'social.use' },
     { to: '/communaute/clubs', label: 'Clubs', icon: 'star', perm: 'social.use' },
     { to: '/communaute/entraide', label: 'Entraide', icon: 'lifebuoy', perm: 'social.use' },

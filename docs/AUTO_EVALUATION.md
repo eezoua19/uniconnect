@@ -2,11 +2,11 @@
 
 > Cette note est **une auto-évaluation** : son auteur n'est pas neutre. Elle reflète uniquement ce qui a été **réellement exécuté et mesuré** (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md)). Elle n'atteint **pas** l'objectif de 90/100 fixé par le cahier des charges ; les raisons et le chemin pour y arriver sont détaillés ci-dessous. Une évaluation indépendante (jury, audit externe, utilisateurs réels) est recommandée.
 
-## Note : **81 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
+## Note : **82 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
 
 | Critère | Note | Barème |
 |---|---:|---:|
-| Identité visuelle et design | **11** | 15 |
+| Identité visuelle et design | **12** | 15 |
 | Expérience utilisateur | **12** | 15 |
 | Fonctionnalités | **18** | 20 |
 | Architecture logicielle | **13** | 15 |
@@ -14,13 +14,13 @@
 | Performance | **6** | 10 |
 | Responsive et accessibilité | **4** | 5 |
 | Tests et documentation | **5** | 5 |
-| **Total** | **81** | **100** |
+| **Total** | **82** | **100** |
 
 ## Justification détaillée
 
-### Identité visuelle et design — 11/15
+### Identité visuelle et design — 12/15
 **Acquis** : une identité propre et cohérente aux couleurs de l'UJA (bleu nuit `#041F48`, bleu marial `#1F5FD1`, ambre `#FFB020` pour les examens ; Manrope pour les titres, Inter pour l'interface, IBM Plex Mono pour les données), des jetons de design en variables CSS, thème clair/sombre, composants écrits à la main (boutons, champs, badges fonctionnels, modales accessibles, tableaux, états vides/erreur/chargement), des compositions propres à certains modules (carte étudiante, grille d'emploi du temps, Kanban, plan du campus), contrastes WCAG AA **calculés** sur 18 paires. Pas de dégradé violet/bleu ni de gabarit SaaS générique.
-**Acquis (16/12/2026)** : logo « le U qui relie » choisi parmi trois propositions ([IDENTITE_VISUELLE.md](IDENTITE_VISUELLE.md)), tableau de bord étudiant au style « booster » (bandeau « En ce moment », graphique « Ma semaine », examens à venir), curseur animé sur ordinateur.
+**Acquis (16/12/2026)** : logo « le U qui relie » choisi parmi trois propositions ([IDENTITE_VISUELLE.md](IDENTITE_VISUELLE.md)), tableau de bord étudiant au style « booster » (bandeau « En ce moment », graphique « Ma semaine », examens à venir), curseur animé sur ordinateur. En-têtes de page « booster » sur toutes les pages (gros titre, surtitre à la couleur d'accent) et fil d'actualité du campus en frise colorée par type.
 **Faiblesses** : aucune illustration ni imagerie ; **graphiques rudimentaires** (histogramme d'activité et barres de progression, pas de bibliothèque de visualisation) ; animations limitées (entrée de page, modales, toasts, squelettes) — **pas d'animation des graphiques ni de transitions entre modules** malgré la partie 7 ; **le thème sombre n'a pas été inspecté visuellement** ; plusieurs écrans n'ont été vus qu'en structure, pas en capture ; aucune validation du design par de vrais utilisateurs.
 
 ### Expérience utilisateur — 12/15
@@ -40,7 +40,7 @@
 ### Architecture logicielle — 13/15
 **Acquis (16/12/2026)** : analyse statique ESLint (TypeScript, hooks React, accessibilité jsx-a11y) bloquante dans la CI ; image Docker construite et démarrée par la CI (sonde de santé) avec un `.dockerignore` ; mises à jour de dépendances proposées chaque semaine par Dependabot ; couverture des tests serveur mesurée (91 % des lignes, 81 % des branches).
 **Acquis** : modules séparés, couche d'accès aux données isolée, migrations versionnées transactionnelles, règles de visibilité réutilisées par la recherche et l'assistant, bus d'événements typé qui découple les modules, configuration par variables d'environnement, choix justifiés et **écarts assumés** documentés ([ARCHITECTURE.md](ARCHITECTURE.md)).
-**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 121 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
+**Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 122 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
 
 ### Sécurité — 12/15
 **Acquis** : voir [SECURITE.md](SECURITE.md). Mesures nombreuses, **chacune vérifiée par un test** et, pour les principales, par mutation. La vérification adversariale a révélé et fait corriger **sept failles réelles** (énumération de comptes, XSS persistant, IP forgeable, CSRF non défendu, injection CSV, cache de fichier privé par le service worker, session périmée affichée comme valide).
@@ -56,7 +56,7 @@
 
 ### Tests et documentation — 5/5
 **Acquis** : plus de 380 tests serveur (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md) pour le nombre exact) (sécurité, temps réel, exploitation, imports, performance), éprouvés par mutation ; rapport de tests, API générée depuis le code, guides d'installation, de déploiement, de maintenance, de démonstration, liste de ce qui reste à configurer, documentation des limites.
-**Acquis (nouveau)** : **121 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : un seul navigateur ; la CI GitHub les exécute à chaque PR depuis le 16/12/2026 ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
+**Acquis (nouveau)** : **122 tests de bout en bout Playwright dans un vrai Chrome** (connexion, inscription avec confirmation, parcours de toutes les pages des cinq rôles, navigation répétée, assistant, mascotte y compris « réduire les animations », imports CSV, réactions d'Uni aux devoirs, accessibilité), sur une base temporaire isolée. **Faiblesses** : Chrome en local, et Firefox et WebKit sur une sélection de parcours en CI ; la CI GitHub les exécute à chaque PR depuis le 16/12/2026 ; les guides de déploiement et le Dockerfile n'ont pas été exécutés sur un vrai serveur ; ces tests n'appellent pas Gemini (vérifié à part par `npm run ai:check`).
 
 ## Audit de mise en production (26/11/2026)
 
