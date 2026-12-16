@@ -2,19 +2,19 @@
 
 > Cette note est **une auto-évaluation** : son auteur n'est pas neutre. Elle reflète uniquement ce qui a été **réellement exécuté et mesuré** (voir [RAPPORT_TESTS.md](RAPPORT_TESTS.md)). Elle n'atteint **pas** l'objectif de 90/100 fixé par le cahier des charges ; les raisons et le chemin pour y arriver sont détaillés ci-dessous. Une évaluation indépendante (jury, audit externe, utilisateurs réels) est recommandée.
 
-## Note : **80 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
+## Note : **81 / 100** (76 au 26/11/2026, réévaluée le 16/12/2026)
 
 | Critère | Note | Barème |
 |---|---:|---:|
 | Identité visuelle et design | **11** | 15 |
 | Expérience utilisateur | **12** | 15 |
 | Fonctionnalités | **18** | 20 |
-| Architecture logicielle | **12** | 15 |
+| Architecture logicielle | **13** | 15 |
 | Sécurité | **12** | 15 |
 | Performance | **6** | 10 |
 | Responsive et accessibilité | **4** | 5 |
 | Tests et documentation | **5** | 5 |
-| **Total** | **80** | **100** |
+| **Total** | **81** | **100** |
 
 ## Justification détaillée
 
@@ -37,7 +37,8 @@
 **Acquis** : les **15 modules** sont opérationnels de bout en bout (API, base réelle, interface, notifications, permissions, tests), 220 routes, cinq profils avec permissions modifiables, statistiques issues de données réelles, aucun contenu simulé présenté comme réel (l'assistant dit lui-même qu'il n'utilise pas d'IA tant qu'aucune clé n'est configurée).
 **Manques** : texte des documents Word/PowerPoint/Excel (non lu ; les PDF et images sont transcrits **uniquement si Gemini est configuré**, voir [IA.md](IA.md)) ; import CSV des **résultats/notes** (l'emploi du temps et les inscriptions sont désormais importables, voir [IMPORT.md](IMPORT.md)) ; vérification de l'e-mail à l'inscription ; notifications push ; vue calendrier des tâches de groupe sous forme de liste par jour (pas de grille) ; pas d'éditeur graphique du plan (positions saisies en nombres) ; images d'annonces/événements acceptées par l'API mais sans interface de téléversement ; **assistant IA et transcription testés contre un faux serveur Gemini uniquement : à valider avec `npm run ai:check -w server` et une vraie clé** ; **service worker non validé dans un vrai navigateur** ; transport SMTP testé seulement contre un serveur inexistant et un transport factice.
 
-### Architecture logicielle — 12/15
+### Architecture logicielle — 13/15
+**Acquis (16/12/2026)** : analyse statique ESLint (TypeScript, hooks React, accessibilité jsx-a11y) bloquante dans la CI ; image Docker construite et démarrée par la CI (sonde de santé) avec un `.dockerignore` ; mises à jour de dépendances proposées chaque semaine par Dependabot ; couverture des tests serveur mesurée (91 % des lignes, 81 % des branches).
 **Acquis** : modules séparés, couche d'accès aux données isolée, migrations versionnées transactionnelles, règles de visibilité réutilisées par la recherche et l'assistant, bus d'événements typé qui découple les modules, configuration par variables d'environnement, choix justifiés et **écarts assumés** documentés ([ARCHITECTURE.md](ARCHITECTURE.md)).
 **Faiblesses** : **SQLite et un seul processus au lieu de PostgreSQL** demandé (portage décrit mais non réalisé) ; pas d'ORM ; serveur en TypeScript **non strict** (`strict: false`, nombreux `any`) — dette de typage ; fichiers de modules longs ; pas de spécification OpenAPI lisible par machine (le document d'API est généré mais textuel). **L'intégration continue tourne sur GitHub** depuis le 16/12/2026 (types, tests, contrastes, doc d'API, build, 121 tests de bout en bout, contrôle de production, `npm audit`) et passe sur `main`.
 

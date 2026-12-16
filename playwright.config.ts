@@ -1,5 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
+// E2E_ENGINE=firefox ou webkit (moteur de Safari) : navigateurs téléchargés par `npx playwright install`, utilisés par la CI
+// pour vérifier les parcours principaux hors de Chrome. Sans E2E_ENGINE : le Chrome installé sur la machine.
+const engine = process.env.E2E_ENGINE as 'firefox' | 'webkit' | undefined;
+
 // Tests de bout en bout : un vrai Chrome (celui installé sur la machine, rien n'est téléchargé) pilote l'application
 // compilée, branchée sur une base temporaire (voir e2e/start-server.mjs). Lancement : npm run e2e
 export default defineConfig({
@@ -14,7 +18,7 @@ export default defineConfig({
     // Par défaut, le bandeau de consentement est déjà traité (refus) pour qu'il ne masque pas les boutons des autres tests ;
     // le comportement du bandeau lui-même est testé à part, sans cet état (17-production.spec.ts).
     storageState: { cookies: [], origins: [{ origin: 'http://localhost:4101', localStorage: [{ name: 'uc-consent', value: JSON.stringify({ v: 1, audience: false, at: new Date().toISOString() }) }] }] },
-    channel: process.env.E2E_BROWSER ?? 'chrome',   // E2E_BROWSER=msedge pour Edge
+    ...(engine ? { browserName: engine } : { channel: process.env.E2E_BROWSER ?? 'chrome' }),   // E2E_BROWSER=msedge pour Edge
     headless: true,
     locale: 'fr-FR',
     timezoneId: 'Africa/Abidjan',

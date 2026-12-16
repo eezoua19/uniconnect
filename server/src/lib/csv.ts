@@ -1,6 +1,6 @@
 /** Lecture CSV minimale et sûre : guillemets, séparateur « ; » ou « , » détecté, BOM, fins de ligne Windows. Aucune évaluation de formule. */
 export function parseCsv(input: string): string[][] {
-  const text = input.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const firstLine = text.split('\n', 1)[0] ?? '';
   const delim = (firstLine.match(/;/g)?.length ?? 0) >= (firstLine.match(/,/g)?.length ?? 0) && firstLine.includes(';') ? ';' : firstLine.includes('\t') && !firstLine.includes(',') ? '\t' : ',';
   const rows: string[][] = [];

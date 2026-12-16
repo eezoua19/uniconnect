@@ -1,4 +1,4 @@
-# ⚠ Non testé sur la machine de développement. Placez la configuration dans un fichier .env (voir server/.env.example).
+# Configuration dans un fichier .env (voir server/.env.example). L’image est construite et démarrée par la CI à chaque pull request.
 services:
   uniconnect:
     build: .

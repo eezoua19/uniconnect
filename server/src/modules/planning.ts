@@ -107,7 +107,7 @@ const COLS: Record<string, string[]> = {
 const REQUIRED = ['date', 'debut', 'fin', 'type', 'matiere', 'enseignant', 'salle', 'groupe'];
 
 function parseDate(v: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? (() => { const d = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v); return d ? [d[0], d[3], d[2].padStart(2, '0'), d[1].padStart(2, '0')] : null; })();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? (() => { const d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); return d ? [d[0], d[3], d[2].padStart(2, '0'), d[1].padStart(2, '0')] : null; })();
   if (!m) return null;
   const iso = `${m[1]}-${m[2]}-${m[3]}`;
   const d = new Date(`${iso}T00:00:00.000Z`);

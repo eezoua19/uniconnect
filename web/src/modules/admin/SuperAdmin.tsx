@@ -81,7 +81,7 @@ function Rbac() {
   const { roles, permissions, rolePermissions } = q.data;
   const current = draft ?? new Set<string>(rolePermissions.filter((r: any) => r.role === role).map((r: any) => r.permission));
   const modules = [...new Set(permissions.map((p: any) => p.module))] as string[];
-  const toggle = (code: string) => { const n = new Set(current); n.has(code) ? n.delete(code) : n.add(code); setDraft(n); };
+  const toggle = (code: string) => { const n = new Set(current); if (n.has(code)) n.delete(code); else n.add(code); setDraft(n); };
   const save = () => run(() => api.put(`/superadmin/roles/${role}/permissions`, { permissions: [...current] }), () => { toast('Permissions du rôle mises à jour (action critique journalisée)', 'success'); setDraft(null); qc.invalidateQueries({ queryKey: ['rbac'] }); }).catch((e) => toast(errMsg(e), 'error'));
   return (
     <div className="stack">

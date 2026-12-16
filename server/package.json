@@ -14,6 +14,7 @@
     "test": "node --test --test-concurrency=2 \"test/*.test.ts\" && node --test test-perf/perf.test.ts",
     "test:fast": "node --test --test-concurrency=2 \"test/*.test.ts\"",
     "test:perf": "node --test test-perf/perf.test.ts",
+    "test:coverage": "node --test --test-concurrency=2 --experimental-test-coverage --test-coverage-exclude=\"test/**\" \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "restore": "node --env-file-if-exists=.env src/cli/restore.ts"
   },

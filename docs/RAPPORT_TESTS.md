@@ -209,3 +209,14 @@ npm run test:perf -w server       # performance seule (ne rien lancer d'autre en
 cd server && node --test test/auth.test.ts      # un fichier
 npm run typecheck && npm run build
 ```
+
+## Qualité continue (16/12/2026)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Analyse statique | `npm run lint` | 0 erreur, 52 avertissements (variables inutilisées, dépendances de hooks) à résorber progressivement |
+| Tests unitaires de l'interface | `npm test -w web` | 21/21 (liens sûrs, paramètres de requête, contrastes de la couleur principale, onglets, barre de progression, états vides) |
+| Couverture serveur | `npm run test:coverage -w server` | 91,2 % des lignes, 80,8 % des branches, 84,4 % des fonctions |
+| Firefox et WebKit (Safari) | job CI `browsers` | connexion, parcours de toutes les pages des rôles, tableau de bord, communauté |
+| Image Docker | job CI `docker` | construction puis démarrage, sonde `/api/health` |
+

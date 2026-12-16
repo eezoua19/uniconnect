@@ -24,7 +24,7 @@ const dateOnly = (n: number) => daysFromNow(n).slice(0, 10);
 function roleId(code: string) { return get<any>('SELECT id FROM roles WHERE code = ?', code).id; }
 function addRole(userId: number, code: string) { run('INSERT OR IGNORE INTO user_roles(user_id, role_id) VALUES (?,?)', userId, roleId(code)); }
 
-let created = { users: 0 };
+const created = { users: 0 };
 function user(email: string, first: string, last: string, roles: string[], extra: Record<string, any> = {}) {
   const existing = get<any>('SELECT id FROM users WHERE email = ?', email);
   if (existing) { for (const r of roles) addRole(existing.id, r); return existing.id as number; }

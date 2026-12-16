@@ -56,6 +56,9 @@ Le mot de passe est demandé (ou généré). La MFA est enrôlée à la premièr
 | `npm run e2e` | **121 tests de bout en bout** dans un vrai Chrome (aucun téléchargement), base temporaire isolée, dont l'accessibilité (axe) |
 | `npm run ai:setup -w server` | Enregistre votre clé Gemini dans `server/.env` (saisie masquée, jamais affichée) |
 | `npm run ai:check -w server` | Contrôle l'assistant IA **avec le vrai fournisseur Gemini** (clé requise, voir [docs/IA.md](docs/IA.md)) |
+| `npm run lint` | Analyse statique ESLint (hooks React, accessibilité jsx-a11y, TypeScript) : 0 erreur exigée par la CI |
+| `npm test -w web` | 21 tests unitaires de l'interface (Vitest + Testing Library) |
+| `npm run test:coverage -w server` | Couverture des tests serveur (91 % des lignes au 16/12/2026) |
 | `npm run typecheck` | Contrôle TypeScript du serveur (tests inclus) et de l'interface |
 | `npm run backup -w server` | Sauvegarde cohérente à chaud, avec empreinte SHA-256 |
 | `npm run restore -w server -- <fichier.db>` | Restauration (serveur arrêté, contrôles d'intégrité) |

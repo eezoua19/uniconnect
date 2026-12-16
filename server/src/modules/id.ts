@@ -15,7 +15,7 @@ export const router = Router();
 const TOKEN_TTL_MIN = 5;
 
 function ensureCard(userId: number) {
-  let card = get<any>('SELECT * FROM student_cards WHERE user_id = ?', userId);
+  const card = get<any>('SELECT * FROM student_cards WHERE user_id = ?', userId);
   if (card) return card;
   const u = get<any>('SELECT u.*, ay.ends_on, ay.id AS year_id FROM users u LEFT JOIN academic_years ay ON ay.id = u.academic_year_id WHERE u.id = ?', userId);
   if (!u?.year_id) return null;
