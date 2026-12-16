@@ -15,14 +15,6 @@ test.describe('Connexion', () => {
   });
 
   test('un étudiant se connecte par le formulaire, voit son tableau de bord, puis se déconnecte', async ({ page }) => {
-    // Diagnostic hors Chrome (Firefox/WebKit en CI) : erreurs de la page et requêtes d'API, écrites dans le journal
-    if (process.env.E2E_ENGINE) {
-      page.on('pageerror', (e) => console.log('[page error]', e.message));
-      page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[console ${m.type()}]`, m.text()); });
-      page.on('requestfinished', async (r) => { if (r.url().includes('/api/')) console.log('[api]', r.method(), r.url(), (await r.response())?.status()); });
-      page.on('requestfailed', (r) => console.log('[api échec]', r.method(), r.url(), r.failure()?.errorText));
-      page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log('[navigation]', f.url()); });
-    }
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(ACCOUNTS.student);
     await page.getByLabel('Mot de passe').fill(PASSWORD);
