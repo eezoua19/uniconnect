@@ -20,11 +20,11 @@ services:
         generateValue: true
       - key: BACKUP_EVERY_HOURS   # sauvegardes locales inutiles : le disque s'efface ; la copie distante les remplace
         value: "0"
-      - key: ALLOW_REGISTRATION   # passez à true pour ouvrir les inscriptions étudiantes
-        value: "false"
-      - key: REQUIRE_EMAIL_VERIFICATION   # true seulement avec un vrai SMTP_URL
-        value: "false"
-      - key: SMTP_URL             # « json » = aucun e-mail réellement envoyé
+      - key: ALLOW_REGISTRATION   # inscriptions étudiantes : elles ne s'ouvrent vraiment qu'une fois BREVO_API_KEY renseignée
+        value: "true"
+      - key: REQUIRE_EMAIL_VERIFICATION   # code à 6 chiffres envoyé par e-mail à l'inscription
+        value: "true"
+      - key: SMTP_URL             # « json » = aucun e-mail envoyé par SMTP (ports bloqués sur Render gratuit) ; BREVO_API_KEY est prioritaire
         value: json
       # À renseigner dans le tableau de bord Render (valeurs secrètes, jamais dans le dépôt) :
       - key: S3_ENDPOINT
@@ -38,4 +38,8 @@ services:
       - key: S3_SECRET_ACCESS_KEY
         sync: false
       - key: FIRST_BOOT_DEMO_PASSWORD
+        sync: false
+      - key: BREVO_API_KEY        # clé API Brevo (gratuit, 300 e-mails / jour) : voir docs/HEBERGEMENT_GRATUIT.md, « 4. E-mails »
+        sync: false
+      - key: MAIL_FROM            # ex. UniConnect <votre.adresse@gmail.com> : adresse validée comme expéditeur dans Brevo
         sync: false

@@ -1,6 +1,7 @@
 import { all, get, run } from '../db.ts';
 import { config } from '../config.ts';
 import { pushToUser } from './push.ts';
+import { mailEnabled } from './mailer.ts';
 
 export const NOTIFICATION_CATEGORIES = {
   message: 'Messages',
@@ -141,8 +142,8 @@ export function sendDigests(nowMs = Date.now()) {
 
 export function queueMail(to: string, subject: string, body: string) {
   // Sans transport SMTP configuré, le message est conservé avec le statut « dev » (visible par les administrateurs)
-  run('INSERT INTO mail_outbox(to_email, subject, body, status) VALUES (?,?,?,?)', to, subject, body, config.smtp.url ? 'queued' : 'dev');
-  if (!config.isProd && !config.smtp.url && process.env.NODE_ENV !== 'test') console.log(`[mail:dev] → ${to} : ${subject}`);
+  run('INSERT INTO mail_outbox(to_email, subject, body, status) VALUES (?,?,?,?)', to, subject, body, mailEnabled() ? 'queued' : 'dev');
+  if (!config.isProd && !mailEnabled() && process.env.NODE_ENV !== 'test') console.log(`[mail:dev] → ${to} : ${subject}`);
 }
 
 /** Utilisateurs ayant une permission donnée (ex. responsables à prévenir). */

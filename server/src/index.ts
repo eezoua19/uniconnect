@@ -8,6 +8,7 @@ import { openDb, migrate, get, getDb, closeDb } from './db.ts';
 import { restoreDbFromCloud, startCloudSync, snapshotDb, flushCloud, cloudEnabled } from './lib/cloud.ts';
 import { initRealtime, closeRealtime } from './realtime.ts';
 import { startScheduler, stopScheduler, tick } from './scheduler.ts';
+import { mailProvider } from './lib/mailer.ts';
 import { assertSecretsConfigured, assertSafeEnvironment } from './lib/security.ts';
 
 assertSecretsConfigured();
@@ -57,7 +58,7 @@ server.listen(config.port, () => {
   console.log(`\n  UniConnect — API et temps réel`);
   console.log(`  ▸ http://localhost:${config.port}  (${config.env})`);
   console.log(`  ▸ Assistant IA : ${config.ai.provider === 'none' ? 'recherche documentaire (aucune clé configurée)' : config.ai.provider}`);
-  console.log(`  ▸ E-mails : ${config.smtp.url ? 'SMTP configuré' : 'file locale (mode dev)'}\n`);
+  console.log(`  ▸ E-mails : ${({ brevo: 'Brevo (API)', smtp: 'SMTP configuré', json: 'transport factice (aucun envoi)', none: 'file locale (mode dev)' } as const)[mailProvider()]}\n`);
 });
 
 // Arrêt propre (Ctrl+C, docker stop) : plus de tâches planifiées, connexions temps réel fermées, base refermée (WAL vidé).

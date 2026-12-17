@@ -63,7 +63,7 @@ export function validateRegistration(f: { first_name: string; last_name: string;
   if (!f.first_name.trim()) e.first_name = 'Saisissez votre prénom';
   if (!f.last_name.trim()) e.last_name = 'Saisissez votre nom';
   const em = validateEmail(f.email); if (em) e.email = em;
-  if (!/^[A-Za-z0-9-]{4,20}$/.test(f.matricule.trim())) e.matricule = 'Matricule invalide (4 à 20 lettres, chiffres ou tirets)';
+  if (f.matricule.trim() && !/^[A-Za-z0-9-]{4,20}$/.test(f.matricule.trim())) e.matricule = 'Matricule invalide (4 à 20 lettres, chiffres ou tirets)';
   if (!f.program_id) e.program_id = 'Choisissez votre filière';
   if (!f.level_id) e.level_id = 'Choisissez votre niveau';
   const pw = validatePassword(f.password); if (pw) e.password = pw;
@@ -246,13 +246,14 @@ export function RegisterPage() {
       <h2>Créer un compte étudiant</h2>
       <p className="muted" style={{ marginBottom: 20 }}>Les comptes enseignants et administratifs sont créés par l’université.</p>
       <form className="stack" onSubmit={submit} noValidate>
+        {refs.data?.open === false && <div className="alert info" role="status">Les inscriptions ne sont pas encore ouvertes. Réessayez bientôt, ou demandez votre compte à la scolarité.</div>}
         {error && <div className="alert error" role="alert">{error}</div>}
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <TextField label="Prénom" required value={f.first_name} onChange={set('first_name')} error={errors.first_name} />
           <TextField label="Nom" required value={f.last_name} onChange={set('last_name')} error={errors.last_name} />
         </div>
         <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={f.email} onChange={set('email')} error={errors.email} />
-        <TextField label="Matricule" required value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur votre carte d’étudiant" />
+        <TextField label="Matricule (facultatif)" value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur votre carte d’étudiant. Pas encore de matricule ? Laissez vide : vous pourrez l’ajouter plus tard dans Profil." />
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <Field label="Filière" error={errors.program_id}>{(id, a) => (
             <select id={id} className="select" {...a} required value={f.program_id} onChange={pickProgram}>

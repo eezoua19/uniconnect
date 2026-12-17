@@ -45,6 +45,23 @@ function AcademicCard() {
   );
 }
 
+function MatriculeCard() {
+  const { refresh } = useAuth(); const toast = useToast();
+  const [v, setV] = useState(''); const [err, setErr] = useState('');
+  const ok = /^[A-Za-z0-9-]{4,20}$/.test(v.trim());
+  const save = useMutation({
+    mutationFn: () => api.post('/auth/profile/matricule', { matricule: v.trim() }),
+    onSuccess: () => { toast('Matricule enregistré', 'success'); setErr(''); refresh(); }, onError: (e: any) => setErr(e.fields?.matricule ?? errMsg(e)),
+  });
+  return (
+    <div className="card stack"><h4>Ajouter mon matricule</h4>
+      <p className="small muted">Vous vous êtes inscrit sans matricule. Ajoutez-le dès que vous l’avez : il figure sur votre carte étudiante et permet à la scolarité de vous retrouver. Saisie possible une seule fois ; ensuite, seule la scolarité peut le corriger.</p>
+      <TextField label="Matricule" value={v} onChange={(e) => setV(e.target.value)} error={err || (v.trim() && !ok ? '4 à 20 lettres, chiffres ou tirets' : undefined)} hint="Tel qu’indiqué sur votre carte d’étudiant" />
+      <div><Button variant="primary" loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>Enregistrer mon matricule</Button></div>
+    </div>
+  );
+}
+
 function ProfileTab() {
   const { me, refresh, can } = useAuth(); const toast = useToast(); const nav = useNavigate();
   const u = me!.user;
@@ -59,6 +76,7 @@ function ProfileTab() {
   return (
     <div className="stack">
     {!u.program_name && me!.roles.length === 1 && me!.roles[0] === 'student' && <AcademicCard />}
+    {!u.matricule && me!.roles.includes('student') && <MatriculeCard />}
     <div className="card stack">
       <div className="row"><Avatar size="lg" first={u.first_name} last={u.last_name} fileId={u.avatar_file_id} /><div className="grow"><strong>{u.email}</strong><div className="small muted">{me!.roles.map(roleLabel).join(', ')}{u.matricule ? ` · ${u.matricule}` : ''}</div>{u.program_name && <div className="small muted">{u.program_name} · {u.level_name} {u.group_name ? `· ${u.group_name}` : ''} · {u.academic_year}</div>}</div></div>
       <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Prénom" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /><TextField label="Nom" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></div>

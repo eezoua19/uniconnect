@@ -7,6 +7,7 @@ import { all, get, run, now } from '../db.ts';
 import { config, aiEnabled } from '../config.ts';
 import { parse, HttpError } from '../lib/http.ts';
 import { accentProblem } from '../lib/color.ts';
+import { mailEnabled } from '../lib/mailer.ts';
 
 /**
  * Éléments « publics » du site : informations légales, mesure d'audience sans donnée personnelle, robots.txt, sitemap.xml,
@@ -23,7 +24,7 @@ interface PageMeta { path: string; title: string; description: string; index: bo
 export const PUBLIC_PAGES: PageMeta[] = [
   { path: '/', title: 'UniConnect | L’appli des étudiants de l’UJA – CERAP', description: 'Emploi du temps, cours, messagerie, événements et entraide : l’appli qui connecte les étudiants de l’Université Jésuite d’Abidjan (CERAP). Projet étudiant de Jeune Riche, non officiel.', index: true, sitemap: true },
   { path: '/connexion', title: 'Connexion | UniConnect', description: 'Connectez-vous à votre espace UniConnect pour retrouver vos cours, votre emploi du temps et vos messages.', index: true, sitemap: true },
-  { path: '/inscription', title: 'Créer un compte étudiant | UniConnect', description: 'Étudiants : créez votre compte UniConnect avec votre matricule et confirmez votre adresse e-mail par un code à 6 chiffres.', index: true, sitemap: true },
+  { path: '/inscription', title: 'Créer un compte étudiant | UniConnect', description: 'Étudiants : créez votre compte UniConnect et confirmez votre adresse e-mail par un code à 6 chiffres.', index: true, sitemap: true },
   { path: '/mot-de-passe-oublie', title: 'Mot de passe oublié | UniConnect', description: 'Recevez par e-mail un code à 6 chiffres pour choisir un nouveau mot de passe.', index: false, sitemap: false },
   { path: '/confidentialite', title: 'Politique de confidentialité | UniConnect', description: 'Quelles données personnelles UniConnect traite, pourquoi, combien de temps, et comment exercer vos droits.', index: true, sitemap: true },
   { path: '/conditions', title: 'Conditions générales d’utilisation | UniConnect', description: 'Règles d’utilisation de la plateforme UniConnect : comptes, usages autorisés, responsabilités.', index: true, sitemap: true },
@@ -103,7 +104,7 @@ router.get('/legal', (_req, res) => {
     legal,
     processing: {
       aiEnabled: aiEnabled(), aiProvider: aiEnabled() ? config.ai.provider : null,
-      pushEnabled: config.push.enabled, emailConfigured: !!config.smtp.url,
+      pushEnabled: config.push.enabled, emailConfigured: mailEnabled(),
       retentionDays: config.retention, sessionDays: config.sessionDays,
       registrationDomain: config.registrationDomain || null,
     },
