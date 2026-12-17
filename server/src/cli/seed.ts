@@ -42,7 +42,7 @@ tx(() => {
   // workgroups.course_id référence courses sans CASCADE : supprimé avant courses
   const contentTables = ['help_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
     'attendance_records', 'attendance_sessions', 'official_results', 'goals', 'submissions', 'assignments', 'course_resources', 'courses',
-    'messages', 'conversation_members', 'conversations', 'user_blocks', 'ticket_events', 'ticket_messages', 'tickets', 'service_staff',
+    'message_reactions', 'status_views', 'statuses', 'messages', 'conversation_members', 'conversations', 'user_blocks', 'ticket_events', 'ticket_messages', 'tickets', 'service_staff',
     'event_registrations', 'events', 'opportunity_alerts', 'opportunities', 'lost_item_events', 'lost_items', 'reports',
     'announcements', 'academic_calendar', 'timetable_changes', 'timetable_entries', 'map_edges', 'map_nodes', 'map_locations', 'map_buildings',
     'student_cards', 'card_verifications', 'notifications', 'notification_prefs', 'activity_log', 'favorites', 'offline_sync_records', 'mail_outbox'];
@@ -251,10 +251,57 @@ sirt('STAGE', tDembele, 'TD', '18', '10:20', '12:10');
 sirt('PT4', tOuloby, 'TD', '18', '14:00', '16:00');
 
 console.log('UniChat…');
-const conv = openDirectConversation(alice, students[1]);
-run("INSERT INTO messages(conversation_id, sender_id, body, client_id, created_at) VALUES (?,?,?,?,?)", conv, students[1], 'Salut Kévin, tu as compris le TD d’algo ?', 'seed-msg-1', daysFromNow(-1, 15));
-run("INSERT INTO messages(conversation_id, sender_id, body, client_id, created_at) VALUES (?,?,?,?,?)", conv, alice, 'Oui, on en parle demain avant le CM ?', 'seed-msg-2', daysFromNow(-1, 16));
-run('UPDATE conversations SET last_message_at = ? WHERE id = ?', daysFromNow(-1, 16), conv);
+// Messages datés par rapport à maintenant (minutes dans le passé), pour une démo toujours « fraîche »
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+let seedMsg = 0;
+const say = (c: number, from: number, body: string, min: number, extra: { reply?: number; status?: string } = {}) => {
+  const id = run('INSERT INTO messages(conversation_id, sender_id, body, client_id, created_at, reply_to_id, status_preview) VALUES (?,?,?,?,?,?,?)',
+    c, from, body, `seed-msg-${++seedMsg}`, ago(min), extra.reply ?? null, extra.status ?? null).id;
+  run('UPDATE conversations SET last_message_at = ? WHERE id = ?', ago(min), c);
+  return id;
+};
+/** Accusés : `delivered` et `read` = dernier message reçu / lu par chaque membre (par défaut : tout est lu). */
+const seen = (c: number, read: number | null = null, delivered: number | null = null) => {
+  const last = get<any>('SELECT MAX(id) AS id FROM messages WHERE conversation_id = ?', c).id;
+  run('UPDATE conversation_members SET last_read_id = ?, last_delivered_id = ? WHERE conversation_id = ?', read ?? last, delivered ?? read ?? last, c);
+};
+const [, fatou, jean, aminata, patrick] = students;
+const conv = openDirectConversation(alice, fatou);
+const m1 = say(conv, fatou, 'Salut Kévin, tu as compris l’exercice 3 du TD d’algo ?', 95);
+say(conv, alice, 'Oui ! Il faut trier d’abord, sinon la recherche dichotomique ne marche pas', 90);
+const m3 = say(conv, alice, 'Je te mets ma correction ce soir', 89);
+const m4 = say(conv, fatou, 'Merci beaucoup, tu me sauves 😅', 80, { reply: m3 });
+run('INSERT INTO message_reactions(message_id, user_id, emoji) VALUES (?,?,?)', m4, alice, '❤️');
+run('INSERT INTO message_reactions(message_id, user_id, emoji) VALUES (?,?,?)', m1, alice, '👍');
+say(conv, alice, 'On révise ensemble demain à la bibliothèque ?', 12);
+seen(conv);
+run('UPDATE conversation_members SET last_read_id = ? WHERE conversation_id = ? AND user_id = ?', m4, conv, fatou); // reçu, pas encore lu
+const promo = run("INSERT INTO conversations(kind, title, created_by) VALUES ('group', 'SIL L2 — Promo', ?)", alice).id;
+for (const [i, sid] of students.slice(0, 7).entries()) run('INSERT INTO conversation_members(conversation_id, user_id, role) VALUES (?,?,?)', promo, sid, i === 0 ? 'owner' : 'member');
+say(promo, jean, 'Le TP de réseaux est décalé à jeudi 14 h', 140);
+say(promo, aminata, 'Merci Jean 🙏', 130);
+seen(promo);
+say(promo, patrick, 'Quelqu’un a les notes du cours de génie logiciel ?', 35);
+say(promo, aminata, 'Je les scanne et je les poste ici', 30);
+const convJean = openDirectConversation(alice, jean);
+say(convJean, jean, 'Tu viens au match de foot samedi ?', 60 * 26);
+say(convJean, alice, 'Ok, compte sur moi ⚽', 60 * 25);
+seen(convJean);
+const convAminata = openDirectConversation(alice, aminata);
+say(convAminata, aminata, 'Bravo pour ta présentation 👏', 60 * 30);
+seen(convAminata);
+say(convAminata, aminata, 'Tu peux m’expliquer les jointures externes ?', 50, { status: 'Qui m’explique les jointures SQL ? 📚' });
+
+// Statuts (24 h) : contacts de Kévin et camarades de promo
+const status = (who: number, body: string, bg: string, min: number, audience = 'contacts') =>
+  run('INSERT INTO statuses(user_id, kind, body, bg, audience, created_at, expires_at) VALUES (?,?,?,?,?,?,?)', who, 'text', body, bg, audience, ago(min), new Date(Date.now() - min * 60_000 + 24 * 3600_000).toISOString()).id;
+status(fatou, 'J-3 avant les partiels 💪 Qui révise avec moi à la bibliothèque ?', 'marial', 120);
+status(fatou, 'Café + algo = combo gagnant ☕', 'ambre', 45);
+status(jean, 'Match SIL vs SIRT samedi 10 h au terrain du campus ⚽', 'vert', 300, 'promo');
+const aminataStatus = status(aminata, 'Qui m’explique les jointures SQL ? 📚', 'violet', 400);
+run('INSERT INTO status_views(status_id, viewer_id, viewed_at) VALUES (?,?,?)', aminataStatus, alice, ago(200));
+const mine = status(alice, 'Fier de présenter UniConnect à la classe demain 🚀', 'nuit', 40, 'promo');
+for (const [i, v] of [fatou, jean, aminata].entries()) run('INSERT INTO status_views(status_id, viewer_id, viewed_at) VALUES (?,?,?)', mine, v, ago(35 - i * 10));
 
 console.log('UniGroup…');
 const wg = run("INSERT INTO workgroups(name, description, visibility, course_id, owner_id) VALUES (?,?,?,?,?)", 'Projet Web — Équipe Phoenix', 'Mini-projet de développement web.', 'private', courseMap[subjects[1]], alice).id;

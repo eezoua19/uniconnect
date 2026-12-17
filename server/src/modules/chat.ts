@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
-import { requirePerm } from '../lib/auth.ts';
+import { requirePerm, type AuthUser } from '../lib/auth.ts';
 import { config } from '../config.ts';
 import { parse, notFound, forbidden, badRequest, text, optId, like, HttpError } from '../lib/http.ts';
 import { claimFile, registerFileScope } from '../lib/files.ts';
@@ -14,10 +14,10 @@ export const router = Router();
 function isMember(convId: number, userId: number) {
   return !!get('SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, userId);
 }
-function members(convId: number) {
+export function members(convId: number) {
   return all<{ user_id: number }>('SELECT user_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId).map((r) => r.user_id);
 }
-function blockedBetween(a: number, b: number) {
+export function blockedBetween(a: number, b: number) {
   return !!get('SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a);
 }
 
@@ -65,16 +65,39 @@ router.get('/users', requirePerm('chat.use'), (req, res) => {
   ));
 });
 
+/** Accusé « reçu » : la personne a chargé ses conversations (ou était connectée à l'arrivée du message). */
+export function markDelivered(userId: number, convId?: number) {
+  const changed = all<{ conversation_id: number; max_id: number }>(
+    `SELECT m.conversation_id, (SELECT MAX(x.id) FROM messages x WHERE x.conversation_id = m.conversation_id) AS max_id
+     FROM conversation_members m WHERE m.user_id = ? AND m.left_at IS NULL AND (? IS NULL OR m.conversation_id = ?)`,
+    userId, convId ?? null, convId ?? null,
+  ).filter((r) => r.max_id != null);
+  for (const c of changed) {
+    const r = run('UPDATE conversation_members SET last_delivered_id = ? WHERE conversation_id = ? AND user_id = ? AND last_delivered_id < ?', c.max_id, c.conversation_id, userId, c.max_id);
+    if (r.changes) emitToUsers(members(c.conversation_id).filter((m) => m !== userId), 'delivered', { conversationId: c.conversation_id, userId, lastDeliveredId: c.max_id });
+  }
+}
+
+router.post('/delivered', requirePerm('chat.use'), (req, res) => {
+  const { conversation_id } = parse(z.object({ conversation_id: optId }), req.body ?? {});
+  markDelivered(req.user!.id, conversation_id ?? undefined);
+  res.json({ ok: true });
+});
+
 router.get('/conversations', requirePerm('chat.use'), (req, res) => {
   const uid = req.user!.id;
+  markDelivered(uid);
   const rows = all<any>(
     `SELECT c.id, c.kind, c.title, c.context_entity, c.context_id, c.last_message_at, c.created_at, m.last_read_id,
        (SELECT COUNT(*) FROM messages x WHERE x.conversation_id = c.id AND x.id > m.last_read_id AND x.sender_id != ? AND x.deleted_at IS NULL) AS unread,
-       (SELECT json_object('id', x.id, 'body', x.body, 'sender_id', x.sender_id, 'created_at', x.created_at, 'has_file', x.file_id IS NOT NULL)
-          FROM messages x WHERE x.conversation_id = c.id AND x.deleted_at IS NULL ORDER BY x.id DESC LIMIT 1) AS last_message
+       (SELECT json_object('id', x.id, 'body', x.body, 'sender_id', x.sender_id, 'created_at', x.created_at, 'has_file', x.file_id IS NOT NULL,
+               'file_mime', (SELECT f.mime FROM files f WHERE f.id = x.file_id))
+          FROM messages x WHERE x.conversation_id = c.id AND x.deleted_at IS NULL ORDER BY x.id DESC LIMIT 1) AS last_message,
+       (SELECT MIN(o.last_read_id) FROM conversation_members o WHERE o.conversation_id = c.id AND o.user_id != ? AND o.left_at IS NULL) AS others_read_id,
+       (SELECT MIN(o.last_delivered_id) FROM conversation_members o WHERE o.conversation_id = c.id AND o.user_id != ? AND o.left_at IS NULL) AS others_delivered_id
      FROM conversations c JOIN conversation_members m ON m.conversation_id = c.id AND m.user_id = ? AND m.left_at IS NULL
      ORDER BY COALESCE(c.last_message_at, c.created_at) DESC LIMIT 100`,
-    uid, uid,
+    uid, uid, uid, uid,
   );
   const out = rows.map((c) => {
     const people = all<any>(
@@ -118,27 +141,49 @@ router.get('/conversations/:id/messages', requirePerm('chat.use'), (req, res) =>
   const before = Number(req.query.before) || null;
   const after = Number(req.query.after) || null;
   const rows = all<any>(
-    `SELECT m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
-       f.id AS file_id, f.original_name AS file_name, f.mime AS file_mime, f.size AS file_size
-     FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL
+    `SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL
      WHERE m.conversation_id = ? AND (? IS NULL OR m.id < ?) AND (? IS NULL OR m.id > ?)
      ORDER BY m.id DESC LIMIT 60`,
     convId, before, before, after, after,
-  ).reverse();
-  const reads = all('SELECT user_id, last_read_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId);
+  ).reverse().map(shapeMessage);
+  const reads = all('SELECT user_id, last_read_id, last_delivered_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId);
   res.json({ messages: rows, reads });
 });
+
+/** Colonnes d'un message, avec la citation (réponse), le statut auquel il répond et les réactions. */
+const MSG_COLS = `m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
+  f.id AS file_id, f.original_name AS file_name, f.mime AS file_mime, f.size AS file_size,
+  (SELECT json_object('id', r.id, 'sender_id', r.sender_id, 'body', CASE WHEN r.deleted_at IS NULL THEN substr(r.body, 1, 200) END,
+          'deleted', CASE WHEN r.deleted_at IS NOT NULL THEN json('true') ELSE json('false') END, 'has_file', CASE WHEN r.file_id IS NOT NULL THEN json('true') ELSE json('false') END) FROM messages r WHERE r.id = m.reply_to_id) AS reply_to,
+  CASE WHEN m.status_preview IS NOT NULL THEN json_object('id', m.status_id, 'preview', m.status_preview, 'expired',
+       CASE WHEN m.status_id IS NULL OR (SELECT s.expires_at FROM statuses s WHERE s.id = m.status_id) < strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN json('true') ELSE json('false') END) END AS status_reply,
+  (SELECT json_group_array(json_object('user_id', x.user_id, 'emoji', x.emoji)) FROM message_reactions x WHERE x.message_id = m.id) AS reactions`;
+
+function shapeMessage(m: any) {
+  return {
+    ...m,
+    reply_to: m.reply_to ? JSON.parse(m.reply_to) : null,
+    status_reply: m.status_reply ? JSON.parse(m.status_reply) : null,
+    reactions: m.deleted_at ? [] : JSON.parse(m.reactions ?? '[]'),
+  };
+}
+
+function loadMessage(id: number) {
+  return shapeMessage(get<any>(`SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL WHERE m.id = ?`, id));
+}
 
 const msgSchema = z.object({
   body: z.string().trim().max(4000).optional().default(''),
   file_id: optId,
+  reply_to_id: optId,
   client_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
 });
 
-router.post('/conversations/:id/messages', requirePerm('chat.use'), (req, res) => {
-  const uid = req.user!.id;
-  const convId = Number(req.params.id);
-  const b = parse(msgSchema, req.body);
+interface PostInput { body: string; file_id?: number | null; reply_to_id?: number | null; client_id: string; status?: { id: number; preview: string } }
+
+/** Enregistre un message et le diffuse. Utilisé par l'envoi classique et par la réponse à un statut. */
+export function postMessage(user: AuthUser, convId: number, b: PostInput) {
+  const uid = user.id;
   if (!b.body && !b.file_id) throw badRequest('Message vide');
   if (!isMember(convId, uid)) throw notFound('Conversation');
   const conv = get<any>('SELECT * FROM conversations WHERE id = ?', convId);
@@ -148,33 +193,41 @@ router.post('/conversations/:id/messages', requirePerm('chat.use'), (req, res) =
     if (other && blockedBetween(uid, other)) throw forbidden('Vous ne pouvez plus échanger avec cette personne');
   }
   // Idempotence : un renvoi (reconnexion, file hors ligne) retourne le message déjà enregistré
-  const dup = get<any>('SELECT * FROM messages WHERE sender_id = ? AND client_id = ?', uid, b.client_id);
+  const dup = get<any>('SELECT id, conversation_id FROM messages WHERE sender_id = ? AND client_id = ?', uid, b.client_id);
   if (dup) {
     if (dup.conversation_id !== convId) throw new HttpError(409, 'Identifiant de message déjà utilisé', 'conflict');
-    return res.json({ ...dup, duplicate: true });
+    return { msg: { ...loadMessage(dup.id), duplicate: true }, created: false };
   }
-  const msg = tx(() => {
-    const r = run('INSERT INTO messages(conversation_id, sender_id, body, client_id) VALUES (?,?,?,?)', convId, uid, b.body || null, b.client_id);
-    if (b.file_id) run('UPDATE messages SET file_id = ? WHERE id = ?', claimFile(b.file_id, req.user!, 'chat', convId), r.id);
+  if (b.reply_to_id && !get('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ?', b.reply_to_id, convId)) throw badRequest('Le message cité n’appartient pas à cette conversation');
+  const id = tx(() => {
+    const r = run('INSERT INTO messages(conversation_id, sender_id, body, client_id, reply_to_id, status_id, status_preview) VALUES (?,?,?,?,?,?,?)',
+      convId, uid, b.body || null, b.client_id, b.reply_to_id ?? null, b.status?.id ?? null, b.status?.preview ?? null);
+    if (b.file_id) run('UPDATE messages SET file_id = ? WHERE id = ?', claimFile(b.file_id, user, 'chat', convId), r.id);
     run('UPDATE conversations SET last_message_at = ? WHERE id = ?', now(), convId);
-    run('UPDATE conversation_members SET last_read_id = ? WHERE conversation_id = ? AND user_id = ?', r.id, convId, uid);
-    return get<any>(
-      `SELECT m.id, m.conversation_id, m.sender_id, m.body, m.client_id, m.created_at, f.id AS file_id, f.original_name AS file_name, f.mime AS file_mime, f.size AS file_size
-       FROM messages m LEFT JOIN files f ON f.id = m.file_id WHERE m.id = ?`, r.id,
-    );
+    run('UPDATE conversation_members SET last_read_id = ?, last_delivered_id = ? WHERE conversation_id = ? AND user_id = ?', r.id, r.id, convId, uid);
+    return r.id;
   });
+  const msg = loadMessage(id);
   emitToUsers(ms, 'message', msg);
-  const sender = `${req.user!.first_name} ${req.user!.last_name}`;
+  // Les membres connectés reçoivent le message tout de suite : accusé « reçu » immédiat
+  for (const m of ms) if (m !== uid && isOnline(m)) markDelivered(m, convId);
+  const sender = `${user.first_name} ${user.last_name}`;
   const hour = new Date().toISOString().slice(0, 13);
   notify(ms.filter((m) => m !== uid && !isOnline(m)), {
     category: 'message',
-    title: conv.kind === 'group' ? `${sender} dans « ${conv.title} »` : `Nouveau message de ${sender}`,
+    title: conv.kind === 'group' ? `${sender} dans « ${conv.title} »` : b.status ? `${sender} a répondu à votre statut` : `Nouveau message de ${sender}`,
     body: (b.body || 'Pièce jointe').slice(0, 140),
     link: `/chat/${convId}`,
     priority: 'low',
     dedupeKey: `chat:${convId}:${hour}`,
   });
-  res.status(201).json(msg);
+  return { msg, created: true };
+}
+
+router.post('/conversations/:id/messages', requirePerm('chat.use'), (req, res) => {
+  const b = parse(msgSchema, req.body);
+  const { msg, created } = postMessage(req.user!, Number(req.params.id), b);
+  res.status(created ? 201 : 200).json(msg);
 });
 
 router.post('/conversations/:id/read', requirePerm('chat.use'), (req, res) => {
@@ -182,7 +235,7 @@ router.post('/conversations/:id/read', requirePerm('chat.use'), (req, res) => {
   const convId = Number(req.params.id);
   const { last_id } = parse(z.object({ last_id: z.coerce.number().int().nonnegative() }), req.body);
   if (!isMember(convId, uid)) throw notFound('Conversation');
-  run('UPDATE conversation_members SET last_read_id = MAX(last_read_id, ?) WHERE conversation_id = ? AND user_id = ?', last_id, convId, uid);
+  run('UPDATE conversation_members SET last_read_id = MAX(last_read_id, ?), last_delivered_id = MAX(last_delivered_id, ?) WHERE conversation_id = ? AND user_id = ?', last_id, last_id, convId, uid);
   emitToUsers(members(convId), 'read', { conversationId: convId, userId: uid, lastReadId: last_id });
   res.json({ ok: true });
 });
@@ -229,8 +282,27 @@ router.delete('/messages/:id', requirePerm('chat.use'), (req, res) => {
   const m = get<any>('SELECT * FROM messages WHERE id = ?', Number(req.params.id));
   if (!m || m.sender_id !== req.user!.id) throw notFound('Message');
   run('UPDATE messages SET deleted_at = ? WHERE id = ?', now(), m.id);
+  run('DELETE FROM message_reactions WHERE message_id = ?', m.id);
   emitToUsers(members(m.conversation_id), 'message_deleted', { id: m.id, conversationId: m.conversation_id });
   res.json({ ok: true });
+});
+
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/** Réagit à un message (une réaction par personne) ; la même réaction une seconde fois la retire, emoji vide aussi. */
+router.put('/messages/:id/reaction', requirePerm('chat.use'), (req, res) => {
+  const { emoji } = parse(z.object({ emoji: z.string().max(16) }), req.body);
+  const m = get<any>('SELECT * FROM messages WHERE id = ?', Number(req.params.id));
+  if (!m || !isMember(m.conversation_id, req.user!.id)) throw notFound('Message');
+  if (m.deleted_at) throw badRequest('Message supprimé');
+  if (emoji && !REACTIONS.includes(emoji)) throw badRequest('Réaction non proposée');
+  const uid = req.user!.id;
+  const cur = get<any>('SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?', m.id, uid);
+  if (!emoji || cur?.emoji === emoji) run('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?', m.id, uid);
+  else run('INSERT INTO message_reactions(message_id, user_id, emoji) VALUES (?,?,?) ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at', m.id, uid, emoji);
+  const reactions = all('SELECT user_id, emoji FROM message_reactions WHERE message_id = ? ORDER BY created_at', m.id);
+  emitToUsers(members(m.conversation_id), 'reaction', { conversationId: m.conversation_id, messageId: m.id, reactions });
+  res.json({ reactions });
 });
 
 router.post('/messages/:id/report', requirePerm('chat.use'), (req, res) => {

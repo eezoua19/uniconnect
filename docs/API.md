@@ -96,6 +96,7 @@
 |---|---|---|---|
 | GET | `/api/chat/call-config` | perm: `chat.use` |  |
 | GET | `/api/chat/users` | perm: `chat.use` |  |
+| POST | `/api/chat/delivered` | perm: `chat.use` |  |
 | GET | `/api/chat/conversations` | perm: `chat.use` |  |
 | POST | `/api/chat/conversations` | perm: `chat.use` |  |
 | GET | `/api/chat/conversations/:id/messages` | perm: `chat.use` |  |
@@ -105,6 +106,7 @@
 | DELETE | `/api/chat/conversations/:id/members/:userId` | perm: `chat.use` |  |
 | GET | `/api/chat/search` | perm: `chat.use` |  |
 | DELETE | `/api/chat/messages/:id` | perm: `chat.use` |  |
+| PUT | `/api/chat/messages/:id/reaction` | perm: `chat.use` |  |
 | POST | `/api/chat/messages/:id/report` | perm: `chat.use` |  |
 | GET | `/api/chat/blocks` | perm: `chat.use` |  |
 | PUT | `/api/chat/blocks/:userId` | perm: `chat.use` |  |
@@ -402,6 +404,18 @@
 | POST | `/api/social/help/:id/close` | perm: `social.use` |  |
 | GET | `/api/social/feed` | perm: `social.use` |  |
 
+## status
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/status` | perm: `chat.use` |  |
+| POST | `/api/status` | perm: `chat.use` |  |
+| POST | `/api/status/:id/view` | perm: `chat.use` |  |
+| GET | `/api/status/:id/views` | perm: `chat.use` |  |
+| DELETE | `/api/status/:id` | perm: `chat.use` |  |
+| POST | `/api/status/:id/reply` | perm: `chat.use` |  |
+| POST | `/api/status/:id/report` | perm: `chat.use` |  |
+
 ## site
 
 | Méthode | Chemin | Accès | Remarques |
@@ -411,4 +425,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**254 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**263 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

@@ -5,13 +5,14 @@ import { requireAuth } from '../lib/auth.ts';
 import { parse, badRequest } from '../lib/http.ts';
 import { upload, registerUpload, assertFileAccess, filePath, IMAGE_EXT, registerFileScope } from '../lib/files.ts';
 import { config } from '../config.ts';
+import { ensureLocalFile } from '../lib/cloud.ts';
 
 export const router = Router();
 
 // Photos de profil : visibles de tout utilisateur connecté, mais seulement une fois rattachées à un profil (scope_id défini)
 registerFileScope('avatar', () => true);
 
-const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event']);
+const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event', 'status']);
 
 // Téléversement en deux temps : on obtient un file_id, puis on le rattache à l'entité lors de sa création.
 router.post('/', requireAuth, upload.single('file'), (req, res) => {
@@ -21,22 +22,23 @@ router.post('/', requireAuth, upload.single('file'), (req, res) => {
     fs.rmSync(filePath({ stored_name: req.file.filename }), { force: true });
     throw badRequest('Catégorie de fichier inconnue');
   }
-  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar');
+  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar' || scope === 'status');
   res.status(201).json(meta);
 });
 
 // Image d'illustration (annonces, événements) : images uniquement
 router.post('/image', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) throw badRequest('Aucun fichier reçu');
-  const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost']) }), req.body);
+  const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost', 'status']) }), req.body);
   res.status(201).json(registerUpload(req.file, req.user!, scope, true));
 });
 
-function send(req: any, res: any, disposition: 'inline' | 'attachment') {
+async function send(req: any, res: any, disposition: 'inline' | 'attachment') {
   const id = Number(req.params.id);
   if (!id) throw badRequest('Fichier invalide');
   const f = assertFileAccess(req.user!, id);
-  const full = filePath(f);
+  // Hébergement sans disque permanent : le fichier est rechargé depuis le stockage distant s'il manque
+  const full = await ensureLocalFile(f.stored_name);
   if (!fs.existsSync(full)) throw badRequest('Fichier introuvable sur le stockage');
   // En-têtes de sécurité : pas d'exécution, téléchargement contrôlé
   res.setHeader('Content-Type', f.mime);

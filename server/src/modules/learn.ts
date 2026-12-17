@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
 import { requirePerm, requireAuth, can, type AuthUser } from '../lib/auth.ts';
 import { parse, httpUrl, notFound, forbidden, badRequest, text, optText, optId, isoDate, like, bool } from '../lib/http.ts';
-import { claimFile, readTextFile, registerFileScope, filePath } from '../lib/files.ts';
+import { claimFile, readTextFile, registerFileScope } from '../lib/files.ts';
+import { ensureLocalFile } from '../lib/cloud.ts';
 import { config, aiEnabled } from '../config.ts';
 import { canExtract, extractText, allowTranscription } from '../lib/gemini.ts';
 import { publish } from '../lib/bus.ts';
@@ -192,7 +193,7 @@ async function transcribeResource(resourceId: number, fileId: number) {
     const f = get<any>('SELECT * FROM files WHERE id = ? AND deleted_at IS NULL', fileId);
     if (!f || !canExtract(f.mime, f.size)) return;
     if (!allowTranscription()) { console.warn('[learn] plafond quotidien de transcriptions atteint (AI_TRANSCRIBE_DAILY_MAX)'); return; }
-    const t = await extractText(filePath(f), f.mime);
+    const t = await extractText(await ensureLocalFile(f.stored_name), f.mime);
     if (t) run('UPDATE course_resources SET text_content = ? WHERE id = ? AND text_content IS NULL', t, resourceId);
   } catch (e: any) {
     console.warn(`[learn] transcription impossible (ressource ${resourceId}) : ${e?.message}`);

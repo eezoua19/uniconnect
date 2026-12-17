@@ -7,6 +7,7 @@ import { parse, HttpError } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
 import { hashPassword, verifyPassword, randomToken } from '../lib/security.ts';
 import { config } from '../config.ts';
+import { removeStatuses } from './status.ts';
 
 /**
  * Droits des personnes : export de ses propres données et demande de suppression du compte.
@@ -39,6 +40,8 @@ const OWNED: [string, string, string][] = [
   ['historique_connexions', 'login_history', 'user_id'],
   ['clubs', 'club_members', 'user_id'],
   ['entraide', 'help_posts', 'user_id'],
+  ['statuts', 'statuses', 'user_id'],
+  ['reactions', 'message_reactions', 'user_id'],
 ];
 
 router.get('/export', requireAuth, limiter, (req, res) => {
@@ -85,6 +88,10 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
     run(`UPDATE club_members SET role = 'lead' WHERE rowid IN (
            SELECT (SELECT m.rowid FROM club_members m WHERE m.club_id = c.id ORDER BY m.joined_at, m.user_id LIMIT 1) FROM clubs c
            WHERE c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_members l WHERE l.club_id = c.id AND l.role = 'lead'))`);
+    // Statuts (et leurs photos), vues et réactions : supprimés
+    removeStatuses(all<{ id: number }>('SELECT id FROM statuses WHERE user_id = ?', u.id).map((r) => r.id));
+    run('DELETE FROM status_views WHERE viewer_id = ?', u.id);
+    run('DELETE FROM message_reactions WHERE user_id = ?', u.id);
     run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)
     run('DELETE FROM conversation_members WHERE user_id = ?', u.id);
     run('UPDATE files SET deleted_at = ? WHERE owner_id = ? AND scope IN (?, ?) AND deleted_at IS NULL', now(), u.id, 'avatar', 'chat');
