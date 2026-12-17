@@ -349,11 +349,46 @@ run("INSERT INTO events(title, description, kind, location, starts_at, ends_at, 
   'Conférence : carrières en cybersécurité', 'Événement de démonstration. Rencontre avec des professionnels du secteur.', 'conference', 'Amphithéâtre A', daysFromNow(6, 14), daysFromNow(6, 16), teacher2);
 run("INSERT INTO event_registrations(event_id, user_id, ticket_code) VALUES (?,?,?)", ev, alice, `EV${ev}-DEMO01`);
 
-console.log('UniOpportunités…');
-run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, url, status, submitted_by, reviewed_by, reviewed_at) VALUES ('stage',?,?,?,?,?,?, 'approved',?,?,?)",
-  'Stage développeur full-stack (3 mois)', 'Entreprise fictive (démo)', 'Offre de démonstration. Participation au développement d’une application de gestion.', 'Étudiants L3/M1 en informatique.', dateOnly(30), null, officer, officer, now());
-run("INSERT INTO opportunities(kind, title, organization, description, eligibility, deadline, status, submitted_by) VALUES ('bourse',?,?,?,?,?, 'pending',?)",
-  'Bourse d’excellence numérique', 'Organisme fictif (démo)', 'Offre de démonstration. Bourse destinée aux meilleurs étudiants en informatique.', 'Moyenne ≥ 14/20.', dateOnly(45), teacher1);
+console.log('UniOpportunités : offres réelles relevées sur les sites officiels…');
+// Offres RÉELLES relevées le 16/12/2026 sur le portail des bourses du ministère des Affaires étrangères
+// (bourses.diplomatie.gouv.ci). Chaque offre garde son lien et sa source ; elle disparaît seule après sa date limite.
+// Aucune offre n'est inventée : les stages se relèvent sur emploi.ci / l'AEJ et s'ajoutent par import CSV (Scolarité).
+const VERIFIED_AT = '2026-12-16T12:00:00.000Z';
+const MAE = 'Portail des bourses — ministère des Affaires étrangères';
+const realOpportunities: { kind: string; title: string; organization: string; description: string; eligibility: string | null; location: string | null; deadline: string; url: string; source: string; status: 'approved' | 'pending' }[] = [
+  { kind: 'bourse', title: 'Bourses d’études en Chine : Licence, Master et Doctorat', organization: 'Gouvernement de la République populaire de Chine',
+    description: 'Offre publiée par le ministère des Affaires étrangères de Côte d’Ivoire (candidatures du 07/12/2026 au 31/12/2026).\nLa candidature se fait en ligne sur campuschina.org, après connexion au portail des bourses du ministère. Le communiqué officiel (PDF) est téléchargeable sur la page de l’offre.',
+    eligibility: 'Niveaux : Licence, Master, Doctorat. Conditions détaillées dans le communiqué officiel.', location: 'Chine', deadline: '2026-12-31',
+    url: 'https://bourses.diplomatie.gouv.ci/bourse/details/293', source: MAE, status: 'approved' },
+  { kind: 'bourse', title: 'Bourses d’études en Chine : Master et Doctorat', organization: 'Gouvernement de la République populaire de Chine',
+    description: 'Offre publiée par le ministère des Affaires étrangères de Côte d’Ivoire (candidatures du 23/11/2026 au 24/12/2026).\nCandidature en ligne sur campuschina.org, après connexion au portail des bourses du ministère.',
+    eligibility: 'Niveaux : Master, Doctorat. Conditions détaillées dans le communiqué officiel.', location: 'Chine', deadline: '2026-12-24',
+    url: 'https://bourses.diplomatie.gouv.ci/bourse/details/291', source: MAE, status: 'approved' },
+  { kind: 'bourse', title: 'Bourses d’études à Maurice', organization: 'Gouvernement de la République de Maurice',
+    description: 'Bourses du gouvernement mauricien annoncées par le ministère des Affaires étrangères le 03/12/2026.\nCandidature en ligne sur le site de l’enseignement supérieur mauricien (tertiaryeducation.govmu.org, programme MASS), après connexion au portail des bourses du ministère.',
+    eligibility: 'Conditions détaillées dans le communiqué officiel (PDF sur la page de l’offre).', location: 'Maurice', deadline: '2027-02-22',
+    url: 'https://bourses.diplomatie.gouv.ci/bourse/details/292', source: MAE, status: 'approved' },
+  { kind: 'bourse', title: 'Bourses d’études au Brésil', organization: 'Gouvernement de la République fédérative du Brésil',
+    description: 'Offre publiée par le ministère des Affaires étrangères de Côte d’Ivoire (candidatures du 30/10/2026 au 31/12/2026).\nLe lien de candidature renvoie au CNPq, le conseil national de la recherche du Brésil.',
+    eligibility: 'Conditions détaillées dans le communiqué officiel (PDF sur la page de l’offre).', location: 'Brésil', deadline: '2026-12-31',
+    url: 'https://bourses.diplomatie.gouv.ci/bourse/details/287', source: MAE, status: 'approved' },
+  { kind: 'bourse', title: 'Bourses d’études en Algérie (30 places)', organization: 'Gouvernement de la République algérienne',
+    description: 'Offre publiée par le ministère des Affaires étrangères de Côte d’Ivoire (candidatures du 16/09/2026 au 31/12/2026).\nCandidature en ligne sur le portail ET dépôt physique du dossier au service des bourses du ministère.',
+    eligibility: '30 places. Conditions détaillées dans le communiqué officiel.', location: 'Algérie', deadline: '2026-12-31',
+    url: 'https://bourses.diplomatie.gouv.ci/bourse/details/281', source: MAE, status: 'approved' },
+  // Concours : calendrier rapporté par la presse, communiqué officiel de la DECO pas encore trouvé → reste « à valider » par la Scolarité.
+  { kind: 'concours', title: 'Concours d’entrée dans les CAFOP (instituteurs adjoints), session 2027', organization: 'Ministère de l’Éducation nationale — Direction des examens et concours (DECO)',
+    description: 'Préinscriptions annoncées en décembre 2026 sur la plateforme ePEDAGO de la DECO, épreuves écrites prévues le samedi 24 avril 2027.\nÀ VÉRIFIER : la presse donne des dates de clôture différentes (15 ou 19 février 2027). Confirmer sur le communiqué officiel de la DECO avant de publier.',
+    eligibility: 'Nationalité ivoirienne, 18 à 38 ans, BEPC ou équivalent (selon la session précédente).', location: 'Côte d’Ivoire', deadline: '2027-02-15',
+    url: 'https://www.men-deco.org/', source: 'Direction des examens et concours (DECO)', status: 'pending' },
+];
+for (const o of realOpportunities) {
+  const approved = o.status === 'approved';
+  run(`INSERT INTO opportunities(kind, title, organization, description, eligibility, location, deadline, url, source, status, submitted_by, reviewed_by, reviewed_at, verified_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    o.kind, o.title, o.organization, o.description, o.eligibility, o.location, o.deadline, o.url, o.source, o.status, officer,
+    approved ? officer : null, approved ? VERIFIED_AT : null, approved ? VERIFIED_AT : null);
+}
 
 console.log('UniCommunauté : profils, clubs, entraide (exemples)…');
 // Profils publics de démonstration : accroche et compétences (personnes fictives)
