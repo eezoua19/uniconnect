@@ -21,6 +21,7 @@
 |---|---|---|
 | **VPS** (OVH, Hetzner, DigitalOcean, Scaleway…) | ✅ recommandé | processus persistant, disque, WebSocket, contrôle total |
 | **Conteneur** avec volume persistant (Docker sur VPS, Fly.io, Railway, Render « disk ») | ✅ possible | exige un **volume** monté sur `data/`, `storage/`, `backups/` |
+| **Render gratuit** + Supabase Storage (sans disque permanent) | ✅ gratuit, pour une démo | copie distante de la base et des fichiers, rechargée au démarrage ; mise en veille après 15 min sans visite : voir [HEBERGEMENT_GRATUIT.md](HEBERGEMENT_GRATUIT.md) |
 | **Vercel / Netlify / Cloudflare Pages** (fonctions sans état) | ❌ **inadapté pour le backend** | pas de processus persistant, pas de WebSocket durable, pas de disque pour SQLite ni pour les fichiers, pas de planificateur interne. Héberger seulement l'interface statique y serait possible mais impose un domaine distinct pour l'API (cookies inter-sites, CSRF, CORS) : **non recommandé et non pris en charge ici**. |
 | Hébergement mutualisé PHP | ❌ | pas de Node persistant |
 

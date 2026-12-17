@@ -6,6 +6,7 @@ import { config } from '../config.ts';
 import { all, get, run } from '../db.ts';
 import type { AuthUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './http.ts';
+import { queueFileUpload, queueFileDelete } from './cloud.ts';
 
 fs.mkdirSync(config.storageDir, { recursive: true });
 
@@ -64,6 +65,8 @@ export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope
     'INSERT INTO files(owner_id, scope, original_name, stored_name, mime, size, sha256) VALUES (?,?,?,?,?,?,?)',
     owner.id, scope, safeName, file.filename, spec.mime, file.size, sha,
   );
+  // Copie distante (hébergement sans disque permanent) ; les pièces jointes d'UniAssist sont éphémères et n'y vont pas
+  if (scope !== 'assist') queueFileUpload(file.filename);
   return { id: r.id, name: safeName, mime: spec.mime, size: file.size };
 }
 
@@ -92,6 +95,7 @@ export function purgeOrphanFiles(nowMs = Date.now(), hours = 48) {
     // la ligne d'abord : si une autre table y fait encore référence (clé étrangère), on n'efface rien
     try { run('DELETE FROM files WHERE id = ?', f.id); } catch { continue; }
     fs.rmSync(filePath(f), { force: true });
+    queueFileDelete(f.stored_name);
     removed++;
   }
   return removed;
@@ -105,6 +109,7 @@ export function removeFiles(ids: number[]) {
     if (!f) continue;
     try { run('DELETE FROM files WHERE id = ?', f.id); } catch { continue; }
     fs.rmSync(filePath(f), { force: true });
+    queueFileDelete(f.stored_name);
     removed++;
   }
   return removed;
@@ -123,7 +128,9 @@ export function claimFile(fileId: number | null | undefined, user: AuthUser, sco
 export function readTextFile(fileId: number): string | null {
   const f = get<any>('SELECT * FROM files WHERE id = ?', fileId);
   if (!f || !f.mime.startsWith('text/')) return null;
-  return fs.readFileSync(path.join(config.storageDir, f.stored_name), 'utf8').slice(0, 200_000);
+  try {
+    return fs.readFileSync(path.join(config.storageDir, f.stored_name), 'utf8').slice(0, 200_000);
+  } catch { return null; }   // fichier absent du disque (hébergement sans disque permanent, pas encore rechargé) : pas de texte indexé
 }
 
 type Checker = (user: AuthUser, scopeId: number | null, file: any) => boolean;

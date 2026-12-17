@@ -5,6 +5,7 @@ import { requireAuth } from '../lib/auth.ts';
 import { parse, badRequest } from '../lib/http.ts';
 import { upload, registerUpload, assertFileAccess, filePath, IMAGE_EXT, registerFileScope } from '../lib/files.ts';
 import { config } from '../config.ts';
+import { ensureLocalFile } from '../lib/cloud.ts';
 
 export const router = Router();
 
@@ -32,11 +33,12 @@ router.post('/image', requireAuth, upload.single('file'), (req, res) => {
   res.status(201).json(registerUpload(req.file, req.user!, scope, true));
 });
 
-function send(req: any, res: any, disposition: 'inline' | 'attachment') {
+async function send(req: any, res: any, disposition: 'inline' | 'attachment') {
   const id = Number(req.params.id);
   if (!id) throw badRequest('Fichier invalide');
   const f = assertFileAccess(req.user!, id);
-  const full = filePath(f);
+  // Hébergement sans disque permanent : le fichier est rechargé depuis le stockage distant s'il manque
+  const full = await ensureLocalFile(f.stored_name);
   if (!fs.existsSync(full)) throw badRequest('Fichier introuvable sur le stockage');
   // En-têtes de sécurité : pas d'exécution, téléchargement contrôlé
   res.setHeader('Content-Type', f.mime);
