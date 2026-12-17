@@ -272,6 +272,8 @@
 |---|---|---|---|
 | GET | `/api/opportunities` | perm: `opportunities.read` |  |
 | GET | `/api/opportunities/sources` | perm: `opportunities.read` |  |
+| GET | `/api/opportunities/sync` | perm: `opportunities.read` |  |
+| POST | `/api/opportunities/sync` | perm: `opportunities.approve` |  |
 | GET | `/api/opportunities/:id` | perm: `opportunities.read` |  |
 | POST | `/api/opportunities` | perm: `opportunities.submit`, `opportunities.approve` |  |
 | POST | `/api/opportunities/:id/review` | perm: `opportunities.approve` |  |
@@ -425,4 +427,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**263 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**265 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

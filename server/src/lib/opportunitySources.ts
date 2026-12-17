@@ -11,7 +11,7 @@ export type OppSource = { id: string; name: string; url: string; kinds: OppKind[
 
 export const OPPORTUNITY_SOURCES: OppSource[] = [
   { id: 'emploi-ci', name: 'Emploi.ci', url: 'https://www.emploi.ci/', kinds: ['stage', 'emploi'], official: false,
-    description: 'Site de référence des offres d’emploi et de stage en Côte d’Ivoire (site privé).' },
+    description: 'Site de référence des offres d’emploi et de stage en Côte d’Ivoire (site privé). Ses offres arrivent ici automatiquement, via la page « Opportunités d’emploi externes » de l’AEJ.' },
   { id: 'aej', name: 'Agence Emploi Jeunes (AEJ)', url: 'https://agenceemploijeunes.ci/', kinds: ['stage', 'emploi', 'formation'], official: true,
     description: 'Agence de l’État : stages école, Programme d’aide à l’embauche (PAE), stages d’immersion.' },
   { id: 'mae-bourses', name: 'Portail des bourses — ministère des Affaires étrangères', url: 'https://bourses.diplomatie.gouv.ci/', kinds: ['bourse'], official: true,

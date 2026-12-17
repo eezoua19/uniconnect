@@ -22,6 +22,7 @@ export function OpportunitiesHome() {
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
       <PageHead eyebrow="UniOpportunités" title="Stages, bourses et concours" subtitle="Offres relevées sur emploi.ci et les sites officiels de l’État, vérifiées par la Scolarité. Chaque offre renvoie à sa source."
         actions={<><Button onClick={() => setAlerts(true)}><I.bell size={16} /> Mes alertes</Button>{can('opportunities.approve') && <Button onClick={() => setImporting(true)}><I.upload size={16} /> Importer (CSV)</Button>}<Button variant="primary" onClick={() => setAdding(true)}><I.plus /> Proposer</Button></>} />
+      <SyncStatus />
       <SourcesPanel />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'open', label: 'Ouvertes' }, { id: 'fav', label: 'Favoris' }, { id: 'mine', label: 'Mes propositions' }, ...(can('opportunities.approve') ? [{ id: 'pending' as const, label: 'À valider' }] : [])]} />
       <div className="row wrap"><input className="input" style={{ maxWidth: 300 }} placeholder="Rechercher…" aria-label="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} /><select className="select" style={{ width: 170 }} aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Tous les types</option>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
@@ -193,5 +194,30 @@ function ImportOpportunities({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Synchronisation automatique des offres emploi.ci (via la page publique de l'Agence Emploi Jeunes). */
+function SyncStatus() {
+  const { can } = useAuth(); const qc = useQueryClient(); const toast = useToast();
+  const q = useQuery<any>({ queryKey: ['opp-sync'], queryFn: () => api.get('/opportunities/sync'), refetchInterval: (query) => (query.state.data?.running ? 5000 : false) });
+  const run = useMutation({ mutationFn: () => api.post('/opportunities/sync'), onSuccess: () => { toast('Synchronisation lancée : les nouvelles offres arrivent dans quelques minutes', 'success'); qc.invalidateQueries({ queryKey: ['opp-sync'] }); }, onError: (e) => toast(errMsg(e), 'error') });
+  const d = q.data;
+  if (!d || (!d.enabled && !d.count && !can('opportunities.approve'))) return null;
+  const last = d.last;
+  return (
+    <div className="card row wrap" style={{ alignItems: 'center', ['--gap' as any]: '10px' }} aria-live="polite">
+      <div className="grow small">
+        <strong>Offres emploi.ci synchronisées automatiquement</strong>
+        <span className="muted"> · {d.count} offre{d.count > 1 ? 's' : ''}</span>
+        <div className="muted">
+          {d.running ? 'Synchronisation en cours…'
+            : last ? (last.ok ? `Dernière mise à jour le ${fmtDate(last.at, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${last.added ? ` · ${last.added} nouvelle${last.added > 1 ? 's' : ''}` : ''}` : `Dernière tentative échouée : ${last.error}`)
+            : 'Pas encore synchronisé.'}
+          {' '}Reprises de la page publique de l’<a href={safeHref(d.via)} target="_blank" rel="noopener noreferrer">Agence Emploi Jeunes</a>{d.enabled ? `, toutes les ${d.everyHours} h` : ' (synchronisation désactivée)'}.
+        </div>
+      </div>
+      {can('opportunities.approve') && <Button size="sm" loading={run.isPending || d.running} onClick={() => run.mutate()}>Synchroniser maintenant</Button>}
+    </div>
   );
 }

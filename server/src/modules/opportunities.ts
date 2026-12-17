@@ -5,6 +5,8 @@ import { requirePerm, can } from '../lib/auth.ts';
 import { parse, httpUrl, notFound, badRequest, text, optText, optId, isoDate, like, pageParams } from '../lib/http.ts';
 import { parseCsv, norm } from '../lib/csv.ts';
 import { OPPORTUNITY_SOURCES, sourceNameFor, withProvenance } from '../lib/opportunitySources.ts';
+import { syncExternalOffers, lastSync, isSyncRunning, syncedCount, AEJ_URL } from '../lib/opportunitySync.ts';
+import { config } from '../config.ts';
 import { audit } from '../lib/audit.ts';
 import { publish } from '../lib/bus.ts';
 import { notify, usersWithPermission } from '../lib/notify.ts';
@@ -36,6 +38,20 @@ router.get('/', requirePerm('opportunities.read'), (req, res) => {
 /** Sources de référence (emploi.ci, sites de l'État) affichées aux étudiants et à la Scolarité. */
 router.get('/sources', requirePerm('opportunities.read'), (_req, res) => {
   res.json(OPPORTUNITY_SOURCES);
+});
+
+/** État de la synchronisation automatique des offres emploi.ci (via l'Agence Emploi Jeunes). */
+router.get('/sync', requirePerm('opportunities.read'), (_req, res) => {
+  const c = config.opportunitySync;
+  res.json({ enabled: config.env !== 'test' && c.everyHours > 0, everyHours: c.everyHours, sources: c.sources, via: AEJ_URL, running: isSyncRunning(), count: syncedCount(), last: lastSync() });
+});
+
+/** Lance une synchronisation tout de suite (en arrière-plan). */
+router.post('/sync', requirePerm('opportunities.approve'), (req, res) => {
+  if (isSyncRunning()) return res.status(409).json({ error: { code: 'sync_running', message: 'Une synchronisation est déjà en cours' } });
+  audit(req, 'opportunities.sync_started', 'opportunity', null, null);
+  void syncExternalOffers();
+  res.status(202).json({ ok: true, running: true });
 });
 
 router.get('/:id', requirePerm('opportunities.read'), (req, res) => {

@@ -7,6 +7,7 @@ import { flushMail } from './lib/mailer.ts';
 import { config } from './config.ts';
 import { createBackup } from './lib/backup.ts';
 import { purgeOrphanFiles } from './lib/files.ts';
+import { maybeSyncExternalOffers } from './lib/opportunitySync.ts';
 import { purgeStatuses } from './modules/status.ts';
 
 let timer: NodeJS.Timeout | undefined;
@@ -100,6 +101,7 @@ export function startScheduler(intervalMs = 60_000) {
     try { tick(); } catch (e) { console.error('[scheduler]', e); }
     flushMail().catch((e) => console.error('[mail]', e?.message));
     autoBackup();
+    try { maybeSyncExternalOffers(); } catch (e) { console.error('[opportunités]', e); }
     if (Date.now() - lastPurge > 6 * 3600_000) { lastPurge = Date.now(); try { purgeExpired(); } catch (e) { console.error('[purge]', e); } }
   }, intervalMs);
   timer.unref?.();

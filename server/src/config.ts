@@ -70,6 +70,15 @@ export const config = {
     readNotifications: Number(env.RETENTION_NOTIFICATIONS_DAYS ?? 180),
     mail: Number(env.RETENTION_MAIL_DAYS ?? 90),                    // e-mails envoyés ou abandonnés
   },
+  // Offres d'emploi d'emploi.ci (et autres sites partenaires) reprises de la page publique « Opportunités d'emploi externes »
+  // de l'Agence Emploi Jeunes (agenceemploijeunes.ci, agence de l'État ; son robots.txt autorise tout).
+  // Toutes les N heures (0 = désactivé ; toujours désactivé en test). Sources : valeurs du filtre « source » de l'AEJ.
+  opportunitySync: {
+    everyHours: Number(env.OPPORTUNITY_SYNC_HOURS ?? 6),
+    sources: list(env.OPPORTUNITY_SYNC_SOURCES, ['emploi.ci']),
+    maxPages: Number(env.OPPORTUNITY_SYNC_MAX_PAGES ?? 150),   // 12 offres par page côté AEJ
+    delayMs: Number(env.OPPORTUNITY_SYNC_DELAY_MS ?? 2000),     // politesse : une page toutes les 2 s
+  },
   smtp: { url: env.SMTP_URL ?? '' },
   // Copie distante (compatible S3) de la base et des fichiers, pour les hébergeurs dont le disque s'efface (voir docs/HEBERGEMENT_GRATUIT.md).
   // Les quatre premières valeurs sont toutes nécessaires ; vide = désactivé (disque local seul, comportement habituel).
