@@ -13,7 +13,8 @@ export const config = {
   env: env.NODE_ENV ?? 'development',
   isProd: env.NODE_ENV === 'production',
   port: Number(env.PORT ?? 4000),
-  publicUrl: env.PUBLIC_URL ?? 'http://localhost:5173',
+  // Render fournit RENDER_EXTERNAL_URL (https://<service>.onrender.com) : utilisée si PUBLIC_URL n'est pas renseignée
+  publicUrl: env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
   dbPath: env.DATABASE_PATH ?? path.join(root, 'data', 'uniconnect.db'),
   storageDir: env.STORAGE_DIR ?? path.join(root, 'storage'),
   backupDir: env.BACKUP_DIR ?? path.join(root, 'backups'),
@@ -70,6 +71,19 @@ export const config = {
     mail: Number(env.RETENTION_MAIL_DAYS ?? 90),                    // e-mails envoyés ou abandonnés
   },
   smtp: { url: env.SMTP_URL ?? '' },
+  // Copie distante (compatible S3) de la base et des fichiers, pour les hébergeurs dont le disque s'efface (voir docs/HEBERGEMENT_GRATUIT.md).
+  // Les quatre premières valeurs sont toutes nécessaires ; vide = désactivé (disque local seul, comportement habituel).
+  cloud: {
+    endpoint: env.S3_ENDPOINT ?? '',            // ex. https://<projet>.storage.supabase.co/storage/v1/s3
+    region: env.S3_REGION || 'auto',
+    bucket: env.S3_BUCKET ?? '',
+    accessKeyId: env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? '',
+    syncSeconds: Number(env.CLOUD_SYNC_SECONDS || 120),   // copie de la base toutes les N secondes si elle a changé
+  },
+  // Premier démarrage d'un hébergement de démonstration (aucune copie distante) : base créée avec le jeu de démonstration,
+  // et ce mot de passe donné à tous les comptes @demo.uniconnect.ci. Vide = base vide (créez le Super Administrateur vous-même).
+  firstBootDemoPassword: env.FIRST_BOOT_DEMO_PASSWORD ?? '',
   // Appels voix et vidéo (WebRTC, de poste à poste). Le serveur ne relaie que la signalisation, jamais le son ni l'image.
   // STUN : permet de découvrir son adresse publique (sans STUN : appels seulement sur le même réseau). Par défaut : service public de Google,
   // qui voit l'adresse IP des deux participants. Mettez CALL_STUN_URLS= (vide) pour le désactiver, ou indiquez votre propre serveur.
