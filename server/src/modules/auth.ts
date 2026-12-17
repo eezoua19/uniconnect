@@ -17,6 +17,7 @@ import { audit } from '../lib/audit.ts';
 import { notify, queueMail, NOTIFICATION_CATEGORIES } from '../lib/notify.ts';
 import { publish } from '../lib/bus.ts';
 import { issueCode, checkCode, CODE_TTL_MIN } from '../lib/codes.ts';
+import { flushMailSoon, mailProvider } from '../lib/mailer.ts';
 
 export const router = Router();
 
@@ -49,10 +50,15 @@ function meResponse(userId: number, sessionMfaVerified: boolean) {
   };
 }
 
+// Inscriptions ouvertes ? En production avec confirmation par e-mail, il faut un VRAI envoi (Brevo ou SMTP) :
+// sinon le code n'arriverait jamais et l'étudiant resterait bloqué. Elles s'ouvrent seules dès que l'envoi est configuré.
+export const registrationOpen = () =>
+  config.allowRegistration && !(config.isProd && config.requireEmailVerification && !['brevo', 'smtp'].includes(mailProvider()));
+
 // Référentiels publics nécessaires au formulaire d'inscription (aucune donnée personnelle)
 router.get('/public-refs', (_req, res) => {
   res.json({
-    open: config.allowRegistration,
+    open: registrationOpen(),
     programs: all('SELECT id, code, name FROM programs ORDER BY name'),
     levels: all('SELECT id, code, name FROM levels ORDER BY ord'),
     groups: all(
@@ -61,13 +67,18 @@ router.get('/public-refs', (_req, res) => {
   });
 });
 
+// Matricule : 4 à 20 lettres, chiffres ou tirets, enregistré en majuscules. Vide ou absent = pas de matricule (null).
+const MATRICULE_RE = /^[A-Za-z0-9-]{4,20}$/;
+const MATRICULE_MSG = 'Matricule invalide (4 à 20 caractères alphanumériques)';
+const optMatricule = z.preprocess((v) => (typeof v === 'string' ? v.trim() || null : v ?? null), z.string().regex(MATRICULE_RE, MATRICULE_MSG).nullable());
+
 // ── Inscription : uniquement des comptes étudiants ; aucun champ de rôle n'est accepté ──
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email('Adresse e-mail invalide').max(160),
   password: z.string().max(200),
   first_name: text(1, 80),
   last_name: text(1, 80),
-  matricule: z.string().trim().regex(/^[A-Za-z0-9-]{4,20}$/, 'Matricule invalide (4 à 20 caractères alphanumériques)'),
+  matricule: optMatricule,   // facultatif : l'étudiant peut l'ajouter plus tard dans Profil
   program_id: z.coerce.number().int().positive(),
   level_id: z.coerce.number().int().positive(),
   group_id: optId,
@@ -80,10 +91,11 @@ function sendVerification(userId: number, email: string, firstName: string) {
   if (!code) return;   // un code vient d'être envoyé : on n'en renvoie pas (la réponse reste identique)
   queueMail(email, `Votre code de confirmation UniConnect : ${code}`,
     `Bonjour ${firstName},\n\nVotre code de confirmation UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Saisissez-le sur la page de confirmation pour activer votre compte.\nNe le communiquez à personne : l'équipe UniConnect ne vous le demandera jamais.\n\nSi vous n'êtes pas à l'origine de cette inscription, ignorez ce message : aucun compte ne sera activé.`);
+  flushMailSoon();   // l'étudiant attend son code devant l'écran : envoi immédiat, sans attendre le planificateur
 }
 
 router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PENDING_BODY), { timing: true }), (req, res) => {
-  if (!config.allowRegistration) throw new HttpError(403, 'Les inscriptions sont fermées', 'registration_closed');
+  if (!registrationOpen()) throw new HttpError(403, config.allowRegistration ? 'Les inscriptions ouvriront dès que l’envoi des codes par e-mail sera configuré.' : 'Les inscriptions sont fermées', 'registration_closed');
   const body = parse(registerSchema, req.body);
   if (config.registrationDomain && !body.email.endsWith('@' + config.registrationDomain)) {
     throw badRequest(`Utilisez votre adresse institutionnelle (@${config.registrationDomain})`);
@@ -91,7 +103,7 @@ router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PE
   const issues = passwordIssues(body.password);
   if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { password: `Il doit contenir ${issues.join(', ')}` });
   const verify = config.requireEmailVerification;
-  const matricule = body.matricule.toUpperCase();
+  const matricule = body.matricule ? body.matricule.toUpperCase() : null;
   const program = get<any>('SELECT * FROM programs WHERE id = ?', body.program_id);
   const level = get<any>('SELECT * FROM levels WHERE id = ?', body.level_id);
   if (!program || !level) throw badRequest('Filière ou niveau inconnu');
@@ -102,7 +114,7 @@ router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PE
   }
   const hash = hashPassword(body.password); // toujours calculé : la durée ne révèle pas si le compte existe déjà
   const byEmail = get<any>('SELECT id, status, email, first_name FROM users WHERE email = ?', body.email);
-  const byMatricule = get<any>('SELECT id, status FROM users WHERE matricule = ?', matricule);
+  const byMatricule = matricule ? get<any>('SELECT id, status FROM users WHERE matricule = ?', matricule) : undefined;
   if (!verify) {
     if (byEmail) throw new HttpError(409, 'Un compte existe déjà avec cette adresse', 'conflict', { email: 'Adresse déjà utilisée' });
     if (byMatricule) throw new HttpError(409, 'Ce matricule est déjà associé à un compte', 'conflict', { matricule: 'Matricule déjà utilisé' });
@@ -287,6 +299,7 @@ router.post('/forgot', authLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (
       queueMail(u.email, `Code pour réinitialiser votre mot de passe UniConnect : ${code}`,
         `Votre code pour choisir un nouveau mot de passe UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Ne le communiquez à personne.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne change pas.`);
       audit(req, 'auth.reset_requested', 'user', u.id);
+      flushMailSoon();
     }
   }
   // Réponse identique que le compte existe ou non (pas d'énumération des comptes)
@@ -372,6 +385,25 @@ router.post('/profile/academic', requireAuth, (req, res) => {
   run('UPDATE users SET program_id = ?, level_id = ?, group_id = ?, department_id = ?, academic_year_id = COALESCE(academic_year_id, ?), updated_at = ? WHERE id = ? AND program_id IS NULL',
     program.id, level.id, b.group_id ?? null, program.department_id, year?.id ?? null, now(), req.user!.id);
   audit(req, 'auth.academic_set', 'user', req.user!.id, { program: program.id, level: level.id, group: b.group_id ?? null });
+  res.json(meResponse(req.user!.id, true));
+});
+
+// Un étudiant inscrit sans matricule peut l'ajouter une fois ; ensuite seule la scolarité le modifie
+// (le matricule sert à rattacher les inscriptions importées et figure sur la carte étudiante).
+router.post('/profile/matricule', requireAuth, authLimiter, (req, res) => {
+  if (!req.user!.roles.includes('student')) throw new HttpError(403, 'Réservé aux comptes étudiants', 'forbidden');
+  const u = get<any>('SELECT matricule FROM users WHERE id = ?', req.user!.id);
+  if (u.matricule) throw new HttpError(409, 'Votre matricule est déjà renseigné : demandez une correction à la scolarité.', 'already_set');
+  const { matricule } = parse(z.object({ matricule: z.string().trim().regex(MATRICULE_RE, MATRICULE_MSG) }), req.body);
+  const value = matricule.toUpperCase();
+  const other = get<any>('SELECT id, status FROM users WHERE matricule = ? AND id != ?', value, req.user!.id);
+  if (other && other.status === 'pending') run("UPDATE users SET matricule = NULL WHERE id = ? AND status = 'pending'", other.id);   // une inscription jamais confirmée ne bloque personne
+  else if (other) {
+    audit(req, 'auth.matricule_conflict', 'user', req.user!.id, null, 'warning');
+    throw new HttpError(409, 'Ce matricule est déjà associé à un autre compte. Vérifiez-le, ou contactez la scolarité.', 'conflict', { matricule: 'Matricule déjà utilisé' });
+  }
+  run('UPDATE users SET matricule = ?, updated_at = ? WHERE id = ? AND matricule IS NULL', value, now(), req.user!.id);
+  audit(req, 'auth.matricule_set', 'user', req.user!.id, { matricule: value });
   res.json(meResponse(req.user!.id, true));
 });
 

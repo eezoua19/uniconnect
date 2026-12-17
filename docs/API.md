@@ -33,6 +33,7 @@
 | DELETE | `/api/auth/sessions/:prefix` | session |  |
 | GET | `/api/auth/history` | session |  |
 | POST | `/api/auth/profile/academic` | session |  |
+| POST | `/api/auth/profile/matricule` | session (étudiant) | Une seule fois, si l'inscription s'est faite sans matricule. Limité : 20 req / 15 min / IP |
 | PATCH | `/api/auth/profile` | session |  |
 | POST | `/api/auth/onboarding` | session |  |
 | GET | `/api/auth/notification-prefs` | session |  |

@@ -9,6 +9,8 @@ import { publish } from '../lib/bus.ts';
 import { PERMISSIONS, ROLES } from '../lib/rbac.ts';
 import { notify } from '../lib/notify.ts';
 import { createBackup } from '../lib/backup.ts';
+import { mailEnabled, mailProvider } from '../lib/mailer.ts';
+import { registrationOpen } from './auth.ts';
 import path from 'node:path';
 import { audienceSummary, validateAccent } from './site.ts';
 
@@ -120,8 +122,8 @@ router.get('/settings', requirePerm('settings.manage'), (_req, res) => {
   res.json({
     settings: Object.fromEntries(all<any>('SELECT key, value FROM settings').map((r) => [r.key, r.value])),
     ai: { provider: config.ai.provider, model: config.ai.model, configured: config.ai.provider !== 'none' && !!config.ai.apiKey, dailyQuota: config.ai.dailyQuota, dailyQuotaStudent: config.ai.dailyQuotaStudent },
-    smtp: { configured: !!config.smtp.url },
-    registration: { open: config.allowRegistration, domain: config.registrationDomain },
+    smtp: { configured: mailEnabled(), provider: mailProvider() },
+    registration: { open: registrationOpen(), domain: config.registrationDomain },
     limits: { maxSuperadmins: config.maxSuperadmins, maxUploadMb: config.maxUploadMb },
   });
 });

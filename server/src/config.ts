@@ -71,6 +71,8 @@ export const config = {
     mail: Number(env.RETENTION_MAIL_DAYS ?? 90),                    // e-mails envoyés ou abandonnés
   },
   smtp: { url: env.SMTP_URL ?? '' },
+  // Envoi par l'API HTTP de Brevo (offre gratuite : 300 e-mails / jour) ; prioritaire sur SMTP_URL. Indispensable sur Render gratuit (ports SMTP bloqués).
+  brevo: { apiKey: env.BREVO_API_KEY ?? '', baseUrl: env.BREVO_BASE_URL || 'https://api.brevo.com' },
   // Copie distante (compatible S3) de la base et des fichiers, pour les hébergeurs dont le disque s'efface (voir docs/HEBERGEMENT_GRATUIT.md).
   // Les quatre premières valeurs sont toutes nécessaires ; vide = désactivé (disque local seul, comportement habituel).
   cloud: {
