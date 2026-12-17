@@ -233,5 +233,5 @@ router.get('/stats', requirePerm('stats.read', 'stats.global'), (req, res) => {
 
 // Boîte dev des e-mails (visible uniquement par les administrateurs quand aucun SMTP n'est configuré)
 router.get('/mail-outbox', requirePerm('settings.manage'), (_req, res) => {
-  res.json(all('SELECT id, to_email, subject, status, created_at FROM mail_outbox ORDER BY id DESC LIMIT 50'));
+  res.json(all('SELECT id, to_email, subject, status, created_at, attempts, last_error FROM mail_outbox ORDER BY id DESC LIMIT 50'));
 });

@@ -11,9 +11,10 @@ test.describe('Côté navigateur', () => {
     const sent = calls(page, '/api/auth/register');
     await page.goto('/inscription');
     await page.getByRole('button', { name: 'Créer mon compte' }).click();
-    for (const msg of ['Saisissez votre prénom', 'Saisissez votre nom', 'Saisissez votre adresse e-mail', 'Matricule invalide', 'Choisissez votre filière', 'Choisissez votre niveau', 'au moins 10 caractères']) {
+    for (const msg of ['Saisissez votre prénom', 'Saisissez votre nom', 'Saisissez votre adresse e-mail', 'Choisissez votre filière', 'Choisissez votre niveau', 'au moins 10 caractères']) {
       await expect(page.getByText(new RegExp(msg)).first()).toBeVisible();
     }
+    await expect(page.getByText(/Matricule invalide/)).toHaveCount(0);   // le matricule est facultatif : vide, il n'est pas signalé
     await expect(page.getByLabel('Prénom')).toBeFocused();
     await expect(page.getByLabel('Prénom')).toHaveAttribute('aria-invalid', 'true');
     expect(sent.count).toBe(0);

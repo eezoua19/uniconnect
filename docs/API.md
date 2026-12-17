@@ -33,6 +33,7 @@
 | DELETE | `/api/auth/sessions/:prefix` | session |  |
 | GET | `/api/auth/history` | session |  |
 | POST | `/api/auth/profile/academic` | session |  |
+| POST | `/api/auth/profile/matricule` | session | Limité : 20 req / 15 min / IP |
 | PATCH | `/api/auth/profile` | session |  |
 | POST | `/api/auth/onboarding` | session |  |
 | GET | `/api/auth/notification-prefs` | session |  |
@@ -427,4 +428,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**265 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**266 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

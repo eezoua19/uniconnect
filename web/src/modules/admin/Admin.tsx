@@ -154,7 +154,7 @@ function Moderation() {
 function Mail() {
   const q = useQuery({ queryKey: ['mail-outbox'], queryFn: () => api.get('/admin/mail-outbox') });
   return (
-    <div className="stack"><div className="alert info">Sans serveur SMTP configuré (variable <code>SMTP_URL</code>), les e-mails sont conservés ici au statut « dev » et ne sont pas envoyés.</div>
-      <div className="table-wrap"><table className="table"><thead><tr><th>Date</th><th>Destinataire</th><th>Objet</th><th>Statut</th></tr></thead><tbody>{q.data?.map((m: any) => <tr key={m.id}><td className="small">{fmtDateTime(m.created_at)}</td><td>{m.to_email}</td><td>{m.subject}</td><td><Badge kind={m.status === 'sent' ? 'success' : m.status === 'failed' ? 'danger' : 'warning'}>{m.status}</Badge></td></tr>)}</tbody></table></div></div>
+    <div className="stack"><div className="alert info">Sans envoi configuré (variable <code>BREVO_API_KEY</code> ou <code>SMTP_URL</code>), les e-mails sont conservés ici au statut « dev » et ne sont pas envoyés.</div>
+      <div className="table-wrap"><table className="table"><thead><tr><th>Date</th><th>Destinataire</th><th>Objet</th><th>Statut</th><th>Erreur</th></tr></thead><tbody>{q.data?.map((m: any) => <tr key={m.id}><td className="small">{fmtDateTime(m.created_at)}</td><td>{m.to_email}</td><td>{m.subject}</td><td><Badge kind={m.status === 'sent' ? 'success' : m.status === 'failed' ? 'danger' : 'warning'}>{m.status}</Badge></td><td className="small muted">{m.last_error ? `${m.last_error} (essai ${m.attempts})` : '—'}</td></tr>)}</tbody></table></div></div>
   );
 }

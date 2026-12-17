@@ -4,12 +4,12 @@ import { db, expectHealthy } from './helpers';
 const EMAIL = 'e2e.nouvelle@demo.uniconnect.ci';
 const PW = 'Str0ngPassword2026';
 
-async function fillRegistration(page: Page, email: string, matricule: string) {
+async function fillRegistration(page: Page, email: string, matricule: string | null) {
   await page.goto('/inscription');
   await page.getByLabel('Prénom').fill('Awa');
   await page.getByLabel('Nom', { exact: true }).fill('Koné');
   await page.getByLabel('Adresse e-mail').fill(email);
-  await page.getByLabel('Matricule').fill(matricule);
+  if (matricule) await page.getByLabel('Matricule').fill(matricule);   // facultatif
   await page.getByLabel('Filière').selectOption({ index: 1 });
   await page.getByLabel('Niveau').selectOption({ index: 1 });
   await page.getByLabel('Mot de passe').fill(PW);
@@ -108,5 +108,26 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r�
     await page.getByLabel('Mot de passe').fill(NEW);
     await page.getByRole('button', { name: 'Se connecter' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Salut Awa !');
+  });
+
+  test('sans matricule, le compte est créé ; l’étudiant l’ajoute ensuite dans Profil, une seule fois', async ({ page }) => {
+    const mail = 'e2e.sansmatricule@demo.uniconnect.ci';
+    await fillRegistration(page, mail, null);
+    await expect(page.getByRole('heading', { name: 'Confirmez votre adresse e-mail' })).toBeVisible();
+    await page.getByLabel('Code à 6 chiffres').fill(lastCode(mail, 'Votre code de confirmation%'));
+    await page.getByRole('button', { name: 'Confirmer' }).click();
+    await expect(page.getByRole('heading', { name: 'Adresse confirmée' })).toBeVisible();
+    await page.goto('/connexion');
+    await page.getByLabel('Adresse e-mail').fill(mail);
+    await page.getByLabel('Mot de passe').fill(PW);
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Passer' }).click().catch(() => undefined);
+    await page.goto('/profil');
+    await expect(page.getByRole('heading', { name: 'Ajouter mon matricule' })).toBeVisible();
+    await page.getByLabel('Matricule').fill('e2e20001');
+    await page.getByRole('button', { name: 'Enregistrer mon matricule' }).click();
+    await expect(page.getByText('Matricule enregistré')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ajouter mon matricule' })).toHaveCount(0);
+    expect(db("SELECT matricule FROM users WHERE email = ?", mail)[0].matricule).toBe('E2E20001');
   });
 });

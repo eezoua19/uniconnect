@@ -157,7 +157,7 @@ export function TermsPage() {
 
             <h2>3. Comptes</h2>
             <ul>
-              <li>Les étudiants créent leur compte avec leur matricule{d.processing.registrationDomain ? <> et une adresse en @{d.processing.registrationDomain}</> : null}, puis confirment leur adresse e-mail par un code à 6 chiffres. Le personnel reçoit son compte de l’administration.</li>
+              <li>Les étudiants créent leur compte (matricule facultatif, ajoutable plus tard){d.processing.registrationDomain ? <> et une adresse en @{d.processing.registrationDomain}</> : null}, puis confirment leur adresse e-mail par un code à 6 chiffres. Le personnel reçoit son compte de l’administration.</li>
               <li>Les informations fournies doivent être exactes. Votre compte est personnel : ne communiquez jamais votre mot de passe ni vos codes, et prévenez l’établissement si vous pensez qu’il a été compromis.</li>
               <li>Vos droits d’accès dépendent de votre rôle (étudiant, enseignant, scolarité, administrateur).</li>
             </ul>
