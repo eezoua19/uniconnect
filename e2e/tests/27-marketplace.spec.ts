@@ -18,8 +18,11 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
   await root.getByLabel('Frais d’activation (FCFA)').fill('2000');
   await root.getByLabel('Numéro Orange Money').fill('07 08 09 10 11');
   await root.getByRole('button', { name: 'Enregistrer' }).click();
+  // Selon l'ancienneté de la session, le serveur demande (428) de reconfirmer le mot de passe : on attend l'un ou l'autre résultat
   const reauth = root.getByRole('dialog', { name: 'Confirmer votre identité' });
-  if (await reauth.isVisible({ timeout: 2000 }).catch(() => false)) {
+  const saved = root.getByText('Réglages enregistrés');
+  await expect(reauth.or(saved)).toBeVisible();
+  if (await reauth.isVisible()) {
     await reauth.getByLabel('Mot de passe').fill('UniConnect2026!');
     await reauth.getByRole('button', { name: 'Confirmer' }).click();
   }
