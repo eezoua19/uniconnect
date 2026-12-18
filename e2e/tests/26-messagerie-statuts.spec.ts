@@ -9,7 +9,8 @@ test.describe('Messagerie et statuts', () => {
     await page.goto('/chat');
     await expect(page.getByRole('heading', { name: 'Discussions' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Fatou : nouveau statut/ })).toBeVisible();
-    await expect(page.locator('.chat-item', { hasText: 'Fatou Bamba' }).getByLabel('Reçu')).toBeVisible();
+    // « Lu » si les tests d'appels sont passés avant (Fatou a ouvert la conversation), « Reçu » sinon
+    await expect(page.locator('.chat-item', { hasText: 'Fatou Bamba' }).getByLabel(/^(Reçu|Lu)$/)).toBeVisible();
     await page.getByRole('button', { name: /^Non lues/ }).click();
     await expect(page.locator('.chat-item')).toHaveCount(2);
     await expect(page.locator('.chat-item', { hasText: 'Jean Koffi' })).toHaveCount(0);

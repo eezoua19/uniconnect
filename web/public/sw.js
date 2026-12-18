@@ -52,11 +52,17 @@ self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : '' }; }
   const title = String(d.title || 'UniConnect').slice(0, 120);
-  event.waitUntil(self.registration.showNotification(title, {
-    body: d.body ? String(d.body).slice(0, 200) : undefined,
-    icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
-    tag: d.tag ? String(d.tag).slice(0, 40) : undefined, renotify: !!d.tag,
-    data: { link: safeLink(d.link) },
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((wins) => {
+    // UniConnect est affiché : l'appel sonne déjà dans la page, la notification reste discrète
+    const ring = d.urgent === true && !wins.some((c) => c.visibilityState === 'visible');
+    return self.registration.showNotification(title, {
+      body: d.body ? String(d.body).slice(0, 200) : undefined,
+      icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+      tag: d.tag ? String(d.tag).slice(0, 40) : undefined, renotify: !!d.tag,
+      // appel entrant : la notification reste affichée jusqu'à un geste et fait vibrer
+      requireInteraction: ring, ...(ring ? { vibrate: [400, 200, 400, 200, 400] } : d.urgent === true ? { silent: true } : {}),
+      data: { link: safeLink(d.link) },
+    });
   }));
 });
 

@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { config } from '../config.ts';
 import { all, get, run, now } from '../db.ts';
+import { pushToUser } from './push.ts';
+import { inQuietHours } from './notify.ts';
 
 /**
  * Appels voix / vidéo 1 à 1 dans la messagerie. Le serveur ne fait QUE la signalisation (qui appelle qui, offre/réponse WebRTC, candidats ICE) :
@@ -11,7 +13,8 @@ import { all, get, run, now } from '../db.ts';
 interface Call {
   id: string; conversationId: number; caller: number; callee: number; video: boolean;
   state: 'ringing' | 'active'; createdAt: number; answeredAt?: number;
-  callerSocket: string; calleeSocket?: string; timer?: NodeJS.Timeout;
+  callerName: string; callerSocket: string; calleeSocket?: string; timer?: NodeJS.Timeout;
+  pushed?: boolean;   // une notification d'appel a été envoyée aux appareils du destinataire
 }
 const calls = new Map<string, Call>();
 const byUser = new Map<number, string>();
@@ -24,6 +27,14 @@ export const resetCalls = () => { for (const c of calls.values()) clearTimeout(c
 
 function blocked(a: number, b: number) {
   return !!get('SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a);
+}
+/** Peut-on faire sonner cette personne par notification ? Il faut un appareil abonné, la catégorie « Messages » autorisée, et être hors des heures de silence. */
+function canRingByPush(userId: number) {
+  if (!config.push.enabled || !get('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', userId)) return false;
+  const pref = get<any>("SELECT in_app, push FROM notification_prefs WHERE user_id = ? AND category = 'message'", userId);
+  if (pref && (!pref.in_app || !pref.push)) return false;
+  const q = get<any>('SELECT quiet_from, quiet_to, utc_offset_min FROM notification_settings WHERE user_id = ?', userId);
+  return !inQuietHours(q?.quiet_from ?? null, q?.quiet_to ?? null, q?.utc_offset_min ?? 0, Date.now());
 }
 const fmt = (ms: number) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`; };
 
@@ -51,6 +62,8 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     if (byUser.get(c.caller) === c.id) byUser.delete(c.caller);
     if (byUser.get(c.callee) === c.id) byUser.delete(c.callee);
     for (const u of [c.caller, c.callee]) io.to(room(u)).emit('call:ended', { id: c.id, reason: outcome });
+    // remplace la notification « Appel de … » restée à l'écran : on ne laisse pas croire que ça sonne encore
+    if (c.pushed && (outcome === 'missed' || outcome === 'cancelled')) void pushToUser(c.callee, { title: `Appel manqué de ${c.callerName}`, link: `/chat/${c.conversationId}`, tag: `call-${c.id}` });
     try { logMessage(c, outcome); } catch (e) { console.error('[call] journal', e); }
   }
 
@@ -70,8 +83,11 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     invites.set(uid, [...recent, Date.now()]);
     if (byUser.has(uid)) return reply({ error: 'Vous êtes déjà en appel.' });
     const video = p?.video === true;
-    const call: Call = { id: crypto.randomBytes(12).toString('base64url'), conversationId: convId, caller: uid, callee, video, state: 'ringing', createdAt: Date.now(), callerSocket: socket.id };
-    if (!isOnline(callee)) {
+    const call: Call = { id: crypto.randomBytes(12).toString('base64url'), conversationId: convId, caller: uid, callee, video, state: 'ringing', createdAt: Date.now(), callerName: socket.data.user.name, callerSocket: socket.id };
+    const online = isOnline(callee);
+    // Hors ligne mais avec les notifications activées : l'appel sonne par notification (jusqu'à la fin du délai) ; sinon « appel manqué » tout de suite
+    const reachable = canRingByPush(callee);
+    if (!online && !reachable) {
       calls.set(call.id, call); end(call, 'missed');   // laisse une trace « appel manqué » dans la conversation
       return reply({ error: 'Cette personne n’est pas connectée : un message « appel manqué » lui a été laissé.' });
     }
@@ -80,7 +96,12 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     call.timer = setTimeout(() => end(call, 'missed'), config.calls.ringSeconds * 1000);
     call.timer.unref?.();
     const me = socket.data.user;
-    io.to(room(callee)).emit('call:incoming', { id: call.id, conversationId: convId, video, from: { id: uid, name: me.name } });
+    if (online) io.to(room(callee)).emit('call:incoming', { id: call.id, conversationId: convId, video, from: { id: uid, name: me.name } });
+    // Même « en ligne » : un téléphone verrouillé garde parfois sa connexion sans pouvoir sonner. La notification expire avec la sonnerie.
+    if (reachable) {
+      call.pushed = true;
+      void pushToUser(callee, { title: `Appel ${video ? 'vidéo' : 'vocal'} de ${me.name}`, body: 'Touchez pour répondre', link: `/chat/${convId}`, tag: `call-${call.id}`, urgent: true, ttl: config.calls.ringSeconds });
+    }
     reply({ ok: true, id: call.id });
   });
 
@@ -113,7 +134,14 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     const id = byUser.get(uid);
     const c = id ? calls.get(id) : undefined;
     // la personne n'a plus aucune connexion (onglet fermé, coupure) : l'appel s'arrête
-    if (c && (c.callerSocket === socket.id || c.calleeSocket === socket.id || (c.state === 'ringing' && c.callee === uid && !isOnlineAfter(uid)))) end(c, c.state === 'active' ? 'dropped' : c.caller === uid ? 'cancelled' : 'missed');
+    if (c && (c.callerSocket === socket.id || c.calleeSocket === socket.id || (c.state === 'ringing' && c.callee === uid && !c.pushed && !isOnlineAfter(uid)))) end(c, c.state === 'active' ? 'dropped' : c.caller === uid ? 'cancelled' : 'missed');
+  });
+  // Une personne appelée par notification ouvre l'application : une fois prête, la page demande si un appel l'attend, et il sonne
+  socket.on('call:pending', () => {
+    const id = byUser.get(uid);
+    const c = id ? calls.get(id) : undefined;
+    if (!c || c.state !== 'ringing' || c.callee !== uid) return;
+    socket.emit('call:incoming', { id: c.id, conversationId: c.conversationId, video: c.video, from: { id: c.caller, name: c.callerName } });
   });
   const isOnlineAfter = (id: number) => (io.sockets.adapter.rooms.get(room(id))?.size ?? 0) > 0;
 }

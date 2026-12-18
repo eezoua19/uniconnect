@@ -40,7 +40,14 @@ export function callsSupported() {
   return typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
+/** Retire la notification « Appel de … » de cet appareil une fois l'appel pris, refusé ou terminé. */
+function closeCallNotification(id: string | null) {
+  if (!id || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.getRegistration().then((r) => r?.getNotifications({ tag: `call-${id}` })).then((l) => l?.forEach((n) => n.close())).catch(() => {});
+}
+
 function cleanup(reason = '') {
+  closeCallNotification(state.id);
   window.clearTimeout(endedTimer);
   pc?.close(); pc = null; pendingIce = [];
   screen?.getTracks().forEach((t) => t.stop()); screen = null;
@@ -86,6 +93,7 @@ function wire() {
   if (wired) return; wired = true;
   onSocket('call:incoming', (c) => {
     const sock = getSocket();
+    if (state.id === c.id) return;   // même appel annoncé deux fois (reconnexion) : ne surtout pas le refuser
     if (state.phase !== 'idle') { sock?.emit('call:answer', { id: c.id, accept: false }); return; }   // déjà en appel
     set({ phase: 'ringing', id: c.id, conversationId: c.conversationId, peerName: c.from.name, video: !!c.video, ended: '', error: '' });
   });
@@ -118,6 +126,10 @@ function wire() {
     } catch (e) { hangup(); set({ ended: errorText(e) }); }
   });
   onSocket('call:ended', (c) => { if (c.id === state.id) cleanup(REASONS[c.reason] ?? ''); });
+  // Application ouverte depuis la notification « Appel de … » : récupère l'appel qui sonne déjà
+  const askPending = () => { getSocket()?.emit('call:pending'); };
+  onSocket('connect', askPending);
+  if (getSocket()?.connected) askPending();
 }
 wire();
 
@@ -146,6 +158,7 @@ export async function acceptCall() {
     set({ local, phase: 'connecting' });
     pc = await makePeer();
     getSocket()?.emit('call:answer', { id, accept: true });
+    closeCallNotification(id);
   } catch (e) { getSocket()?.emit('call:answer', { id, accept: false }); cleanup(); set({ error: errorText(e) }); }
 }
 
@@ -169,19 +182,46 @@ const signal = (data: unknown) => { if (state.id) getSocket()?.emit('call:signal
 /** Bascule entre caméra avant et arrière (téléphone) ; sur un ordinateur à deux caméras, passe de l'une à l'autre. */
 export async function flipCamera() {
   if (!state.video || state.sharing || !state.local) return;
-  const next = state.facing === 'user' ? 'environment' : 'user';
+  await swapCamera(state.facing === 'user' ? 'environment' : 'user');
+}
+
+/** Rouvre la caméra choisie et la substitue à l'ancienne piste, sans renégocier l'appel. */
+async function swapCamera(next: 'user' | 'environment') {
+  if (!state.local) return;
   try {
     let s: MediaStream;
     try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: next }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
     catch { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: next, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
     const t = s.getVideoTracks()[0];
+    if (!state.local) { t.stop(); return; }   // appel terminé pendant l'ouverture : ne pas laisser la caméra allumée
     t.enabled = !state.camOff;
     const old = state.local.getVideoTracks()[0];
     await videoSender()?.replaceTrack(t);
     if (old) { old.stop(); state.local.removeTrack(old); }
     state.local.addTrack(t);
     set({ facing: next, local: new MediaStream(state.local.getTracks()) });
-  } catch { set({ error: 'Impossible de changer de caméra sur cet appareil.' }); }
+  } catch { if (state.local) set({ error: 'La caméra n’a pas pu être ouverte sur cet appareil.' }); }
+}
+
+/**
+ * Retour dans l'application après un passage en arrière-plan : le système coupe souvent la caméra d'un site qui n'est plus affiché.
+ * Si la piste vidéo est arrêtée ou muette, on rouvre la caméra automatiquement (sauf si la personne l'avait coupée ou partage son écran).
+ */
+let resuming = false;
+export async function resumeCamera() {
+  if (resuming) return;
+  resuming = true;
+  try {
+    await new Promise((r) => setTimeout(r, 800));   // le système rétablit parfois la piste tout seul
+    if (state.phase !== 'active' || !state.video || state.camOff || state.sharing || !state.local) return;
+    const t = state.local.getVideoTracks()[0];
+    if (t && t.readyState === 'live' && !t.muted) return;
+    await swapCamera(state.facing);
+  } finally { resuming = false; }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void resumeCamera(); });
+  window.addEventListener('pageshow', () => { void resumeCamera(); });
 }
 
 export const shareSupported = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;

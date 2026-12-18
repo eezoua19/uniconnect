@@ -1,5 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { ACCOUNTS, apiLogin, db, trackErrors } from './helpers';
+import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
 
 // Partage d'écran, fenêtre réduite, pivotement, sonneries au choix et emojis : deux vrais navigateurs, micro/caméra/écran de test fournis par Chrome.
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--auto-select-desktop-capture-source=Entire screen', '--auto-accept-this-tab-capture'] }, permissions: ['microphone', 'camera'] });
@@ -169,4 +171,53 @@ test('emojis : catalogue complet filtré selon l’appareil, par catégories, av
   await panel.getByRole('tab', { name: 'Récents' }).click();
   await expect(panel.locator('.emoji-grid button')).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test('retour dans l’application : la caméra coupée par le système est rouverte et l’image repart chez l’autre', async ({ browser }) => {
+  const { a, b } = await setup(browser, { initScript: () => {
+    // garde les pistes caméra ouvertes, pour les couper comme le fait un téléphone en arrière-plan
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    (window as any).cams = [];
+    navigator.mediaDevices.getUserMedia = async (c) => { const s = await gum(c); (window as any).cams.push(...s.getVideoTracks()); return s; };
+  } });
+  await connect(a.page, b.page, true);
+  const back = () => a.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  const cams = () => a.page.evaluate(() => (window as any).cams.map((t: MediaStreamTrack) => t.readyState));
+  expect(await cams()).toEqual(['live']);
+  await back(); await a.page.waitForTimeout(1500);
+  expect(await cams(), 'caméra intacte : on n’y touche pas').toEqual(['live']);
+
+  await a.page.evaluate(() => (window as any).cams[0].stop());
+  await back();
+  await expect.poll(cams, { timeout: 10_000 }).toEqual(['ended', 'live']);
+  const remote = b.page.locator('video.call-remote');
+  const frames = () => remote.evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
+  await b.page.waitForTimeout(1500);
+  const n = await frames();
+  await expect.poll(frames, { timeout: 10_000 }).toBeGreaterThan(n + 5);
+
+  // caméra coupée volontairement : le retour dans l'application ne la rallume pas
+  await a.page.getByRole('button', { name: 'Couper la caméra' }).click();
+  await a.page.evaluate(() => (window as any).cams[1].stop());
+  await back(); await a.page.waitForTimeout(1500);
+  expect(await cams()).toEqual(['ended', 'ended']);
+  await a.page.getByRole('button', { name: 'Raccrocher' }).click();
+});
+
+test('application fermée : l’appel attend, et sonne dès qu’on ouvre UniConnect', async ({ browser }) => {
+  const { a, b, conv } = await setup(browser);
+  await b.page.goto('about:blank'); await a.page.waitForTimeout(1000);
+  // appareil abonné aux notifications (adresse locale injoignable : rien ne sort de la machine de test)
+  const d = new DatabaseSync('.e2e-data/e2e.db'); d.exec('PRAGMA busy_timeout = 5000');
+  const keys = crypto.createECDH('prime256v1'); keys.generateKeys();
+  try {
+    d.prepare('INSERT INTO push_subscriptions(user_id, endpoint, p256dh, auth) SELECT id, ?, ?, ? FROM users WHERE email = ?')
+      .run('https://127.0.0.1:9/appel', keys.getPublicKey().toString('base64url'), crypto.randomBytes(16).toString('base64url'), PEER);
+    await a.page.getByRole('button', { name: /Appel vocal avec/ }).click();
+    await expect(a.page.getByRole('button', { name: 'Raccrocher' })).toBeVisible();
+    await b.page.goto(`/chat/${conv}`);
+    await b.page.getByRole('alertdialog').getByRole('button', { name: /Répondre à/ }).click({ timeout: 25_000 });
+    await expect(clock(a.page)).toBeVisible({ timeout: 20_000 });
+    await a.page.getByRole('button', { name: 'Raccrocher' }).click();
+  } finally { d.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run('https://127.0.0.1:9/appel'); d.close(); }
 });

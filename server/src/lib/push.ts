@@ -33,7 +33,7 @@ export function endpointAllowed(raw: unknown): boolean {
   return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some((re) => re.test(u.hostname));
 }
 
-export interface PushPayload { title: string; body?: string; link?: string; tag?: string }
+export interface PushPayload { title: string; body?: string; link?: string; tag?: string; urgent?: boolean; ttl?: number }
 const MAX_FAILURES = 5;
 
 /** Envoie à tous les appareils de l'utilisateur ; supprime les abonnements expirés (404/410) et ceux qui échouent durablement. Ne lève jamais. */
@@ -42,11 +42,11 @@ export async function pushToUser(userId: number, p: PushPayload): Promise<{ sent
   const out = { sent: 0, removed: 0, failed: 0 };
   if (!subs.length || !config.push.enabled) return out;
   const k = vapidKeys();
-  const payload = JSON.stringify({ title: p.title.slice(0, 120), body: p.body?.slice(0, 200), link: p.link && p.link.startsWith('/') && !p.link.startsWith('//') ? p.link : '/', tag: p.tag });
+  const payload = JSON.stringify({ title: p.title.slice(0, 120), body: p.body?.slice(0, 200), link: p.link && p.link.startsWith('/') && !p.link.startsWith('//') ? p.link : '/', tag: p.tag, urgent: p.urgent === true });
   await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-        vapidDetails: { subject: config.push.subject, publicKey: k.publicKey, privateKey: k.privateKey }, TTL: 86_400, timeout: 10_000,
+        vapidDetails: { subject: config.push.subject, publicKey: k.publicKey, privateKey: k.privateKey }, TTL: p.ttl ?? 86_400, urgency: p.urgent ? 'high' : 'normal', timeout: 10_000,
       });
       run('UPDATE push_subscriptions SET failures = 0, last_ok_at = ? WHERE id = ?', now(), s.id); out.sent++;
     } catch (e: any) {

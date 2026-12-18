@@ -25,6 +25,7 @@ export function connectSocket(qc: QueryClient) {
 
 function start(io: typeof import('socket.io-client').io, qc: QueryClient) {
   socket = io({ path: '/socket.io', withCredentials: true, reconnection: true, reconnectionDelayMax: 8000 });
+  socket.on('connect', () => emit('connect', null));
   socket.on('notification', (n) => {
     qc.invalidateQueries({ queryKey: ['notifications'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
