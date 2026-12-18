@@ -41,6 +41,6 @@
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.5",
     "socket.io-client": "^4.8.1",
-    "typescript": "^5.9.2"
+    "typescript": "^7.0.2"
   }
 }
