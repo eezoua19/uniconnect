@@ -50,6 +50,7 @@ test('message vocal : enregistrer, envoyer, écouter, puis y répondre en le gli
 
   // Glisser le message vers la droite : trop court = rien, assez long = la réponse s'ouvre
   const meta = page.locator('.msg.mine', { has: page.locator('.voice') }).last().locator('.voice-time');
+  await meta.scrollIntoViewIfNeeded();
   const box = (await meta.boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down();
@@ -81,6 +82,7 @@ test('glisser un message reçu vers la droite le cite ; un défilement vertical 
   await page.goto('/chat');
   await page.locator('.chat-item', { hasText: 'Fatou Bamba' }).click();
   const target = page.locator('.msg:not(.mine)', { hasText: 'Merci beaucoup, tu me sauves' }).locator('.bubble-text');
+  await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
   const x = box.x + 8, y = box.y + box.height / 2;
   // mouvement surtout vertical : pas de réponse
