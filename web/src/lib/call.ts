@@ -7,17 +7,20 @@ import { getSocket, onSocket } from './socket';
  * Une seule instance d'appel à la fois. L'état est exposé par `useCall()`.
  */
 export type CallPhase = 'idle' | 'calling' | 'ringing' | 'connecting' | 'active';
+export type ShareKind = 'screen' | 'image';
 export interface CallState {
   phase: CallPhase; id: string | null; conversationId: number | null; peerName: string; video: boolean;
   muted: boolean; camOff: boolean; startedAt: number | null; error: string; ended: string; relay: boolean;
   local: MediaStream | null; remote: MediaStream | null;
   sharing: boolean;          // je partage mon écran
   remoteSharing: boolean;    // l'autre partage son écran
+  shareKind: ShareKind; remoteShareKind: ShareKind;   // écran, ou images choisies (téléphones qui ne savent pas partager l'écran)
+  shared: MediaStream | null; shareIndex: number; shareCount: number;   // aperçu et position dans les images montrées
   minimized: boolean;        // fenêtre réduite
   rotation: 0 | 90 | 180 | 270;   // pivotement de l'image reçue
   facing: 'user' | 'environment'; // caméra avant ou arrière
 }
-const IDLE: CallState = { phase: 'idle', id: null, conversationId: null, peerName: '', video: false, muted: false, camOff: false, startedAt: null, error: '', ended: '', relay: false, local: null, remote: null, sharing: false, remoteSharing: false, minimized: false, rotation: 0, facing: 'user' };
+const IDLE: CallState = { phase: 'idle', id: null, conversationId: null, peerName: '', video: false, muted: false, camOff: false, startedAt: null, error: '', ended: '', relay: false, local: null, remote: null, sharing: false, remoteSharing: false, shareKind: 'screen', remoteShareKind: 'screen', shared: null, shareIndex: 0, shareCount: 0, minimized: false, rotation: 0, facing: 'user' };
 let state: CallState = IDLE;
 const subs = new Set<() => void>();
 const set = (patch: Partial<CallState>) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
@@ -50,7 +53,7 @@ function cleanup(reason = '') {
   closeCallNotification(state.id);
   window.clearTimeout(endedTimer);
   pc?.close(); pc = null; pendingIce = [];
-  screen?.getTracks().forEach((t) => t.stop()); screen = null;
+  screen?.getTracks().forEach((t) => t.stop()); screen = null; dropSlides();
   state.local?.getTracks().forEach((t) => t.stop());
   state = { ...IDLE, ended: reason };
   subs.forEach((f) => f());
@@ -69,7 +72,7 @@ async function media(video: boolean) {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false });
 }
 
-async function makePeer(): Promise<RTCPeerConnection> {
+async function makePeer(caller: boolean): Promise<RTCPeerConnection> {
   if (!iceServers) {
     try { const c = await api.get('/chat/call-config'); iceServers = c.iceServers ?? []; set({ relay: !!c.relay }); } catch { iceServers = []; }
   }
@@ -84,8 +87,9 @@ async function makePeer(): Promise<RTCPeerConnection> {
     if (p.connectionState === 'failed') { hangup(); set({ ended: 'La connexion n’a pas pu s’établir (réseau ou pare-feu). Un serveur relais (TURN) est peut-être nécessaire.' }); }
   };
   state.local?.getTracks().forEach((t) => p.addTrack(t, state.local!));
-  // Appel vocal : on réserve quand même une voie vidéo (vide) pour pouvoir partager l'écran plus tard sans renégocier
-  if (!state.local?.getVideoTracks().length) p.addTransceiver('video', { direction: 'sendrecv' });
+  // Appel vocal : on réserve quand même une voie vidéo (vide) pour pouvoir partager l'écran plus tard sans renégocier.
+  // Seul l'appelant la crée : l'autre reprend celle de l'offre (sinon son partage partirait sur une voie jamais négociée)
+  if (caller && !state.local?.getVideoTracks().length) p.addTransceiver('video', { direction: 'sendrecv' });
   return p;
 }
 
@@ -102,7 +106,7 @@ function wire() {
     if (state.id !== c.id || state.phase !== 'calling') return;
     set({ phase: 'connecting' });
     try {
-      pc = await makePeer();
+      pc = await makePeer(true);
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       getSocket()?.emit('call:signal', { id: c.id, data: { sdp: pc.localDescription } });
     } catch (e) { hangup(); set({ ended: errorText(e) }); }
@@ -110,9 +114,9 @@ function wire() {
   onSocket('call:signal', async (m) => {
     if (m.id !== state.id) return;
     try {
-      if (typeof m.data?.share === 'boolean') { set({ remoteSharing: m.data.share }); return; }
+      if (typeof m.data?.share === 'boolean') { set({ remoteSharing: m.data.share, remoteShareKind: m.data.kind === 'image' ? 'image' : 'screen' }); return; }
       if (m.data?.sdp) {
-        if (!pc) pc = await makePeer();
+        if (!pc) pc = await makePeer(false);
         await pc.setRemoteDescription(m.data.sdp);
         for (const t of pc.getTransceivers()) if (t.receiver.track.kind === 'video' && t.direction === 'recvonly') t.direction = 'sendrecv';
         for (const c of pendingIce.splice(0)) await pc.addIceCandidate(c).catch(() => {});
@@ -156,7 +160,7 @@ export async function acceptCall() {
   try {
     const local = await media(state.video);
     set({ local, phase: 'connecting' });
-    pc = await makePeer();
+    pc = await makePeer(false);
     getSocket()?.emit('call:answer', { id, accept: true });
     closeCallNotification(id);
   } catch (e) { getSocket()?.emit('call:answer', { id, accept: false }); cleanup(); set({ error: errorText(e) }); }
@@ -196,7 +200,7 @@ async function swapCamera(next: 'user' | 'environment') {
     if (!state.local) { t.stop(); return; }   // appel terminé pendant l'ouverture : ne pas laisser la caméra allumée
     t.enabled = !state.camOff;
     const old = state.local.getVideoTracks()[0];
-    await videoSender()?.replaceTrack(t);
+    if (!state.sharing) await videoSender()?.replaceTrack(t);   // un partage lancé entre-temps garde la voie vidéo
     if (old) { old.stop(); state.local.removeTrack(old); }
     state.local.addTrack(t);
     set({ facing: next, local: new MediaStream(state.local.getTracks()) });
@@ -224,7 +228,38 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pageshow', () => { void resumeCamera(); });
 }
 
-export const shareSupported = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
+/** Ordinateurs et iPhone/iPad récents. Aucun navigateur Android ne sait partager l'écran : on y propose de montrer des images (voir startImageShare). */
+export const shareSupported = () => {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) return false;
+  return !/Android/i.test(navigator.userAgent);   // d'anciennes versions exposent la fonction mais elle échoue toujours
+};
+export const imageShareSupported = () => typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype && typeof createImageBitmap === 'function';
+
+/** Réglages d'envoi : netteté du texte d'abord pendant un partage, fluidité d'abord pour la caméra. */
+async function tuneSender(sender: RTCRtpSender, sharing: boolean) {
+  const params = sender.getParameters();
+  if (!params.encodings?.length) return;
+  const e = params.encodings[0];
+  if (sharing) { e.maxBitrate = 4_000_000; e.maxFramerate = 30; e.scaleResolutionDownBy = 1; }
+  else { delete e.maxBitrate; delete e.maxFramerate; }
+  (params as any).degradationPreference = sharing ? 'maintain-resolution' : 'balanced';
+  await sender.setParameters(params).catch(() => {});
+}
+
+async function beginShare(stream: MediaStream, kind: ShareKind) {
+  const sender = videoSender();
+  const track = stream.getVideoTracks()[0];
+  const abort = () => { stream.getTracks().forEach((t) => t.stop()); return false; };
+  if (state.phase !== 'active' || state.sharing || !sender || !track) return abort();   // appel terminé pendant le choix
+  try { track.contentHint = 'detail'; } catch { /* non pris en charge */ }
+  try { await sender.replaceTrack(track); await tuneSender(sender, true); }
+  catch { set({ error: 'Le partage n’a pas pu démarrer.' }); return abort(); }
+  screen = stream;
+  track.onended = () => { void stopShare(); };   // bouton « Arrêter le partage » du navigateur
+  set({ sharing: true, shareKind: kind, shared: stream, error: '' });
+  signal({ share: true, kind });
+  return true;
+}
 
 /**
  * Partage d'écran net : image envoyée en haute définition (jusqu'à 1080p), priorité à la netteté du texte plutôt qu'à la fluidité
@@ -232,8 +267,6 @@ export const shareSupported = () => typeof navigator !== 'undefined' && !!naviga
  */
 export async function startShare() {
   if (state.phase !== 'active' || state.sharing || !shareSupported()) return;
-  const sender = videoSender();
-  if (!sender) { set({ error: 'Le partage d’écran n’est pas disponible pour cet appel.' }); return; }
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
@@ -241,29 +274,61 @@ export async function startShare() {
     if (e?.name !== 'NotAllowedError') set({ error: 'Le partage d’écran n’a pas pu démarrer.' });
     return;
   }
-  const track = stream.getVideoTracks()[0];
-  try { track.contentHint = 'detail'; } catch { /* non pris en charge */ }
-  try {
-    await sender.replaceTrack(track);
-    const params = sender.getParameters();
-    if (!params.encodings?.length) params.encodings = [{}];
-    params.encodings[0].maxBitrate = 4_000_000;
-    params.encodings[0].maxFramerate = 30;
-    params.encodings[0].scaleResolutionDownBy = 1;
-    (params as any).degradationPreference = 'maintain-resolution';
-    await sender.setParameters(params).catch(() => {});
-  } catch { stream.getTracks().forEach((t) => t.stop()); set({ error: 'Le partage d’écran n’a pas pu démarrer.' }); return; }
-  screen = stream;
-  track.onended = () => { void stopShare(); };   // bouton « Arrêter le partage » du navigateur
-  set({ sharing: true });
-  signal({ share: true });
+  await beginShare(stream, 'screen');
+}
+
+// ── Montrer des images (captures, photos de cours) : envoyées comme une vidéo nette, sans les déposer sur le serveur ──
+const MAX_PIXELS = 1920 * 1440;   // une capture de téléphone (1080 × 2400) passe sans perte
+let slides: { files: File[]; canvas: HTMLCanvasElement; bitmap: ImageBitmap | null; timer: number } | null = null;
+function dropSlides() { if (slides) { window.clearInterval(slides.timer); slides.bitmap?.close(); slides = null; } }
+
+async function showSlide(index: number) {
+  const cur = slides; if (!cur) return;
+  const bmp = await createImageBitmap(cur.files[index]);
+  if (slides !== cur) { bmp.close(); return; }
+  cur.bitmap?.close(); cur.bitmap = bmp;
+  const k = Math.min(1, Math.sqrt(MAX_PIXELS / (bmp.width * bmp.height)));
+  const even = (n: number) => Math.max(2, Math.round((n * k) / 2) * 2);
+  cur.canvas.width = even(bmp.width); cur.canvas.height = even(bmp.height);
+  paint();
+}
+function paint() {
+  const ctx = slides?.canvas.getContext('2d'); if (!slides?.bitmap || !ctx) return;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, slides.canvas.width, slides.canvas.height);   // image transparente : fond blanc lisible
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(slides.bitmap, 0, 0, slides.canvas.width, slides.canvas.height);
+}
+
+export async function startImageShare(files: File[]) {
+  const images = files.filter((f) => f.type.startsWith('image/')).slice(0, 30);
+  if (state.phase !== 'active' || state.sharing || !images.length) return;
+  dropSlides();
+  const canvas = document.createElement('canvas');
+  slides = { files: images, canvas, bitmap: null, timer: 0 };
+  const mine = slides;
+  try { await showSlide(0); } catch { if (slides === mine) dropSlides(); set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
+  if (slides !== mine) return;
+  const stream = canvas.captureStream(5);
+  slides.timer = window.setInterval(paint, 500);   // une image fixe doit être redessinée pour continuer d'être envoyée
+  paint();
+  if (await beginShare(stream, 'image')) set({ shareIndex: 0, shareCount: images.length }); else dropSlides();
+}
+export async function stepImage(delta: number) {
+  if (!slides || state.shareKind !== 'image') return;
+  const next = state.shareIndex + delta;
+  if (next < 0 || next >= slides.files.length) return;
+  set({ shareIndex: next });
+  try { await showSlide(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
 }
 
 export async function stopShare() {
   if (!state.sharing) return;
   const cam = state.local?.getVideoTracks()[0] ?? null;
-  screen?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); screen = null;
-  try { await videoSender()?.replaceTrack(cam); } catch { /* appel terminé entre-temps */ }
-  set({ sharing: false });
+  screen?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); screen = null; dropSlides();
+  const sender = videoSender();
+  try { if (sender) { await sender.replaceTrack(cam); await tuneSender(sender, false); } } catch { /* appel terminé entre-temps */ }
+  if (state.phase === 'idle') return;
+  set({ sharing: false, shared: null, shareCount: 0, shareIndex: 0 });
   signal({ share: false });
+  if (cam && cam.readyState === 'ended') void resumeCamera();   // caméra coupée par le système pendant le partage
 }

@@ -1,0 +1,157 @@
+import { test, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { ACCOUNTS, apiLogin, db, trackErrors } from './helpers';
+
+// Appels sur tous les appareils : pivoter même réduit, partage net, repli « montrer une image » quand le téléphone ne sait pas partager l'écran.
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--auto-select-desktop-capture-source=Entire screen'] } });
+
+const PEER = 'etudiant2@demo.uniconnect.ci';
+const ANDROID: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' };
+
+async function call(browser: Browser, video: boolean, other: BrowserContextOptions = {}) {
+  const mk = async (email: string, o: BrowserContextOptions) => {
+    const ctx = await browser.newContext({ baseURL: 'http://localhost:4101', permissions: ['microphone', 'camera'], viewport: { width: 1280, height: 800 }, ...o });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('uc-consent', JSON.stringify({ v: 1, audience: false, at: new Date().toISOString() })));
+    await apiLogin(page, email);
+    return page;
+  };
+  const a = await mk(ACCOUNTS.student, {}), b = await mk(PEER, other);
+  const peerId = db<{ id: number }>('SELECT id FROM users WHERE email = ?', PEER)[0].id;
+  const r = await a.request.post('/api/chat/conversations', { data: { kind: 'direct', user_id: peerId }, headers: { origin: 'http://localhost:4101' } });
+  const conv = (await r.json()).id as number;
+  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByRole('button', { name: /Appel vocal avec/ })).toBeVisible(); }
+  await a.waitForTimeout(2500);
+  await a.getByRole('button', { name: video ? /Appel vidéo avec/ : /Appel vocal avec/ }).click();
+  await b.getByRole('alertdialog').getByRole('button', { name: /Répondre à/ }).click();
+  for (const p of [a, b]) await expect(p.locator('.call-status').filter({ hasText: /\d\d:\d\d/ })).toBeVisible({ timeout: 20_000 });
+  return { a, b };
+}
+const shot = async (p: Page, name: string) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+
+/** Fenêtre et boutons entièrement dans l'écran, boutons qui ne se chevauchent pas. */
+async function fits(p: Page, label: string) {
+  await p.waitForTimeout(250);
+  const bad = await p.evaluate(() => {
+    const out: string[] = []; const panel = document.querySelector('.call-panel')!; const r = panel.getBoundingClientRect();
+    const inside = (x: DOMRect, o: { left: number; top: number; right: number; bottom: number }) => x.left >= o.left - 1 && x.top >= o.top - 1 && x.right <= o.right + 1 && x.bottom <= o.bottom + 1;
+    if (!inside(r, { left: 0, top: 0, right: innerWidth, bottom: innerHeight })) out.push(`fenêtre hors écran ${JSON.stringify(r)}`);
+    const bs = [...panel.querySelectorAll('.call-controls button')].map((b) => ({ n: b.getAttribute('aria-label'), r: b.getBoundingClientRect() }));
+    for (const b of bs) if (!inside(b.r, r)) out.push(`« ${b.n} » dépasse`);
+    bs.forEach((x, i) => bs.slice(i + 1).forEach((y) => { if (x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 1 && y.r.top < x.r.bottom - 1) out.push(`« ${x.n} » sur « ${y.n} »`); }));
+    return out;
+  });
+  expect(bad, label).toEqual([]);
+}
+/** L'image pivotée reste centrée dans sa zone et n'en sort pas. */
+async function centered(p: Page) {
+  const s = (await p.locator('.call-stage').boundingBox())!, v = (await p.locator('video.call-remote').boundingBox())!;
+  expect(Math.abs(s.x + s.width / 2 - v.x - v.width / 2)).toBeLessThanOrEqual(2);
+  expect(Math.abs(s.y + s.height / 2 - v.y - v.height / 2)).toBeLessThanOrEqual(2);
+  expect(v.width).toBeLessThanOrEqual(s.width + 2); expect(v.height).toBeLessThanOrEqual(s.height + 2);
+}
+
+const SIZES = { ordinateur: [1280, 800], tablette: [820, 1180], telephone: [390, 844], petit: [320, 568], paysage: [844, 390] } as const;
+
+test('pivoter l’appel vidéo, en grand et réduit, sur toutes les tailles d’écran', async ({ browser }) => {
+  test.slow();
+  const { a, b } = await call(browser, true);
+  const errors = trackErrors(b);
+  for (const [name, [width, height]] of Object.entries(SIZES)) {
+    await b.setViewportSize({ width, height });
+    await fits(b, `${name} grand`); await shot(b, `${name}-grand`);
+    await b.getByRole('button', { name: /Pivoter l’image reçue/ }).click();
+    await expect(b.locator('video.call-remote.rot-90')).toBeVisible(); await centered(b);
+    await b.getByRole('button', { name: 'Réduire l’appel' }).click();
+    const mini = b.locator('.call-panel.is-mini');
+    await fits(b, `${name} réduit pivoté`); await centered(b); await shot(b, `${name}-reduit-pivote`);
+    const tall = (await mini.boundingBox())!; expect(tall.height).toBeGreaterThan(tall.width);
+    await mini.getByRole('button', { name: /Pivoter/ }).click();   // 180° : la fenêtre redevient large
+    await fits(b, `${name} réduit`); await centered(b); await shot(b, `${name}-reduit`);
+    const wide = (await mini.boundingBox())!; expect(wide.width).toBeGreaterThan(wide.height);
+    await mini.getByRole('button', { name: /Pivoter/ }).click(); await mini.getByRole('button', { name: /Pivoter/ }).click();
+    await expect(b.locator('video.call-remote[class*="rot-"]')).toHaveCount(0);
+    await mini.getByRole('button', { name: 'Agrandir l’appel' }).click();
+  }
+  // déplacée dans un coin, pivotée puis agrandie : jamais hors de l'écran, et elle reprend sa place
+  await b.setViewportSize({ width: 1280, height: 800 });
+  const home = (await b.locator('.call-panel').boundingBox())!;
+  await b.getByRole('button', { name: 'Réduire l’appel' }).click();
+  const box = (await b.locator('.is-mini').boundingBox())!;
+  await b.mouse.move(box.x + 12, box.y + 12); await b.mouse.down(); await b.mouse.move(640, 795, { steps: 6 }); await b.mouse.up();
+  await b.locator('.is-mini').getByRole('button', { name: /Pivoter/ }).click();
+  await fits(b, 'déplacée puis pivotée');
+  await b.getByRole('button', { name: 'Agrandir l’appel' }).click();
+  const after = (await b.locator('.call-panel').boundingBox())!;
+  expect(Math.abs(after.x - home.x) + Math.abs(after.y - home.y)).toBeLessThanOrEqual(2);
+  await a.getByRole('button', { name: 'Raccrocher' }).click();
+  expect(errors).toEqual([]);
+});
+
+test('appel vocal réduit : la fenêtre pivote aussi', async ({ browser }) => {
+  const { a, b } = await call(browser, false, ANDROID);
+  await b.getByRole('button', { name: 'Réduire l’appel' }).click();
+  await fits(b, 'vocal réduit');
+  await b.getByRole('button', { name: 'Pivoter la fenêtre d’appel' }).click();
+  const r = (await b.locator('.is-mini').boundingBox())!; expect(r.height).toBeGreaterThan(r.width);
+  await fits(b, 'vocal réduit pivoté'); await shot(b, 'vocal-reduit-pivote');
+  await a.getByRole('button', { name: 'Raccrocher' }).click();
+});
+
+test('écran d’un ordinateur reçu sur un téléphone : net, zoom, boutons masquables, puis caméra rendue', async ({ browser }) => {
+  const { a, b } = await call(browser, true, ANDROID);
+  await a.getByRole('button', { name: 'Partager mon écran' }).click();
+  const remote = b.locator('video.call-remote.is-screen');
+  await expect(remote).toBeVisible({ timeout: 15_000 });
+  const src = await a.evaluate(() => screen.width * devicePixelRatio);
+  await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 25_000 }).toBeGreaterThanOrEqual(Math.min(1280, src) - 2);
+  await fits(b, 'partage reçu en portrait'); await shot(b, 'telephone-partage-recu');
+  await b.getByRole('button', { name: /Pivoter l’image reçue/ }).click(); await centered(b); await shot(b, 'telephone-partage-pivote');
+  await b.getByRole('button', { name: /Agrandir les détails/ }).click();
+  await expect(b.getByRole('button', { name: /zoom actuel × 2,0/ })).toBeVisible();
+  expect((await remote.boundingBox())!.height).toBeGreaterThan(844 * 1.5);
+  await shot(b, 'telephone-partage-zoom');
+  await b.getByRole('button', { name: /Agrandir les détails/ }).click(); await b.getByRole('button', { name: /Agrandir les détails/ }).click();
+  await expect(b.getByRole('button', { name: /zoom actuel × 1,0/ })).toBeVisible();
+  // un toucher masque les boutons, un autre les rend ; un double toucher agrandit
+  await b.touchscreen.tap(195, 300); await expect(b.locator('.call-panel.is-bare')).toHaveCount(1);
+  await expect(b.locator('.call-controls')).toHaveCSS('opacity', '0');
+  await b.waitForTimeout(500);
+  await b.touchscreen.tap(195, 300); await expect(b.locator('.call-panel.is-bare')).toHaveCount(0);
+  await b.waitForTimeout(500);
+  await b.touchscreen.tap(195, 300); await b.touchscreen.tap(195, 300);
+  await expect(b.getByRole('button', { name: /zoom actuel × 2,5/ })).toBeVisible();
+  await b.setViewportSize({ width: 844, height: 390 }); await fits(b, 'partage reçu en paysage'); await shot(b, 'paysage-partage');
+  await a.getByRole('button', { name: 'Arrêter le partage d’écran' }).click();
+  await expect(b.locator('video.call-remote.is-screen')).toHaveCount(0);
+  const frames = () => b.locator('video.call-remote').evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
+  const n = await frames(); await expect.poll(frames, { timeout: 10_000 }).toBeGreaterThan(n + 5);   // la caméra est revenue
+  await a.getByRole('button', { name: 'Raccrocher' }).click();
+});
+
+test('téléphone Android : montre des captures en pleine définition, passe de l’une à l’autre, puis arrête', async ({ browser }) => {
+  const { a, b } = await call(browser, false, ANDROID);
+  const errors = trackErrors(b);
+  await expect(b.getByRole('button', { name: 'Partager mon écran' })).toHaveCount(0);   // jamais de bouton qui échouerait
+  await expect(b.getByRole('button', { name: 'Montrer une capture d’écran ou une photo' })).toBeVisible();
+  const png = async (w: number, h: number, text: string) => Buffer.from(await b.evaluate(([w, h, text]) => {
+    const c = document.createElement('canvas'); c.width = w as number; c.height = h as number; const x = c.getContext('2d')!;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#123'; x.font = '34px sans-serif';
+    for (let i = 1; i < (h as number) / 60; i++) x.fillText(`${text} : ligne ${i} du cours de bases de données`, 40, i * 60);
+    return c.toDataURL('image/png').split(',')[1];
+  }, [w, h, text] as const), 'base64');
+  await b.getByTestId('call-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: await png(1080, 2400, 'Capture 1') }, { name: '2.png', mimeType: 'image/png', buffer: await png(1600, 900, 'Photo 2') }]);
+  await expect(b.locator('.call-status')).toContainText('Vous montrez une image (1 sur 2)', { timeout: 15_000 });
+  await expect(a.locator('.call-status')).toContainText('montre une image');
+  const size = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => `${v.videoWidth}x${v.videoHeight}`);
+  await expect.poll(size, { timeout: 25_000 }).toBe('1080x2400');
+  await fits(b, 'téléphone qui montre'); await shot(b, 'telephone-montre'); await a.waitForTimeout(1500); await shot(a, 'ordinateur-recoit-image');
+  await b.getByRole('button', { name: 'Image suivante' }).click();
+  await expect.poll(size, { timeout: 25_000 }).toBe('1600x900');
+  await b.getByRole('button', { name: 'Arrêter de montrer l’image' }).click();
+  await expect(a.locator('.call-status')).not.toContainText('montre une image');
+  // un fichier illisible est expliqué pendant l'appel, qui continue
+  await b.getByTestId('call-images').setInputFiles([{ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('pas une image') }]);
+  await expect(b.locator('.call-status')).toContainText('n’a pas pu être ouverte');
+  await b.getByRole('button', { name: 'Raccrocher' }).click();
+  expect(errors).toEqual([]);
+});
