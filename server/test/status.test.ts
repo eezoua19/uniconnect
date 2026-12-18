@@ -159,7 +159,7 @@ describe('UniChat — reçu, réponses et réactions', () => {
     const orig = await c.post(`/api/chat/conversations/${conv}/messages`, { body: 'Exercice 3 ?', client_id: cid() });
     const r = await a.post(`/api/chat/conversations/${conv}/messages`, { body: 'Jointure externe', reply_to_id: orig.json.id, client_id: cid() });
     assert.equal(r.status, 201);
-    assert.deepEqual(r.json.reply_to, { id: orig.json.id, sender_id: w.ids.stu3, body: 'Exercice 3 ?', deleted: false, has_file: false });
+    assert.deepEqual(r.json.reply_to, { id: orig.json.id, sender_id: w.ids.stu3, body: 'Exercice 3 ?', deleted: false, has_file: false, voice: false });
     const foreign = db.get<any>('SELECT id FROM messages WHERE conversation_id != ? LIMIT 1', conv).id;
     assert.equal((await a.post(`/api/chat/conversations/${conv}/messages`, { body: 'x', reply_to_id: foreign, client_id: cid() })).status, 400);
   });

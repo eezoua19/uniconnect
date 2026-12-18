@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as PtrEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fileUrl, fmtSize, fmtTime } from '../../lib/api';
@@ -7,14 +7,15 @@ import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
-import { EMOJIS, REACTIONS, TICK_LABEL, dayLabel, groupReactions, listStamp, previewText, tickFor, type Tick } from './chatUtils';
+import { EMOJIS, REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, type Tick } from './chatUtils';
+import { VoicePlayer, useVoiceRecorder, voiceSupported } from './Voice';
 import { StatusRail } from './Status';
 
 interface Reaction { user_id: number; emoji: string }
 interface Msg {
   id: number | string; conversation_id: number; sender_id: number; body: string | null; client_id: string; created_at: string; deleted_at?: string | null;
   file_id?: number | null; file_name?: string; file_mime?: string; file_size?: number; pending?: boolean; failed?: boolean;
-  reply_to?: { id: number; sender_id: number; body: string | null; deleted: boolean; has_file: boolean } | null;
+  reply_to?: { id: number; sender_id: number; body: string | null; deleted: boolean; has_file: boolean; voice?: boolean } | null;
   status_reply?: { id: number | null; preview: string; expired: boolean } | null;
   reactions?: Reaction[];
 }
@@ -129,9 +130,9 @@ function ConvItem({ conv: c, active, typingUser, myId, onOpen }: { conv: any; ac
 
 export function Ticks({ state }: { state: Tick }) {
   const label = TICK_LABEL[state];
-  if (state === 'pending') return <span className="ticks" title={label} aria-label={label}><I.clock size={13} /></span>;
-  if (state === 'failed') return <span className="ticks failed" title={label} aria-label={label}><I.alert size={13} /></span>;
-  return <span className={`ticks ${state}`} title={label} aria-label={label}>{state === 'sent' ? <I.check size={15} /> : <I.checks size={16} />}</span>;
+  if (state === 'pending') return <span className="ticks" role="img" title={label} aria-label={label}><I.clock size={13} /></span>;
+  if (state === 'failed') return <span className="ticks failed" role="img" title={label} aria-label={label}><I.alert size={13} /></span>;
+  return <span className={`ticks ${state}`} role="img" title={label} aria-label={label}>{state === 'sent' ? <I.check size={15} /> : <I.checks size={16} />}</span>;
 }
 
 function ConvAvatar({ conv, size }: { conv: any; size?: 'sm' }) {
@@ -206,7 +207,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   }, [msgs.length]);
 
   async function send(body: string, fileId?: number | null, clientId = uid(), retry = false, reply: Msg | null = null) {
-    const replyInfo = reply && typeof reply.id === 'number' ? { id: reply.id, sender_id: reply.sender_id, body: reply.body, deleted: !!reply.deleted_at, has_file: !!reply.file_id } : null;
+    const replyInfo = reply && typeof reply.id === 'number' ? { id: reply.id, sender_id: reply.sender_id, body: reply.body, deleted: !!reply.deleted_at, has_file: !!reply.file_id, voice: isVoice(reply.file_mime) } : null;
     if (!retry) setMsgs((cur) => [...cur, { id: `tmp-${clientId}`, conversation_id: conv.id, sender_id: myId, body, client_id: clientId, created_at: new Date().toISOString(), pending: true, reply_to: replyInfo }]);
     else setMsgs((cur) => cur.map((m) => (m.client_id === clientId ? { ...m, failed: false, pending: true } : m)));
     try {
@@ -227,6 +228,43 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   async function attach(file: File) {
     try { const up = await api.upload(file, 'chat'); const r = replyTo; setReplyTo(null); await send('', up.id, uid(), false, r); } catch (e) { toast(errMsg(e), 'error'); }
   }
+  const voice = useVoiceRecorder(attach, (m) => toast(m, 'error'));
+
+  // Glisser un message vers la droite (doigt ou souris) = y répondre
+  const drag = useRef<{ id: number; x: number; y: number; on: boolean; el: HTMLElement; msg: Msg } | null>(null);
+  const swiped = useRef(false);
+  const endSwipe = (e: PtrEvent<HTMLElement>, cancel: boolean) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.on) return;
+    const ready = d.el.classList.contains('swipe-ready');
+    d.el.classList.remove('dragging', 'swipe-ready');
+    d.el.style.setProperty('--swipe', '0px');
+    window.setTimeout(() => d.el.classList.remove('swipe-on'), 220);
+    swiped.current = true; window.setTimeout(() => { swiped.current = false; }, 0);
+    if (ready && !cancel) { setReplyTo(d.msg); navigator.vibrate?.(8); inputRef.current?.focus(); }
+  };
+  const swipe = (m: Msg) => ({
+    onPointerDown: (e: PtrEvent<HTMLElement>) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, textarea, audio')) return;
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, el: e.currentTarget, msg: m };
+    },
+    onPointerMove: (e: PtrEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return; }   // défilement vertical
+        if (dx < 12 || dx < Math.abs(dy)) return;
+        d.on = true; d.el.setPointerCapture(e.pointerId); d.el.classList.add('swipe-on', 'dragging');
+      }
+      d.el.style.setProperty('--swipe', `${Math.min(dx, 90)}px`);
+      d.el.classList.toggle('swipe-ready', dx >= SWIPE_REPLY_PX);
+    },
+    onPointerUp: (e: PtrEvent<HTMLElement>) => endSwipe(e, false),
+    onPointerCancel: (e: PtrEvent<HTMLElement>) => endSwipe(e, true),
+  });
   const del = useMutation({ mutationFn: (id: number) => api.del(`/chat/messages/${id}`) });
   const react = useMutation({
     mutationFn: (r: { id: number; emoji: string }) => api.put(`/chat/messages/${r.id}/reaction`, { emoji: r.emoji }),
@@ -277,13 +315,14 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
           return (
             <div key={m.client_id ?? m.id}>
               {newDay && <div className="day-sep"><span>{dayLabel(m.created_at)}</span></div>}
-              <div className={`msg ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${reactions.length ? 'has-reactions' : ''} ${sel === m.id ? 'selected' : ''}`}>
-                <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)}>
+              <div className={`msg ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${reactions.length ? 'has-reactions' : ''} ${sel === m.id ? 'selected' : ''}`} {...(numeric && !m.deleted_at ? swipe(m) : {})}>
+                {numeric && !m.deleted_at && <span className="swipe-hint" aria-hidden="true"><I.reply size={16} /></span>}
+                <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`} onClick={() => { if (!swiped.current) setSel(sel === m.id ? null : m.id); }}>
                   {!mine && !cont && conv.kind === 'group' && <div className="bubble-author" style={{ color: nameColor(m.sender_id) }}>{nameOf(m.sender_id)}</div>}
                   {m.deleted_at ? <em className="bubble-deleted">🚫 Message supprimé</em> : <>
                     {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
-                    {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
-                    {m.file_id && (m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /> : <a href={fileUrl(m.file_id)} className="bubble-file"><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
+                    {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.voice ? '🎤 Message vocal' : m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
+                    {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /> : <a href={fileUrl(m.file_id)} className="bubble-file"><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
                     {m.body && <span className="bubble-text">{m.body}</span>}</>}
                   <span className="bubble-meta">{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
                   {reactions.length > 0 && <span className="bubble-reactions">{reactions.map((r) => <button key={r.emoji} className={r.mine ? 'mine' : ''} aria-label={`${r.emoji} ${r.count}${r.mine ? ', dont vous' : ''}`} onClick={() => numeric && react.mutate({ id: m.id as number, emoji: r.emoji })}>{r.emoji}{r.count > 1 && ` ${r.count}`}</button>)}</span>}
@@ -309,14 +348,24 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       </div>
       {conv.blocked ? <div className="alert warning" style={{ margin: 12 }}>Cette conversation est bloquée.</div> : (
         <div className="chat-compose-wrap">
-          {replyTo && <div className="chat-replying"><div><b>{nameOf(replyTo.sender_id)}</b><span>{replyTo.body ?? (replyTo.file_id ? '📎 Pièce jointe' : '')}</span></div><button className="chat-round ghost" aria-label="Annuler la réponse" onClick={() => setReplyTo(null)}><I.x size={16} /></button></div>}
+          {replyTo && <div className="chat-replying"><div><b>{nameOf(replyTo.sender_id)}</b><span>{replyTo.body ?? (isVoice(replyTo.file_mime) ? '🎤 Message vocal' : replyTo.file_id ? '📎 Pièce jointe' : '')}</span></div><button className="chat-round ghost" aria-label="Annuler la réponse" onClick={() => setReplyTo(null)}><I.x size={16} /></button></div>}
           {emojiOpen && <div className="emoji-panel" role="group" aria-label="Émojis">{EMOJIS.map((e) => <button key={e} onClick={() => { setText((t) => t + e); inputRef.current?.focus(); }}>{e}</button>)}</div>}
+          {voice.recording ? (
+            <div className="chat-compose chat-recording" role="group" aria-label="Enregistrement d’un message vocal">
+              <button type="button" className="chat-round ghost" aria-label="Annuler l’enregistrement" onClick={() => voice.stop(false)}><I.trash size={18} /></button>
+              <span className="rec-dot" aria-hidden="true" />
+              <strong className="rec-time" role="timer" aria-label={`Durée ${fmtClock(voice.seconds)}`}>{fmtClock(voice.seconds)}</strong>
+              <span className="grow muted small">Enregistrement… parlez maintenant</span>
+              <button type="button" className="chat-send" aria-label="Envoyer le message vocal" onClick={() => voice.stop(true)}><I.send size={18} /></button>
+            </div>
+          ) : (
           <form className="chat-compose" onSubmit={submit}>
             <button type="button" className="chat-round ghost" aria-label="Émojis" aria-pressed={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><I.smile size={19} /></button>
             <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} /></label>
+            {voiceSupported() && <button type="button" className="chat-round ghost" aria-label="Enregistrer un message vocal" title="Message vocal" onClick={() => voice.start()}><I.mic size={19} /></button>}
             <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e as any); } if (e.key === 'Escape') setReplyTo(null); }} />
             <button type="submit" className="chat-send" aria-label="Envoyer" disabled={!text.trim()}><I.send size={18} /></button>
-          </form>
+          </form>)}
         </div>)}
       {info && <ConversationInfo conv={conv} onClose={() => setInfo(false)} />}
       {reporting && <ReportModal onClose={() => setReporting(null)} onSubmit={(reason) => report.mutate({ m: reporting, reason })} busy={report.isPending} />}

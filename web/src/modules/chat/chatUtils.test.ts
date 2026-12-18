@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dayLabel, groupReactions, listStamp, previewText, tickFor, STATUS_BG } from './chatUtils';
+import { dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, voiceExt, voiceFileName, voiceSeconds, STATUS_BG } from './chatUtils';
 
 describe('Messagerie : accusés d’envoi, de réception et de lecture', () => {
   test('en attente, échec, envoyé (✓), reçu (✓✓), lu (✓✓ coloré)', () => {
@@ -8,6 +8,26 @@ describe('Messagerie : accusés d’envoi, de réception et de lecture', () => {
     expect(tickFor({ id: 10 }, 9, 5)).toBe('sent');
     expect(tickFor({ id: 10 }, 10, 5)).toBe('delivered');
     expect(tickFor({ id: 10 }, 12, 10)).toBe('read');
+  });
+});
+
+describe('Messagerie : messages vocaux', () => {
+  test('la durée voyage dans le nom du fichier et se relit', () => {
+    expect(voiceFileName(12.4, 'webm')).toBe('vocal-12s.webm');
+    expect(voiceFileName(0.2, 'ogg')).toBe('vocal-1s.ogg');
+    expect(voiceSeconds('vocal-12s.webm')).toBe(12);
+    expect(voiceSeconds('cours.pdf')).toBeNull();
+    expect(voiceSeconds(undefined)).toBeNull();
+  });
+  test('extension selon le format enregistré, horloge mm:ss, aperçu de la liste', () => {
+    expect(voiceExt('audio/webm;codecs=opus')).toBe('webm');
+    expect(voiceExt('audio/mp4')).toBe('m4a');
+    expect(voiceExt('audio/ogg;codecs=opus')).toBe('ogg');
+    expect(fmtClock(65)).toBe('1:05');
+    expect(fmtClock(-3)).toBe('0:00');
+    expect(isVoice('audio/webm')).toBe(true);
+    expect(isVoice('image/png')).toBe(false);
+    expect(previewText({ body: null, has_file: true, file_mime: 'audio/webm' })).toBe('🎤 Message vocal');
   });
 });
 

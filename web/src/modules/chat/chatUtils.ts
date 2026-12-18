@@ -17,9 +17,25 @@ export const TICK_LABEL: Record<Tick, string> = { pending: 'Envoi en cours', fai
 export function previewText(last: { body: string | null; has_file?: boolean | number; file_mime?: string | null } | null) {
   if (!last) return 'Nouvelle conversation';
   if (last.body) return last.body;
-  if (last.has_file) return last.file_mime?.startsWith('image/') ? '📷 Photo' : '📎 Fichier';
+  if (last.has_file) return last.file_mime?.startsWith('image/') ? '📷 Photo' : isVoice(last.file_mime) ? '🎤 Message vocal' : '📎 Fichier';
   return 'Message supprimé';
 }
+
+/** Messages vocaux : fichier audio dont le nom « vocal-12s.webm » porte la durée (les enregistrements du navigateur n'en contiennent pas). */
+export const VOICE_MAX_SECONDS = 300;
+export const isVoice = (mime?: string | null) => !!mime?.startsWith('audio/');
+export const voiceFileName = (seconds: number, ext: string) => `vocal-${Math.max(1, Math.round(seconds))}s.${ext}`;
+export function voiceSeconds(name?: string | null) {
+  const m = /^vocal-(\d{1,4})s\./.exec(name ?? '');
+  return m ? Number(m[1]) : null;
+}
+export const voiceExt = (mime: string) => (mime.startsWith('audio/mp4') ? 'm4a' : mime.startsWith('audio/ogg') ? 'ogg' : 'webm');
+export function fmtClock(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/** Distance de glissement (en pixels) à partir de laquelle le message est cité. */
+export const SWIPE_REPLY_PX = 56;
 
 const DAY = 86400_000;
 const dayKey = (d: Date) => fmtDate(d.toISOString(), { year: 'numeric', month: '2-digit', day: '2-digit' });

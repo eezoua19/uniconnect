@@ -46,6 +46,24 @@ async function send(req: any, res: any, disposition: 'inline' | 'attachment') {
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);
   res.setHeader('Cache-Control', 'private, max-age=300');
+  // Lecture partielle : les navigateurs (Safari surtout) la réclament pour lire et avancer dans un son
+  res.setHeader('Accept-Ranges', 'bytes');
+  const size = fs.statSync(full).size;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end || start >= size) {
+      res.status(416).setHeader('Content-Range', `bytes */${size}`);
+      return res.end();
+    }
+    res.status(206);
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+    res.setHeader('Content-Length', end - start + 1);
+    fs.createReadStream(full, { start, end }).pipe(res);
+    return;
+  }
+  res.setHeader('Content-Length', size);
   fs.createReadStream(full).pipe(res);
 }
 

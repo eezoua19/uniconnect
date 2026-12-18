@@ -154,7 +154,8 @@ router.get('/conversations/:id/messages', requirePerm('chat.use'), (req, res) =>
 const MSG_COLS = `m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
   f.id AS file_id, f.original_name AS file_name, f.mime AS file_mime, f.size AS file_size,
   (SELECT json_object('id', r.id, 'sender_id', r.sender_id, 'body', CASE WHEN r.deleted_at IS NULL THEN substr(r.body, 1, 200) END,
-          'deleted', CASE WHEN r.deleted_at IS NOT NULL THEN json('true') ELSE json('false') END, 'has_file', CASE WHEN r.file_id IS NOT NULL THEN json('true') ELSE json('false') END) FROM messages r WHERE r.id = m.reply_to_id) AS reply_to,
+          'deleted', CASE WHEN r.deleted_at IS NOT NULL THEN json('true') ELSE json('false') END, 'has_file', CASE WHEN r.file_id IS NOT NULL THEN json('true') ELSE json('false') END,
+          'voice', CASE WHEN (SELECT f2.mime FROM files f2 WHERE f2.id = r.file_id) LIKE 'audio/%' THEN json('true') ELSE json('false') END) FROM messages r WHERE r.id = m.reply_to_id) AS reply_to,
   CASE WHEN m.status_preview IS NOT NULL THEN json_object('id', m.status_id, 'preview', m.status_preview, 'expired',
        CASE WHEN m.status_id IS NULL OR (SELECT s.expires_at FROM statuses s WHERE s.id = m.status_id) < strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN json('true') ELSE json('false') END) END AS status_reply,
   (SELECT json_group_array(json_object('user_id', x.user_id, 'emoji', x.emoji)) FROM message_reactions x WHERE x.message_id = m.id) AS reactions`;

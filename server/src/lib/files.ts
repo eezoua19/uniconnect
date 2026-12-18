@@ -28,7 +28,14 @@ const ALLOWED: Record<string, { mime: string; sig?: number[][] }> = {
   webp: { mime: 'image/webp', sig: [[0x52, 0x49, 0x46, 0x46]] },   // « RIFF », complété par « WEBP » aux octets 8 à 11 (voir registerUpload)
   txt: { mime: 'text/plain' },
   md: { mime: 'text/markdown' },
+  // Notes vocales de la messagerie (enregistrées par le navigateur : WebM/Opus, Ogg/Opus ou MP4/AAC)
+  webm: { mime: 'audio/webm', sig: [[0x1a, 0x45, 0xdf, 0xa3]] },
+  ogg: { mime: 'audio/ogg', sig: [[0x4f, 0x67, 0x67, 0x53]] },
+  m4a: { mime: 'audio/mp4' },   // « ftyp » aux octets 4 à 7 (voir registerUpload)
+  mp3: { mime: 'audio/mpeg', sig: [[0x49, 0x44, 0x33], [0xff, 0xfb], [0xff, 0xf3], [0xff, 0xf2]] },
 };
+/** Sons acceptés dans la messagerie seulement : ailleurs un fichier WebM pourrait être une vidéo. */
+export const AUDIO_EXT = new Set(['webm', 'ogg', 'm4a', 'mp3']);
 export const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp']);
 
 export const upload = multer({
@@ -54,7 +61,11 @@ export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope
   fs.readSync(fd, head, 0, 12, 0);
   fs.closeSync(fd);
   // Un fichier RIFF peut aussi être du son (WAV) ou de la vidéo (AVI) : une image WebP porte « WEBP » juste après la taille
-  const sigOk = (!spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b))) && (ext !== 'webp' || head.subarray(8, 12).toString('latin1') === 'WEBP');
+  const sigOk = (ext !== 'm4a' || head.subarray(4, 8).toString('latin1') === 'ftyp') && (!spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b))) && (ext !== 'webp' || head.subarray(8, 12).toString('latin1') === 'WEBP');
+  if (AUDIO_EXT.has(ext) && scope !== 'chat') {
+    fs.rmSync(full, { force: true });
+    throw badRequest('Les messages vocaux ne sont acceptés que dans la messagerie');
+  }
   if (!sigOk || (imagesOnly && !IMAGE_EXT.has(ext))) {
     fs.rmSync(full, { force: true });
     throw badRequest(imagesOnly ? 'Seules les images PNG, JPEG ou WebP sont acceptées' : 'Le contenu du fichier ne correspond pas à son extension');

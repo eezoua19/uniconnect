@@ -350,3 +350,23 @@ html[data-motion="reduce"] .call-avatar.pulse { animation: none; }
 .market-plan { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: inherit; cursor: pointer; font: inherit; min-height: 44px; }
 .market-plan.on { border-color: var(--accent-600); background: var(--paper-50); }
 .market-plan:focus-visible { outline: 3px solid var(--accent-600); outline-offset: 2px; }
+
+/* Messagerie : glisser pour répondre, messages vocaux */
+.chat-messages { overflow-x: hidden; }
+.msg { touch-action: pan-y; }
+.msg.swipe-on { transform: translateX(var(--swipe, 0px)); transition: transform 0.18s ease-out; }
+.msg.swipe-on.dragging { transition: none; user-select: none; }
+.swipe-hint { position: absolute; left: -44px; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: var(--accent-100); color: var(--accent-700); display: grid; place-items: center; opacity: 0; transform: scale(0.6); transition: opacity 0.12s, transform 0.12s; pointer-events: none; }
+.msg.swipe-on .swipe-hint { opacity: 0.6; }
+.msg.swipe-ready .swipe-hint { opacity: 1; transform: scale(1); background: var(--accent-600); color: #fff; }
+.voice { display: flex; align-items: center; gap: 8px; min-width: 210px; padding: 4px 0 2px; }
+.voice-btn { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--accent-600); color: #fff; }
+.msg.mine .voice-btn { background: #fff; color: var(--accent-700); }
+.voice-bar { flex: 1; min-width: 70px; height: 24px; accent-color: var(--accent-600); }
+.msg.mine .voice-bar { accent-color: #fff; }
+.voice-time { min-width: 34px; text-align: right; font-size: 0.75rem; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.chat-recording { align-items: center; }
+.rec-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--danger-500); animation: rec-pulse 1.1s ease-in-out infinite; }
+.rec-time { min-width: 40px; font-variant-numeric: tabular-nums; }
+@keyframes rec-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } .msg.swipe-on { transition: none; } }
