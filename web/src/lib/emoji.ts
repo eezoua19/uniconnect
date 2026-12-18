@@ -3,6 +3,7 @@
  * Les téléphones récents affichent les plus récents ; un vieux PC n'affiche pas les drapeaux ni les nouveautés, il ne les propose donc pas
  * (sinon on enverrait un carré vide). Aucun fichier d'emojis n'est téléchargé : ce sont les polices du système qui dessinent.
  */
+const COURANTS = ['😀', '😂', '😅', '😊', '😍', '🥳', '😎', '🤔', '😮', '😢', '🙏', '👍', '👏', '💪', '🔥', '❤️', '🎉', '✅', '📚', '💻', '☕', '🚀', '⚽', '🙌'];
 export interface EmojiCategory { id: string; label: string; icon: string; items: string[] }
 
 const R = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -64,6 +65,8 @@ export function loadEmojis(): EmojiCategory[] {
   }
   const flags = FLAGS.map(flag).filter(ok);
   if (flags.length > 20) out.push({ id: 'drapeaux', label: 'Drapeaux', icon: flag('CI'), items: flags });
+  // Appareil sans aucune police d'emojis : on ne laisse jamais le sélecteur vide, on propose les emojis courants
+  if (!out.length) out.push({ id: 'courants', label: 'Courants', icon: COURANTS[0], items: COURANTS });
   cache = out;
   return out;
 }
