@@ -18,6 +18,14 @@ export const OPERATORS = ['orange', 'mtn', 'moov', 'wave'] as const;
 export const MARKET_CATEGORIES = ['Livres et cours', 'Électronique', 'Vêtements', 'Alimentation', 'Beauté', 'Informatique', 'Cours particuliers', 'Autres services', 'Divers'];
 const MAX_ACTIVE = 20;
 
+/** Consignes par défaut affichées aux étudiants tant que l'administration n'a pas écrit les siennes. */
+export const DEFAULT_INSTRUCTIONS = [
+  'Envoyez le montant exact, sans frais de retrait à votre charge, depuis votre propre compte mobile money.',
+  'Gardez le SMS de confirmation : la référence de la transaction y figure.',
+  'Ne communiquez jamais votre code secret mobile money, à personne, y compris à l’administration.',
+  'L’activation est faite à la main, en général sous 24 heures ouvrées. En cas de problème, contactez l’administration par la messagerie.',
+].join('\n');
+
 const setting = (key: string, fallback = '') => get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? fallback;
 
 function config() {
@@ -25,6 +33,8 @@ function config() {
   const fee = Number(setting('market.fee', '0')) || 0;
   return {
     fee, duration_days: Number(setting('market.duration_days', '30')) || 0, payee: setting('market.payee'), numbers,
+    instructions: setting('market.instructions') || DEFAULT_INSTRUCTIONS,
+    default_instructions: DEFAULT_INSTRUCTIONS,
     configured: fee > 0 && Object.values(numbers).some(Boolean),
   };
 }
@@ -45,27 +55,59 @@ function sellerState(userId: number) {
 const isStudent = (u: AuthUser) => u.roles.includes('student');
 
 router.get('/config', requirePerm('market.use'), (req, res) => {
-  res.json({ ...config(), categories: MARKET_CATEGORIES, can_sell: isStudent(req.user!), me: sellerState(req.user!.id) });
+  const u = req.user!;
+  const meta = can(u, 'market.manage')
+    ? get<any>("SELECT s.updated_at, TRIM(COALESCE(x.first_name, '') || ' ' || COALESCE(x.last_name, '')) AS updated_by_name FROM settings s LEFT JOIN users x ON x.id = s.updated_by WHERE s.key LIKE 'market.%' ORDER BY s.updated_at DESC LIMIT 1")
+    : null;
+  res.json({ ...config(), categories: MARKET_CATEGORIES, can_sell: isStudent(u), me: sellerState(u.id), can_configure: can(u, 'market.manage'), last_change: meta });
 });
 
-// ── Réglages (numéros qui reçoivent l'argent : Super Administrateur seulement, mot de passe reconfirmé) ──
-const phone = z.string().trim().transform((v) => v.replace(/[\s.-]/g, '').replace(/^(\+225|00225)/, ''))
-  .refine((v) => /^(01|05|07)\d{8}$/.test(v), 'Numéro ivoirien à 10 chiffres attendu (01, 05 ou 07…)');
-const optPhone = z.union([z.literal(''), phone]);
+// ── Réglages : frais, durée, numéros et consignes. L'administration les gère ; mot de passe reconfirmé, tout est journalisé ──
+// Plan de numérotation ivoirien (10 chiffres) : Moov 01-03, MTN 04-06, Orange 07-09. Wave fonctionne avec n'importe quel numéro mobile.
+const PREFIX: Record<(typeof OPERATORS)[number], RegExp> = { orange: /^0[789]/, mtn: /^0[456]/, moov: /^0[123]/, wave: /^0[1-9]/ };
+const cleanPhone = (v: string) => v.replace(/[\s.-]/g, '').replace(/^(\+225|00225)/, '');
+const phone = z.string().trim().transform(cleanPhone).refine((v) => /^0[1-9]\d{8}$/.test(v), 'Numéro ivoirien à 10 chiffres attendu (ex. 07 00 00 00 00)');
+const optNumber = z.string().trim().transform(cleanPhone);
+const mask = (n: string) => (n ? `••••••${n.slice(-2)}` : '');
 
-router.put('/config', requirePerm('settings.manage'), requireRecentReauth, (req, res) => {
+router.put('/config', requirePerm('market.manage'), requireRecentReauth, (req, res) => {
   const b = parse(z.object({
     fee: z.coerce.number().int().min(0).max(1_000_000),
     duration_days: z.coerce.number().int().min(0).max(3650),
     payee: z.string().trim().max(80),
-    numbers: z.object({ orange: optPhone, mtn: optPhone, moov: optPhone, wave: optPhone }),
+    instructions: z.string().trim().max(800).optional().default(''),
+    numbers: z.object({ orange: optNumber, mtn: optNumber, moov: optNumber, wave: optNumber }),
+  }).superRefine((v, ctx) => {
+    for (const o of OPERATORS) {
+      const n = v.numbers[o];
+      if (n && !/^0[1-9]\d{8}$/.test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: 'Numéro à 10 chiffres attendu (ex. 07 00 00 00 00)' });
+      else if (n && !PREFIX[o].test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: `Ce numéro ne correspond pas à ${o === 'mtn' ? 'MTN' : o[0].toUpperCase() + o.slice(1)} (préfixes ivoiriens)` });
+    }
+    if (v.fee > 0 && !OPERATORS.some((o) => v.numbers[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseignez au moins un numéro de paiement' });
+    if (v.fee > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indiquez le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
   }), req.body);
-  const values: Record<string, string> = { 'market.fee': String(b.fee), 'market.duration_days': String(b.duration_days), 'market.payee': b.payee };
+  const before = config();
+  const values: Record<string, string> = { 'market.fee': String(b.fee), 'market.duration_days': String(b.duration_days), 'market.payee': b.payee, 'market.instructions': b.instructions };
   for (const o of OPERATORS) values[`market.number.${o}`] = b.numbers[o];
   tx(() => {
     for (const [key, value] of Object.entries(values)) run('INSERT INTO settings(key, value, updated_by, updated_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at', key, value, req.user!.id, now());
   });
-  audit(req, 'market.config_changed', 'settings', null, { fee: b.fee, duration_days: b.duration_days }, 'warning');
+  // Traçabilité : ce que les étudiants paient et où va l'argent. Les numéros sont masqués dans le journal ; les autres responsables sont prévenus.
+  const changed = [
+    b.fee !== before.fee && 'frais', b.duration_days !== before.duration_days && 'durée', b.payee !== before.payee && 'bénéficiaire',
+    ...OPERATORS.filter((o) => b.numbers[o] !== before.numbers[o]).map((o) => `numéro ${o}`),
+    b.instructions && b.instructions !== before.instructions && 'consignes',
+  ].filter(Boolean) as string[];
+  if (changed.length) {
+    audit(req, 'market.config_changed', 'settings', null, {
+      changed, fee: { from: before.fee, to: b.fee },
+      numbers: Object.fromEntries(OPERATORS.filter((o) => b.numbers[o] !== before.numbers[o]).map((o) => [o, { from: mask(before.numbers[o]), to: mask(b.numbers[o]) }])),
+    }, 'warning');
+    notify(usersWithPermission('market.manage').filter((id) => id !== req.user!.id), {
+      category: 'security', title: 'Réglages de paiement de la Marketplace modifiés',
+      body: `${req.user!.first_name} ${req.user!.last_name} a modifié : ${changed.join(', ')}.`, link: '/marketplace/admin', dedupeKey: `market-config:${Date.now()}`,
+    });
+  }
   res.json(config());
 });
 

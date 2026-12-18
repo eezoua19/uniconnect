@@ -16,7 +16,9 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
   const root = await open(ACCOUNTS.superadmin);
   await root.goto('/marketplace/admin');
   await root.getByLabel('Frais d’activation (FCFA)').fill('2000');
+  await root.getByLabel('Nom du bénéficiaire').fill('CERAP Test');
   await root.getByLabel('Numéro Orange Money').fill('07 08 09 10 11');
+  await root.getByLabel('Consignes pour les étudiants').fill('Payez avant midi.');
   await root.getByRole('button', { name: 'Enregistrer' }).click();
   // Selon l'ancienneté de la session, le serveur demande (428) de reconfirmer le mot de passe : on attend l'un ou l'autre résultat
   const reauth = root.getByRole('dialog', { name: 'Confirmer votre identité' });
@@ -30,6 +32,8 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
 
   const seller = await open(ACCOUNTS.student);
   await seller.goto('/marketplace/vendre');
+  await expect(seller.getByText('Payez avant midi.')).toBeVisible();   // consigne de l’administration
+  await expect(seller.getByText('0708091011')).toBeVisible();
   await seller.getByLabel('Numéro qui a payé').fill('0700000001');
   await seller.getByLabel('Référence de la transaction').fill('OM-E2E-0001');
   await seller.getByRole('button', { name: /J’ai payé/ }).click();

@@ -21,16 +21,42 @@ describe('Marketplace — activation payante et annonces', () => {
     assert.equal(c.json.me.status, 'none');
     assert.equal((await seller.post('/api/market/payments', pay)).status, 409);
   });
-  test('les numéros de paiement sont réservés au Super Administrateur avec mot de passe reconfirmé', async () => {
-    const body = { fee: 2000, duration_days: 30, payee: 'CERAP', numbers: { orange: '+225 07 08 09 10 11', mtn: '', moov: '', wave: '0102030405' } };
-    assert.equal((await admin.req('PUT', '/api/market/config', body)).status, 403);
+  test('l’administration règle frais, numéros et consignes, avec mot de passe reconfirmé ; un étudiant ne le peut pas', async () => {
+    const body = { fee: 2000, duration_days: 30, payee: 'CERAP', instructions: '', numbers: { orange: '+225 07 08 09 10 11', mtn: '', moov: '', wave: '0102030405' } };
+    assert.equal((await buyer.req('PUT', '/api/market/config', body)).status, 403);
     db.run('UPDATE sessions SET reauth_at = NULL');
-    assert.equal((await root.req('PUT', '/api/market/config', body)).status, 428);
+    assert.equal((await admin.req('PUT', '/api/market/config', body)).status, 428);
     db.run('UPDATE sessions SET reauth_at = ?', new Date().toISOString());
-    const ok = await root.req('PUT', '/api/market/config', body);
+    const ok = await admin.req('PUT', '/api/market/config', body);
     assert.equal(ok.status, 200);
     assert.equal(ok.json.numbers.orange, '0708091011');
     assert.equal(ok.json.configured, true);
+    assert.match(ok.json.instructions, /code secret/);   // consignes par défaut tant que l'administration n'a rien écrit
+  });
+  test('numéros : préfixe cohérent avec l’opérateur, bénéficiaire obligatoire, rien d’inventé', async () => {
+    const base = { fee: 2000, duration_days: 30, payee: 'CERAP', instructions: '', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '' } };
+    const put = (patch: any) => admin.req('PUT', '/api/market/config', { ...base, ...patch, numbers: { ...base.numbers, ...(patch.numbers ?? {}) } });
+    const wrongPrefix = await put({ numbers: { orange: '0501020304' } });
+    assert.equal(wrongPrefix.status, 422); assert.ok(wrongPrefix.json.error.details['numbers.orange']);
+    assert.equal((await put({ numbers: { mtn: '0701020304' } })).status, 422);
+    assert.equal((await put({ numbers: { moov: '0101020304' } })).status, 200);
+    assert.equal((await put({ numbers: { orange: '0912345678' } })).status, 200);   // 07, 08 et 09 : Orange
+    assert.equal((await put({ numbers: { orange: '12345' } })).status, 422);
+    assert.equal((await put({ payee: '' })).status, 422);
+    assert.equal((await put({ numbers: { orange: '', wave: '' , moov: '' } })).status, 422);   // frais sans aucun numéro
+    assert.equal((await put({ fee: 0, payee: '', numbers: { orange: '', moov: '' } })).status, 200);   // tout désactiver est permis
+    assert.equal((await put({ numbers: { orange: '0708091011', wave: '0102030405', moov: '' } })).status, 200);
+  });
+  test('modifier les réglages est journalisé (numéros masqués) et prévient les autres responsables', async () => {
+    const before = db.all("SELECT COUNT(*) AS n FROM notifications WHERE title LIKE 'Réglages de paiement%'")[0].n;
+    const r = await admin.req('PUT', '/api/market/config', { fee: 2500, duration_days: 30, payee: 'CERAP', instructions: 'Payez avant midi.', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '0102030405' } });
+    assert.equal(r.status, 200); assert.equal(r.json.instructions, 'Payez avant midi.');
+    const log = db.all("SELECT details FROM audit_logs WHERE action = 'market.config_changed' ORDER BY id DESC LIMIT 1")[0];
+    assert.ok(log); assert.doesNotMatch(String(log.details), /0708091011/);
+    assert.ok(db.all("SELECT COUNT(*) AS n FROM notifications WHERE title LIKE 'Réglages de paiement%'")[0].n > before);
+    assert.equal((await root.req('PUT', '/api/market/config', { fee: 2000, duration_days: 30, payee: 'CERAP', instructions: '', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '0102030405' } })).status, 200);   // le super administrateur le peut aussi
+    assert.equal((await buyer.get('/api/market/config')).json.last_change, null);   // l'historique n'est montré qu'à l'administration
+    assert.equal((await admin.get('/api/market/config')).json.can_configure, true);
   });
   test('un compte non activé ne peut pas publier', async () => {
     assert.equal((await seller.post('/api/market/listings', listing)).status, 403);

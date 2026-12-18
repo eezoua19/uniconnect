@@ -412,7 +412,7 @@
 | Méthode | Chemin | Accès | Remarques |
 |---|---|---|---|
 | GET | `/api/market/config` | perm: `market.use` |  |
-| PUT | `/api/market/config` | perm: `settings.manage` | Réauth |
+| PUT | `/api/market/config` | perm: `market.manage` | Réauth |
 | POST | `/api/market/payments` | perm: `market.use` |  |
 | GET | `/api/market/payments` | perm: `market.manage` |  |
 | POST | `/api/market/payments/:id/decide` | perm: `market.manage` |  |

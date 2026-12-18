@@ -122,12 +122,13 @@ function PaymentCard({ c, renew }: { c: any; renew: boolean }) {
         <li>Recopiez ci-dessous la référence de la transaction reçue par SMS ou dans l’application.</li>
         <li>L’administration vérifie la réception, puis active votre compte.</li>
       </ol>
+      {c.instructions && <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}><strong>Consignes de l’administration</strong>{c.instructions.split('\n').filter(Boolean).map((l: string, i: number) => <p key={i} className="small" style={{ margin: 0 }}>{l}</p>)}</div>}
       <div className="grid cols-3" style={{ ['--gap' as any]: '12px' }}>
         <Field label="Moyen de paiement">{(id) => <select id={id} className="select" value={f.operator} onChange={(e) => setF({ ...f, operator: e.target.value })}>{offered.map((o) => <option key={o} value={o}>{OPERATORS[o]}</option>)}</select>}</Field>
         <TextField label="Numéro qui a payé" inputMode="tel" placeholder="07 00 00 00 00" value={f.phone} error={err.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         <TextField label="Référence de la transaction" value={f.reference} error={err.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
       </div>
-      <p className="small muted">Ne communiquez jamais votre code secret mobile money. Une fausse référence peut entraîner le blocage du compte.</p>
+      <p className="small muted">Une fausse référence peut entraîner le blocage du compte.</p>
       <div><Button variant="primary" loading={send.isPending} disabled={!f.phone || f.reference.trim().length < 5} onClick={() => { setErr({}); send.mutate(); }}>J’ai payé, envoyer la référence</Button></div>
     </section>
   );
@@ -199,7 +200,7 @@ export function ListingPage() {
 }
 
 export function MarketAdminPage() {
-  const { can } = useAuth(); const qc = useQueryClient(); const toast = useToast(); const cfg = useConfig();
+  const qc = useQueryClient(); const toast = useToast(); const cfg = useConfig();
   const [status, setStatus] = useState('pending');
   const [refusing, setRefusing] = useState<{ p: any; action: 'reject' | 'revoke' } | null>(null); const [note, setNote] = useState('');
   const list = useQuery({ queryKey: ['market', 'payments', status], queryFn: () => api.get(`/market/payments?status=${status}`) });
@@ -210,7 +211,7 @@ export function MarketAdminPage() {
   });
   return (
     <Frame>
-      {can('settings.manage') && cfg.data && <Settings c={cfg.data} />}
+      {cfg.data?.can_configure && <Settings c={cfg.data} />}
       <div className="alert warning">Avant d’activer un compte, vérifiez dans votre application mobile money que la somme est bien arrivée, avec la même référence.</div>
       <select className="select" style={{ maxWidth: 240 }} aria-label="Filtrer les paiements" value={status} onChange={(e) => setStatus(e.target.value)}><option value="pending">À vérifier</option><option value="approved">Validés</option><option value="rejected">Refusés</option><option value="revoked">Désactivés</option><option value="all">Tous</option></select>
       {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucun paiement dans cette liste" /> : (
@@ -232,22 +233,36 @@ export function MarketAdminPage() {
   );
 }
 
+const PREFIXES: Record<string, string> = { orange: '07, 08 ou 09', mtn: '04, 05 ou 06', moov: '01, 02 ou 03', wave: 'tout numéro mobile' };
+
 function Settings({ c }: { c: any }) {
   const qc = useQueryClient(); const toast = useToast(); const sensitive = useSensitive();
-  const [f, setF] = useState({ fee: String(c.fee || ''), duration_days: String(c.duration_days), payee: c.payee, numbers: { ...c.numbers } as Record<string, string> });
+  const [f, setF] = useState({ fee: String(c.fee || ''), duration_days: String(c.duration_days), payee: c.payee, instructions: c.instructions === c.default_instructions ? '' : c.instructions, numbers: { ...c.numbers } as Record<string, string> });
   const [err, setErr] = useState<Record<string, string>>({});
-  const save = () => { setErr({}); sensitive.run(() => api.put('/market/config', { ...f, fee: f.fee || 0 }), () => { toast('Réglages enregistrés', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); }).catch((e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); }); };
+  const save = () => {
+    setErr({});
+    sensitive.run(() => api.put('/market/config', { ...f, fee: f.fee || 0 }), () => { toast('Réglages enregistrés', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); })
+      .catch((e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); });
+  };
+  const offered = Object.keys(OPERATORS).filter((o) => f.numbers[o]?.trim());
   return (
     <details className="card" open={!c.configured}>
-      <summary><strong>Frais et numéros de paiement</strong></summary>
+      <summary><strong>Frais, numéros de paiement et consignes</strong>{!c.configured && <> <Badge kind="warning">À renseigner</Badge></>}</summary>
       <div className="stack" style={{ marginTop: 14 }}>
+        <p className="small muted">Ces informations sont montrées telles quelles aux étudiants. Vérifiez chaque numéro : c’est là que les étudiants envoient l’argent. Toute modification est enregistrée dans le journal, avec votre nom, et les autres responsables sont prévenus.{c.last_change ? ` Dernière modification : ${c.last_change.updated_by_name || 'inconnu'}, le ${fmtDateTime(c.last_change.updated_at)}.` : ''}</p>
         <div className="grid cols-3" style={{ ['--gap' as any]: '12px' }}>
-          <TextField label="Frais d’activation (FCFA)" type="number" min={0} value={f.fee} error={err.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} />
-          <TextField label="Durée en jours" hint="0 : sans expiration" type="number" min={0} value={f.duration_days} error={err.duration_days} onChange={(e) => setF({ ...f, duration_days: e.target.value })} />
-          <TextField label="Nom du bénéficiaire" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} />
+          <TextField label="Frais d’activation (FCFA)" type="number" min={0} step={100} value={f.fee} error={err.fee} hint="0 : le paiement est désactivé" onChange={(e) => setF({ ...f, fee: e.target.value })} />
+          <TextField label="Durée de validité (jours)" type="number" min={0} value={f.duration_days} error={err.duration_days} hint="0 : sans expiration" onChange={(e) => setF({ ...f, duration_days: e.target.value })} />
+          <TextField label="Nom du bénéficiaire" value={f.payee} error={err.payee} hint="Tel qu’il apparaît dans l’application mobile money" onChange={(e) => setF({ ...f, payee: e.target.value })} />
         </div>
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
-          {Object.entries(OPERATORS).map(([k, label]) => <TextField key={k} label={`Numéro ${label}`} inputMode="tel" hint="Vide : moyen non proposé" value={f.numbers[k] ?? ''} error={err[`numbers.${k}`]} onChange={(e) => setF({ ...f, numbers: { ...f.numbers, [k]: e.target.value } })} />)}
+          {Object.entries(OPERATORS).map(([k, label]) => <TextField key={k} label={`Numéro ${label}`} inputMode="tel" placeholder="Laisser vide : non proposé" hint={`Préfixe : ${PREFIXES[k]}`} value={f.numbers[k] ?? ''} error={err[`numbers.${k}`]} onChange={(e) => setF({ ...f, numbers: { ...f.numbers, [k]: e.target.value } })} />)}
+        </div>
+        <Field label="Consignes pour les étudiants" hint="Une consigne par ligne. Laissez vide pour utiliser le texte par défaut." error={err.instructions}>{(id) => <textarea id={id} className="textarea" rows={4} maxLength={800} placeholder={c.default_instructions} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
+        <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}>
+          <strong>Aperçu côté étudiant</strong>
+          <span className="small">{Number(f.fee) > 0 ? `${Number(f.fee).toLocaleString('fr-FR')} FCFA` : 'Paiement désactivé'}{Number(f.duration_days) > 0 ? ` pour ${f.duration_days} jours` : Number(f.fee) > 0 ? ' (une seule fois)' : ''}{f.payee ? ` · bénéficiaire : ${f.payee}` : ''}</span>
+          <span className="small">{offered.length ? offered.map((o) => `${OPERATORS[o]} ${f.numbers[o]}`).join(' · ') : 'Aucun moyen de paiement proposé'}</span>
         </div>
         <div><Button variant="primary" onClick={save}>Enregistrer</Button></div>
       </div>
