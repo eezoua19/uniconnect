@@ -54,6 +54,11 @@ describe('Statuts — publication et visibilité', () => {
     assert.equal((await b.post(`/api/status/${contactsOnly}/view`, {})).status, 404);
     assert.equal((await t.post(`/api/status/${contactsOnly}/reply`, { body: 'Salut', client_id: cid() })).status, 404);
   });
+  test('ouvrir une conversation vide ne donne pas accès aux statuts de l’autre', async () => {
+    assert.equal((await t.post('/api/chat/conversations', { kind: 'direct', user_id: w.ids.stu1 })).status < 300, true);
+    assert.equal((await feedOf(t)).feed.length, 0);
+    assert.equal((await t.post(`/api/status/${contactsOnly}/view`, {})).status, 404);
+  });
   test('un statut « promo » est visible de la même filière et du même niveau', async () => {
     const r = await a.post('/api/status', { kind: 'text', body: 'Révision ce soir à la bibliothèque', audience: 'promo' });
     promo = r.json.id;

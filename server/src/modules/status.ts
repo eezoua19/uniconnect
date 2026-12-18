@@ -22,14 +22,24 @@ const MAX_ACTIVE = 30;
 
 const nowIso = () => new Date().toISOString();
 
-/** Personnes avec qui l'on a une conversation privée active (des deux côtés). */
-function contactIds(userId: number) {
-  return all<{ id: number }>(
-    `SELECT DISTINCT m2.user_id AS id FROM conversations c
-       JOIN conversation_members m1 ON m1.conversation_id = c.id AND m1.user_id = ? AND m1.left_at IS NULL
-       JOIN conversation_members m2 ON m2.conversation_id = c.id AND m2.user_id != ? AND m2.left_at IS NULL
-     WHERE c.kind = 'direct'`, userId, userId,
-  ).map((r) => r.id);
+/**
+ * « owner » considère « other » comme un contact seulement s'il l'a choisi : il a ouvert la conversation privée ou y a écrit.
+ * Sans cela, il suffirait d'ouvrir une conversation vide avec quelqu'un pour voir ses statuts.
+ */
+const CHOSEN = `(c.created_by = owner.user_id OR EXISTS (SELECT 1 FROM messages msg WHERE msg.conversation_id = c.id AND msg.sender_id = owner.user_id))`;
+const PAIRS = `FROM conversations c
+   JOIN conversation_members owner ON owner.conversation_id = c.id AND owner.left_at IS NULL
+   JOIN conversation_members other ON other.conversation_id = c.id AND other.user_id != owner.user_id AND other.left_at IS NULL
+ WHERE c.kind = 'direct' AND ${CHOSEN}`;
+
+/** Les contacts de cet auteur : ceux qui peuvent voir ses statuts « contacts ». */
+function contactIds(authorId: number) {
+  return all<{ id: number }>(`SELECT DISTINCT other.user_id AS id ${PAIRS} AND owner.user_id = ?`, authorId).map((r) => r.id);
+}
+
+/** Les auteurs qui comptent « viewerId » parmi leurs contacts. */
+function authorsSharingWith(viewerId: number) {
+  return all<{ id: number }>(`SELECT DISTINCT owner.user_id AS id ${PAIRS} AND other.user_id = ?`, viewerId).map((r) => r.id);
 }
 
 function promoIds(userId: number) {
@@ -69,7 +79,7 @@ router.get('/', requirePerm('chat.use'), (req, res) => {
      FROM statuses s WHERE s.user_id = ? AND s.expires_at > ? ORDER BY s.id`, uid, t,
   );
   // Candidats : statuts actifs des contacts et de la promo, puis filtre fin (public choisi, blocage)
-  const contacts = new Set(contactIds(uid));
+  const contacts = new Set(authorsSharingWith(uid));
   const promo = new Set(promoIds(uid));
   const authors = [...new Set([...contacts, ...promo])];
   const rows = authors.length ? all<any>(

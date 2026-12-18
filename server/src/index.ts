@@ -31,7 +31,11 @@ function seedDemo(password: string) {
   for (const [script, extra] of [['seed.ts', {}], ['demo-password.ts', { DEMO_PW: password }]] as const) {
     // NODE_ENV=development : le script de démonstration refuse (à juste titre) de tourner avec NODE_ENV=production
     const r = spawnSync(process.execPath, [path.join(cli, script)], { env: { ...process.env, ...extra, NODE_ENV: 'development' }, cwd: config.root, stdio: 'inherit' });
-    if (r.status !== 0) throw new Error(`échec de ${script} au premier démarrage`);
+    if (r.status !== 0) {
+      // Sinon le redémarrage suivant servirait une base ouverte avec le mot de passe de démonstration public
+      for (const s of ['', '-wal', '-shm']) fs.rmSync(config.dbPath + s, { force: true });
+      throw new Error(`échec de ${script} au premier démarrage`);
+    }
   }
   return true;
 }
