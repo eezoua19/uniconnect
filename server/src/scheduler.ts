@@ -9,6 +9,8 @@ import { createBackup } from './lib/backup.ts';
 import { purgeOrphanFiles } from './lib/files.ts';
 import { maybeSyncExternalOffers } from './lib/opportunitySync.ts';
 import { purgeStatuses } from './modules/status.ts';
+import { sendScheduled } from './modules/chatPlus.ts';
+import { purgePreviews } from './lib/linkPreview.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -27,12 +29,15 @@ export function purgeExpired(nowMs = Date.now()) {
     notifications: run('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < ?', before(r.readNotifications)).changes,
     mail: run("DELETE FROM mail_outbox WHERE status IN ('sent','failed') AND created_at < ?", before(r.mail)).changes,
     statuses: purgeStatuses(nowMs),
+    linkPreviews: purgePreviews(nowMs),
     orphanFiles: purgeOrphanFiles(nowMs),
   };
 }
 
 export function tick() {
   const t = now();
+
+  sendScheduled(t);   // messages programmés dans la messagerie
 
   // Annonces programmées arrivées à échéance
   for (const a of all<any>('SELECT id FROM announcements WHERE notified_at IS NULL AND publish_at <= ? AND archived = 0', t)) {

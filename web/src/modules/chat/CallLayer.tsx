@@ -4,11 +4,11 @@ import { I } from '../../components/icons';
 import { playRingtone } from '../../lib/ringtone';
 
 /** Sonnerie choisie par la personne (voir Profil › Notifications), tant qu'un appel entrant attend une réponse. Silencieuse si le navigateur refuse l'audio avant tout geste. */
-function useRingtone(on: boolean) {
+export function useRingtone(on: boolean) {
   useEffect(() => { if (!on) return; return playRingtone(); }, [on]);
 }
 
-function useClock(since: number | null) {
+export function useClock(since: number | null) {
   const [, tick] = useState(0);
   useEffect(() => { if (!since) return; const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t); }, [since]);
   if (!since) return '';
@@ -16,7 +16,7 @@ function useClock(since: number | null) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function Stream({ stream, muted, className, label, videoRef }: { stream: MediaStream | null; muted?: boolean; className?: string; label?: string; videoRef?: React.RefObject<HTMLVideoElement | null> }) {
+export function Stream({ stream, muted, className, label, videoRef }: { stream: MediaStream | null; muted?: boolean; className?: string; label?: string; videoRef?: React.RefObject<HTMLVideoElement | null> }) {
   const own = useRef<HTMLVideoElement>(null);
   const ref = (videoRef ?? own) as React.RefObject<HTMLVideoElement>;
   useEffect(() => { if (ref.current) ref.current.srcObject = stream; }, [stream, ref]);
@@ -27,7 +27,7 @@ function Stream({ stream, muted, className, label, videoRef }: { stream: MediaSt
  * Le son de l'autre personne passe TOUJOURS par un élément audio à part, avec les seules pistes audio. Un élément vidéo qui reçoit
  * aussi une piste vidéo encore vide (voie réservée au partage d'écran) attend une image qui n'arrive pas et ne joue rien : on n'entendait personne.
  */
-function RemoteAudio({ stream }: { stream: MediaStream | null }) {
+export function RemoteAudio({ stream }: { stream: MediaStream | null }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -42,7 +42,7 @@ function RemoteAudio({ stream }: { stream: MediaStream | null }) {
 }
 
 /** Fenêtre réduite déplaçable : reste dans l'écran même quand on pivote le téléphone ou redimensionne la fenêtre. */
-function useDraggable(on: boolean, shape: string) {
+export function useDraggable(on: boolean, shape: string) {
   const ref = useRef<HTMLElement>(null);
   const pos = useRef<{ x: number; y: number } | null>(null);
   const drag = useRef<{ dx: number; dy: number; id: number } | null>(null);

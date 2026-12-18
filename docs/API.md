@@ -123,6 +123,23 @@
 | GET | `/api/chat/blocks` | perm: `chat.use` |  |
 | PUT | `/api/chat/blocks/:userId` | perm: `chat.use` |  |
 
+## chatPlus
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| PATCH | `/api/chat/messages/:id` | perm: `chat.use` |  |
+| POST | `/api/chat/messages/:id/forward` | perm: `chat.use` |  |
+| PUT | `/api/chat/messages/:id/pin` | perm: `chat.use` |  |
+| PUT | `/api/chat/messages/:id/star` | perm: `chat.use` |  |
+| GET | `/api/chat/starred` | perm: `chat.use` |  |
+| GET | `/api/chat/conversations/:id/search` | perm: `chat.use` |  |
+| POST | `/api/chat/conversations/:id/polls` | perm: `chat.use` |  |
+| PUT | `/api/chat/messages/:id/vote` | perm: `chat.use` |  |
+| POST | `/api/chat/messages/:id/poll/close` | perm: `chat.use` |  |
+| GET | `/api/chat/conversations/:id/scheduled` | perm: `chat.use` |  |
+| POST | `/api/chat/conversations/:id/scheduled` | perm: `chat.use` |  |
+| DELETE | `/api/chat/scheduled/:id` | perm: `chat.use` |  |
+
 ## UniPlanning
 
 | Méthode | Chemin | Accès | Remarques |
@@ -458,4 +475,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**286 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**298 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

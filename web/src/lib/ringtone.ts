@@ -110,7 +110,7 @@ let unlockCtx: AudioContext | null = null;
 /** Les navigateurs n'autorisent le son qu'après un geste : on prépare le contexte audio au premier toucher de la page. */
 export function primeAudio() {
   if (typeof window === 'undefined' || unlockCtx) return;
-  const go = () => { try { unlockCtx ??= new AudioContext(); void unlockCtx.resume(); } catch { /* pas d'audio */ } };
+  const go = () => { try { unlockCtx ??= new AudioContext(); unlockCtx.resume().catch(() => {}); } catch { /* pas d'audio */ } };
   window.addEventListener('pointerdown', go, { once: true });
   window.addEventListener('keydown', go, { once: true });
 }
@@ -134,7 +134,7 @@ export function playRingtone(r: Ringtone = getRingtone()): () => void {
   const builtin = (seed: number) => {
     try {
       ctx = unlockCtx ?? new AudioContext();
-      void ctx.resume();
+      ctx.resume().catch(() => {});   // refusé si la sonnerie est arrêtée aussitôt
       const p = plan(seed);
       const bell = () => {
         if (!ctx || stopped) return;

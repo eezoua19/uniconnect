@@ -5,6 +5,7 @@ import { resolveSession, SESSION_COOKIE, can } from './lib/auth.ts';
 import { setRealtimeEmitter } from './lib/notify.ts';
 import { all, get } from './db.ts';
 import { registerCallHandlers } from './lib/calls.ts';
+import { registerGroupCallHandlers } from './lib/groupCalls.ts';
 
 const online = new Map<number, number>();
 let io: Server | undefined;
@@ -88,6 +89,7 @@ export function initRealtime(server: HttpServer) {
     });
 
     registerCallHandlers(io!, socket, isOnline);
+    registerGroupCallHandlers(io!, socket);
 
     // Re-vérifie périodiquement que la session n'a pas été révoquée
     const check = setInterval(() => {

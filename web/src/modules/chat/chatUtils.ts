@@ -14,8 +14,9 @@ export function tickFor(m: { id: number | string; pending?: boolean; failed?: bo
 export const TICK_LABEL: Record<Tick, string> = { pending: 'Envoi en cours', failed: 'Échec de l’envoi', sent: 'Envoyé', delivered: 'Reçu', read: 'Lu' };
 
 /** Aperçu du dernier message dans la liste des discussions. */
-export function previewText(last: { body: string | null; has_file?: boolean | number; file_mime?: string | null } | null) {
+export function previewText(last: { body: string | null; has_file?: boolean | number; file_mime?: string | null; poll?: boolean | number } | null) {
   if (!last) return 'Nouvelle conversation';
+  if (last.poll && last.body) return `📊 ${last.body}`;
   if (last.body) return last.body;
   if (last.has_file) return last.file_mime?.startsWith('image/') ? '📷 Photo' : isVoice(last.file_mime) ? '🎤 Message vocal' : '📎 Fichier';
   return 'Message supprimé';
@@ -81,3 +82,28 @@ export const STATUS_BG: Record<string, { bg: string; fg: string; label: string }
   corail: { bg: 'linear-gradient(160deg, #E0533D, #B23A2A)', fg: '#fff', label: 'Corail' },
   violet: { bg: 'linear-gradient(160deg, #7A3FC2, #4E2A8A)', fg: '#fff', label: 'Violet' },
 };
+
+/** Découpe un texte en morceaux : lien, membre cité (« @Prénom Nom », « @tous ») ou texte simple. */
+export function richParts(text: string, names: string[]) {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const who = names.length ? `|@(?:${[...names, 'tous'].sort((a, b) => b.length - a.length).map(esc).join('|')})(?![\\p{L}\\p{N}])` : '';
+  const re = new RegExp(`https?://[^\\s<>"'\`]+${who}`, 'giu');
+  const out: { kind: 'text' | 'link' | 'mention'; text: string }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    const link = /^https?:/i.test(m[0]);
+    const t = link ? m[0].replace(/[.,;:!?)\]}»’]+$/, '') : m[0];
+    if (link && !URL.canParse(t)) continue;
+    if (m.index > at) out.push({ kind: 'text', text: text.slice(at, m.index) });
+    out.push({ kind: link ? 'link' : 'mention', text: t });
+    at = m.index + t.length;
+  }
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) });
+  return out;
+}
+
+/** Citation en cours de frappe juste avant le curseur : « @aw » → { start, query }. */
+export function mentionQuery(text: string, caret: number) {
+  const m = /(?:^|[\s(])@([\p{L}'’-]*(?: [\p{L}'’-]*)?)$/u.exec(text.slice(0, caret));
+  return m ? { start: caret - m[1].length - 1, query: m[1].toLowerCase() } : null;
+}

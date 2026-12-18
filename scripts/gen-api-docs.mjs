@@ -21,11 +21,14 @@ for (const { prefix, file } of mounts) {
   const routes = [];
   // middlewares nommés : `const perm = requirePerm('learn.read')` puis `router.get('/x', perm, …)`
   const named = Object.fromEntries([...src.matchAll(/const (\w+) = requirePerm\(([^)]*)\)/g)].map((x) => [x[1], [...x[2].matchAll(/'([^']+)'/g)].map((y) => y[1])]));
+  // protection posée sur tout le fichier : `router.use(requirePerm('chat.use'))`
+  const whole = [...src.matchAll(/router\.use\(requirePerm\(([^)]*)\)\)/g)].flatMap((x) => [...x[1].matchAll(/'([^']+)'/g)].map((y) => y[1]));
   // un appel de route commence à `router.METHOD(` ; ses middlewares sont listés avant la fonction de rappel
   for (const m of src.matchAll(/router\.(get|post|put|patch|delete)\(\s*(['"`])([^'"`]+)\2\s*,([^]*?)(?:\(req|async \(req|\(_req|\(req,)/g)) {
     const [, method, , p, mids] = m;
     const perms = [...mids.matchAll(/requirePerm\(([^)]*)\)/g)].flatMap((x) => [...x[1].matchAll(/'([^']+)'/g)].map((y) => y[1]));
     for (const [name, list] of Object.entries(named)) if (new RegExp(`\\b${name}\\b`).test(mids)) perms.push(...list);
+    if (!perms.length) perms.push(...whole);
     const notes = [];
     if (/requireRecentReauth/.test(mids)) notes.push('Réauth');
     if (/requireSuperadmin/.test(mids)) notes.push('rôle superadmin');

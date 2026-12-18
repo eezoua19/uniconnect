@@ -6,7 +6,7 @@ import { config } from '../config.ts';
 import { all, get, run } from '../db.ts';
 import type { AuthUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './http.ts';
-import { queueFileUpload, queueFileDelete } from './cloud.ts';
+import { ensureLocalFile, queueFileUpload, queueFileDelete } from './cloud.ts';
 
 fs.mkdirSync(config.storageDir, { recursive: true });
 
@@ -142,6 +142,18 @@ export function readTextFile(fileId: number): string | null {
   try {
     return fs.readFileSync(path.join(config.storageDir, f.stored_name), 'utf8').slice(0, 200_000);
   } catch { return null; }   // fichier absent du disque (hébergement sans disque permanent, pas encore rechargé) : pas de texte indexé
+}
+
+/** Copie un fichier (transfert d'un message) : la copie appartient à la personne qui transfère et vit indépendamment de l'original. */
+export async function copyFileTo(fileId: number, owner: AuthUser, scope: string) {
+  const f = assertFileAccess(owner, fileId);
+  const from = await ensureLocalFile(f.stored_name);
+  if (!fs.existsSync(from)) throw notFound('Fichier');
+  const name = `${crypto.randomBytes(16).toString('hex')}${path.extname(f.stored_name)}`;
+  await fs.promises.copyFile(from, path.join(config.storageDir, name));
+  const r = run('INSERT INTO files(owner_id, scope, original_name, stored_name, mime, size, sha256) VALUES (?,?,?,?,?,?,?)', owner.id, scope, f.original_name, name, f.mime, f.size, f.sha256);
+  queueFileUpload(name);
+  return r.id as number;
 }
 
 type Checker = (user: AuthUser, scopeId: number | null, file: any) => boolean;

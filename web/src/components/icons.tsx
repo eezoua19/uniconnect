@@ -6,6 +6,10 @@ const mk = (d: React.ReactNode) => ({ size, ...p }: P) => <svg {...base} width={
 
 export const I = {
   shop: mk(<><path d="M5 8h14l1 12H4z" /><path d="M9 8a3 3 0 016 0" /></>),
+  forward: mk(<><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 00-6 6v4" /></>),
+  thumbtack: mk(<><path d="M9 3h6l-1 6 4 4H6l4-4z" /><path d="M12 13v8" /></>),
+  poll: mk(<path d="M5 20V10M12 20V4M19 20v-7" />),
+  dots: mk(<><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>),
   reply: mk(<><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 016 6v4" /></>),
   smile: mk(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 007 0" /><path d="M9 9.5h.01M15 9.5h.01" strokeWidth={2.6} /></>),
   checks: mk(<><path d="M2 12.5l4.5 4.5L15 8" /><path d="M10.5 16.5l.5.5L21 8" /></>),

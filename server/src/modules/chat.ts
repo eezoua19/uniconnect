@@ -8,10 +8,12 @@ import { claimFile, registerFileScope } from '../lib/files.ts';
 import { notify, usersWithPermission } from '../lib/notify.ts';
 import { audit } from '../lib/audit.ts';
 import { emitToUsers, isOnline } from '../realtime.ts';
+import { ensurePreview, firstLink } from '../lib/linkPreview.ts';
+import { removeFromGroupCall } from '../lib/groupCalls.ts';
 
 export const router = Router();
 
-function isMember(convId: number, userId: number) {
+export function isMember(convId: number, userId: number) {
   return !!get('SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, userId);
 }
 export function members(convId: number) {
@@ -91,6 +93,7 @@ router.get('/conversations', requirePerm('chat.use'), (req, res) => {
     `SELECT c.id, c.kind, c.title, c.context_entity, c.context_id, c.last_message_at, c.created_at, m.last_read_id,
        (SELECT COUNT(*) FROM messages x WHERE x.conversation_id = c.id AND x.id > m.last_read_id AND x.sender_id != ? AND x.deleted_at IS NULL) AS unread,
        (SELECT json_object('id', x.id, 'body', x.body, 'sender_id', x.sender_id, 'created_at', x.created_at, 'has_file', x.file_id IS NOT NULL,
+               'poll', EXISTS (SELECT 1 FROM polls p WHERE p.message_id = x.id),
                'file_mime', (SELECT f.mime FROM files f WHERE f.id = x.file_id))
           FROM messages x WHERE x.conversation_id = c.id AND x.deleted_at IS NULL ORDER BY x.id DESC LIMIT 1) AS last_message,
        (SELECT MIN(o.last_read_id) FROM conversation_members o WHERE o.conversation_id = c.id AND o.user_id != ? AND o.left_at IS NULL) AS others_read_id,
@@ -140,18 +143,29 @@ router.get('/conversations/:id/messages', requirePerm('chat.use'), (req, res) =>
   if (!isMember(convId, req.user!.id)) throw notFound('Conversation');
   const before = Number(req.query.before) || null;
   const after = Number(req.query.after) || null;
+  // `from` : tout, d'un peu avant ce message jusqu'au dernier (aller à un résultat de recherche, un favori ou un épinglé)
+  const from = Number(req.query.from) || null;
+  const start = from ? get<any>('SELECT MIN(id) AS id FROM (SELECT id FROM messages WHERE conversation_id = ? AND id <= ? ORDER BY id DESC LIMIT 15)', convId, from)?.id ?? null : null;
   const rows = all<any>(
     `SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL
-     WHERE m.conversation_id = ? AND (? IS NULL OR m.id < ?) AND (? IS NULL OR m.id > ?)
-     ORDER BY m.id DESC LIMIT 60`,
-    convId, before, before, after, after,
+     WHERE m.conversation_id = ? AND (? IS NULL OR m.id < ?) AND (? IS NULL OR m.id > ?) AND (? IS NULL OR m.id >= ?)
+     ORDER BY m.id DESC LIMIT ${from ? 1500 : 60}`,
+    convId, before, before, after, after, start, start,
   ).reverse().map(shapeMessage);
   const reads = all('SELECT user_id, last_read_id, last_delivered_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId);
-  res.json({ messages: rows, reads });
+  const first = rows[0]?.id;
+  const more = first ? !!get('SELECT 1 FROM messages WHERE conversation_id = ? AND id < ? LIMIT 1', convId, first) : false;
+  const starred = all<{ id: number }>('SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.conversation_id = ?', req.user!.id, convId).map((s) => s.id);
+  res.json({ messages: rows, reads, more, starred, pins: loadPins(convId) });
 });
 
 /** Colonnes d'un message, avec la citation (réponse), le statut auquel il répond et les réactions. */
-const MSG_COLS = `m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
+const MSG_COLS = `m.edited_at, m.forwarded, m.mentions,
+  (SELECT json_object('url', m.link_url, 'title', l.title, 'description', l.description) FROM link_previews l WHERE l.url = m.link_url AND l.title IS NOT NULL) AS preview,
+  (SELECT json_object('question', p.question, 'multiple', p.multiple, 'closed_at', p.closed_at,
+          'options', json((SELECT json_group_array(json_object('id', o.id, 'label', o.label, 'voters', json((SELECT json_group_array(v.user_id) FROM poll_votes v WHERE v.option_id = o.id))))
+                      FROM (SELECT * FROM poll_options WHERE message_id = p.message_id ORDER BY position) o))) FROM polls p WHERE p.message_id = m.id) AS poll,
+  m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
   f.id AS file_id, f.original_name AS file_name, f.mime AS file_mime, f.size AS file_size,
   (SELECT json_object('id', r.id, 'sender_id', r.sender_id, 'body', CASE WHEN r.deleted_at IS NULL THEN substr(r.body, 1, 200) END,
           'deleted', CASE WHEN r.deleted_at IS NOT NULL THEN json('true') ELSE json('false') END, 'has_file', CASE WHEN r.file_id IS NOT NULL THEN json('true') ELSE json('false') END,
@@ -166,10 +180,44 @@ function shapeMessage(m: any) {
     reply_to: m.reply_to ? JSON.parse(m.reply_to) : null,
     status_reply: m.status_reply ? JSON.parse(m.status_reply) : null,
     reactions: m.deleted_at ? [] : JSON.parse(m.reactions ?? '[]'),
+    forwarded: !!m.forwarded,
+    mentions: m.deleted_at ? [] : JSON.parse(m.mentions ?? '[]'),
+    preview: m.preview && !m.deleted_at ? JSON.parse(m.preview) : null,
+    poll: m.poll && !m.deleted_at ? JSON.parse(m.poll) : null,
   };
 }
 
-function loadMessage(id: number) {
+/** Messages épinglés d'une conversation, le plus récent en premier. */
+export function loadPins(convId: number) {
+  return all<any>(`SELECT m.id, m.sender_id, substr(m.body, 1, 200) AS body, f.mime AS file_mime, p.pinned_by FROM message_pins p JOIN messages m ON m.id = p.message_id LEFT JOIN files f ON f.id = m.file_id
+    WHERE p.conversation_id = ? AND m.deleted_at IS NULL ORDER BY p.created_at DESC, m.id DESC`, convId);
+}
+
+/** Membres d'un groupe cités dans le texte (« @Prénom Nom », ou « @tous ») : JSON d'identifiants, ou null. */
+export function mentionsIn(convId: number, body: string | null | undefined, senderId: number) {
+  if (!body?.includes('@') || get<any>('SELECT kind FROM conversations WHERE id = ?', convId)?.kind !== 'group') return null;
+  const t = body.toLowerCase();
+  const hit = (name: string) => { for (let i = t.indexOf(name); i >= 0; i = t.indexOf(name, i + 1)) if (!/[\p{L}\p{N}]/u.test(t[i + name.length] ?? '')) return true; return false; };
+  const people = all<any>('SELECT u.id, u.first_name, u.last_name FROM conversation_members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? AND m.left_at IS NULL', convId).filter((p) => p.id !== senderId);
+  const everyone = hit('@tous');
+  const ids = people.filter((p) => everyone || hit(`@${p.first_name} ${p.last_name}`.toLowerCase())).map((p) => p.id);
+  return ids.length ? JSON.stringify(ids) : null;
+}
+
+/** Renvoie à tous les membres la version actuelle d'un message (modifié, vote, aperçu prêt). */
+export function broadcastMessage(id: number) {
+  const m = loadMessage(id);
+  emitToUsers(members(m.conversation_id), 'message_updated', m);
+}
+
+/** Note le premier lien du message et prépare son aperçu sans retarder l'envoi. */
+export function trackLink(id: number, body: string | null | undefined) {
+  const url = firstLink(body);
+  run('UPDATE messages SET link_url = ? WHERE id = ?', url, id);
+  if (url) void ensurePreview(url).then((fresh) => { if (fresh) broadcastMessage(id); }).catch(() => {});
+}
+
+export function loadMessage(id: number) {
   return shapeMessage(get<any>(`SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL WHERE m.id = ?`, id));
 }
 
@@ -180,7 +228,7 @@ const msgSchema = z.object({
   client_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
 });
 
-interface PostInput { body: string; file_id?: number | null; reply_to_id?: number | null; client_id: string; status?: { id: number; preview: string } }
+interface PostInput { body: string; file_id?: number | null; reply_to_id?: number | null; client_id: string; status?: { id: number; preview: string }; forwarded?: boolean; poll?: { question: string; options: string[]; multiple: boolean } }
 
 /** Enregistre un message et le diffuse. Utilisé par l'envoi classique et par la réponse à un statut. */
 export function postMessage(user: AuthUser, convId: number, b: PostInput) {
@@ -200,24 +248,33 @@ export function postMessage(user: AuthUser, convId: number, b: PostInput) {
     return { msg: { ...loadMessage(dup.id), duplicate: true }, created: false };
   }
   if (b.reply_to_id && !get('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ?', b.reply_to_id, convId)) throw badRequest('Le message cité n’appartient pas à cette conversation');
+  const mentions = b.forwarded ? null : mentionsIn(convId, b.body, uid);
   const id = tx(() => {
-    const r = run('INSERT INTO messages(conversation_id, sender_id, body, client_id, reply_to_id, status_id, status_preview) VALUES (?,?,?,?,?,?,?)',
-      convId, uid, b.body || null, b.client_id, b.reply_to_id ?? null, b.status?.id ?? null, b.status?.preview ?? null);
+    const r = run('INSERT INTO messages(conversation_id, sender_id, body, client_id, reply_to_id, status_id, status_preview, forwarded, mentions) VALUES (?,?,?,?,?,?,?,?,?)',
+      convId, uid, b.body || null, b.client_id, b.reply_to_id ?? null, b.status?.id ?? null, b.status?.preview ?? null, b.forwarded ? 1 : 0, mentions);
+    if (b.poll) {
+      run('INSERT INTO polls(message_id, question, multiple) VALUES (?,?,?)', r.id, b.poll.question, b.poll.multiple ? 1 : 0);
+      b.poll.options.forEach((o, i) => run('INSERT INTO poll_options(message_id, position, label) VALUES (?,?,?)', r.id, i, o));
+    }
     if (b.file_id) run('UPDATE messages SET file_id = ? WHERE id = ?', claimFile(b.file_id, user, 'chat', convId), r.id);
     run('UPDATE conversations SET last_message_at = ? WHERE id = ?', now(), convId);
     run('UPDATE conversation_members SET last_read_id = ?, last_delivered_id = ? WHERE conversation_id = ? AND user_id = ?', r.id, r.id, convId, uid);
     return r.id;
   });
+  trackLink(id, b.body);
   const msg = loadMessage(id);
   emitToUsers(ms, 'message', msg);
   // Les membres connectés reçoivent le message tout de suite : accusé « reçu » immédiat
   for (const m of ms) if (m !== uid && isOnline(m)) markDelivered(m, convId);
   const sender = `${user.first_name} ${user.last_name}`;
   const hour = new Date().toISOString().slice(0, 13);
-  notify(ms.filter((m) => m !== uid && !isOnline(m)), {
+  // Une personne citée est prévenue à chaque fois, même connectée ailleurs dans l'application ; les autres, une fois par heure
+  const cited: number[] = JSON.parse(mentions ?? '[]');
+  if (cited.length) notify(cited, { category: 'message', title: `${sender} vous a cité dans « ${conv.title} »`, body: b.body.slice(0, 140), link: `/chat/${convId}`, dedupeKey: `mention:${id}` });
+  notify(ms.filter((m) => m !== uid && !cited.includes(m) && !isOnline(m)), {
     category: 'message',
     title: conv.kind === 'group' ? `${sender} dans « ${conv.title} »` : b.status ? `${sender} a répondu à votre statut` : `Nouveau message de ${sender}`,
-    body: (b.body || 'Pièce jointe').slice(0, 140),
+    body: `${b.poll ? 'Sondage : ' : ''}${b.body || 'Pièce jointe'}`.slice(0, 140),
     link: `/chat/${convId}`,
     priority: 'low',
     dedupeKey: `chat:${convId}:${hour}`,
@@ -263,6 +320,8 @@ router.delete('/conversations/:id/members/:userId', requirePerm('chat.use'), (re
   if (!me) throw notFound('Conversation');
   if (target !== req.user!.id && me.role !== 'owner') throw forbidden();
   run('UPDATE conversation_members SET left_at = ? WHERE conversation_id = ? AND user_id = ?', now(), convId, target);
+  run('DELETE FROM scheduled_messages WHERE conversation_id = ? AND user_id = ?', convId, target);
+  removeFromGroupCall(convId, target);
   emitToUsers([...members(convId), target], 'conversation', { id: convId });
   res.json({ ok: true });
 });
@@ -284,7 +343,10 @@ router.delete('/messages/:id', requirePerm('chat.use'), (req, res) => {
   if (!m || m.sender_id !== req.user!.id) throw notFound('Message');
   run('UPDATE messages SET deleted_at = ? WHERE id = ?', now(), m.id);
   run('DELETE FROM message_reactions WHERE message_id = ?', m.id);
+  run('DELETE FROM message_stars WHERE message_id = ?', m.id);
+  const wasPinned = run('DELETE FROM message_pins WHERE message_id = ?', m.id).changes > 0;
   emitToUsers(members(m.conversation_id), 'message_deleted', { id: m.id, conversationId: m.conversation_id });
+  if (wasPinned) emitToUsers(members(m.conversation_id), 'pins', { conversationId: m.conversation_id, pins: loadPins(m.conversation_id) });
   res.json({ ok: true });
 });
 

@@ -20,7 +20,19 @@ const calls = new Map<string, Call>();
 const byUser = new Map<number, string>();
 const invites = new Map<number, number[]>();   // limitation : appels lancés par minute et par personne
 const MAX_INVITES_PER_MIN = 6;
-const MAX_SIGNAL_BYTES = 16_000;
+export const MAX_SIGNAL_BYTES = 16_000;
+
+// Une personne n'est que dans un appel à la fois, à deux ou de groupe : le registre est partagé avec groupCalls.ts
+export const isBusy = (userId: number) => byUser.has(userId);
+export const setBusy = (userId: number, callId: string) => { byUser.set(userId, callId); };
+export const clearBusy = (userId: number, callId: string) => { if (byUser.get(userId) === callId) byUser.delete(userId); };
+/** Compte un appel lancé ; faux si la personne en lance trop en une minute. */
+export function allowInvite(userId: number) {
+  const recent = (invites.get(userId) ?? []).filter((t) => Date.now() - t < 60_000);
+  if (recent.length >= MAX_INVITES_PER_MIN) return false;
+  invites.set(userId, [...recent, Date.now()]);
+  return true;
+}
 
 export const activeCallOf = (userId: number) => byUser.get(userId);
 export const resetCalls = () => { for (const c of calls.values()) clearTimeout(c.timer); calls.clear(); byUser.clear(); invites.clear(); };
@@ -29,7 +41,7 @@ function blocked(a: number, b: number) {
   return !!get('SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a);
 }
 /** Peut-on faire sonner cette personne par notification ? Il faut un appareil abonné, la catégorie « Messages » autorisée, et être hors des heures de silence. */
-function canRingByPush(userId: number) {
+export function canRingByPush(userId: number) {
   if (!config.push.enabled || !get('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', userId)) return false;
   const pref = get<any>("SELECT in_app, push FROM notification_prefs WHERE user_id = ? AND category = 'message'", userId);
   if (pref && (!pref.in_app || !pref.push)) return false;
@@ -78,9 +90,7 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     if (conv.kind !== 'direct' || mem.length !== 2) return reply({ error: 'Les appels sont possibles dans une conversation privée.' });
     const callee = mem.find((m) => m !== uid)!;
     if (blocked(uid, callee)) return reply({ error: 'Vous ne pouvez plus appeler cette personne.' });
-    const recent = (invites.get(uid) ?? []).filter((t) => Date.now() - t < 60_000);
-    if (recent.length >= MAX_INVITES_PER_MIN) return reply({ error: 'Trop d’appels en peu de temps. Patientez une minute.' });
-    invites.set(uid, [...recent, Date.now()]);
+    if (!allowInvite(uid)) return reply({ error: 'Trop d’appels en peu de temps. Patientez une minute.' });
     if (byUser.has(uid)) return reply({ error: 'Vous êtes déjà en appel.' });
     const video = p?.video === true;
     const call: Call = { id: crypto.randomBytes(12).toString('base64url'), conversationId: convId, caller: uid, callee, video, state: 'ringing', createdAt: Date.now(), callerName: socket.data.user.name, callerSocket: socket.id };

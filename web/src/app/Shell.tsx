@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { I } from '../components/icons';
 import { Avatar, Button, Empty, ListSkeleton } from '../components/ui';
 import { effectiveDark, setTheme, useDisplay } from '../lib/display';
+const GroupCallLayer = lazy(() => import('../modules/chat/GroupCallLayer').then((m) => ({ default: m.GroupCallLayer })));
 const CallLayer = lazy(() => import('../modules/chat/CallLayer').then((m) => ({ default: m.CallLayer })));
 const AssistWidget = lazy(() => import('../modules/assist/AssistWidget').then((m) => ({ default: m.AssistWidget })));
 import { Onboarding } from './Onboarding';
@@ -239,7 +240,7 @@ export function Shell() {
       <TopProgress />
 
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
-      {can('chat.use') && <Suspense fallback={null}><CallLayer /></Suspense>}
+      {can('chat.use') && <Suspense fallback={null}><CallLayer /><GroupCallLayer /></Suspense>}
       {can('assist.use') && <Suspense fallback={null}><AssistWidget /></Suspense>}
       {me && me.user.onboarded_at && <BiometricPrompt />}
       {me && !me.user.onboarded_at && <Onboarding onDone={() => qc.invalidateQueries({ queryKey: ['me'] })} />}

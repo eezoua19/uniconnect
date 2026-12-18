@@ -44,6 +44,9 @@ const OWNED: [string, string, string][] = [
   ['annonces_marketplace', 'market_listings', 'seller_id'],
   ['paiements_marketplace', 'market_payments', 'user_id'],
   ['reactions', 'message_reactions', 'user_id'],
+  ['messages_favoris', 'message_stars', 'user_id'],
+  ['messages_programmes', 'scheduled_messages', 'user_id'],
+  ['votes_sondages', 'poll_votes', 'user_id'],
 ];
 
 router.get('/export', requireAuth, limiter, (req, res) => {
@@ -96,7 +99,7 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
     run("UPDATE market_listings SET status = 'archived' WHERE seller_id = ?", u.id);
     run("UPDATE market_payments SET phone = '' WHERE user_id = ?", u.id);
     run('DELETE FROM status_views WHERE viewer_id = ?', u.id);
-    run('DELETE FROM message_reactions WHERE user_id = ?', u.id);
+    for (const t of ['message_reactions', 'message_stars', 'scheduled_messages', 'poll_votes']) run(`DELETE FROM ${t} WHERE user_id = ?`, u.id);
     run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)
     run('DELETE FROM conversation_members WHERE user_id = ?', u.id);
     run('UPDATE files SET deleted_at = ? WHERE owner_id = ? AND scope IN (?, ?) AND deleted_at IS NULL', now(), u.id, 'avatar', 'chat');

@@ -17,6 +17,7 @@ import { router as learn } from './modules/learn.ts';
 import { router as lost } from './modules/lost.ts';
 import { router as campus } from './modules/campus.ts';
 import { router as chat } from './modules/chat.ts';
+import { router as chatPlus } from './modules/chatPlus.ts';
 import { router as planning } from './modules/planning.ts';
 import { router as groups } from './modules/groups.ts';
 import { router as assist } from './modules/assist.ts';
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/lost', lost);
   app.use('/api/campus', campus);
   app.use('/api/chat', chat);
+  app.use('/api/chat', chatPlus);
   app.use('/api/planning', planning);
   app.use('/api/groups', groups);
   app.use('/api/assist', assist);

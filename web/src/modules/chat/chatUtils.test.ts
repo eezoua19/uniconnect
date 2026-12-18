@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, voiceExt, voiceFileName, voiceSeconds, STATUS_BG } from './chatUtils';
+import { dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, voiceExt, voiceFileName, voiceSeconds, STATUS_BG, mentionQuery, richParts } from './chatUtils';
 
 describe('Messagerie : accusés d’envoi, de réception et de lecture', () => {
   test('en attente, échec, envoyé (✓), reçu (✓✓), lu (✓✓ coloré)', () => {
@@ -55,5 +55,19 @@ describe('Messagerie : liste des discussions', () => {
   });
   test('statuts : les fonds proposés correspondent à la liste validée par le serveur', () => {
     expect(Object.keys(STATUS_BG)).toEqual(['marial', 'nuit', 'ambre', 'vert', 'corail', 'violet']);
+  });
+});
+
+describe('liens et citations', () => {
+  const kinds = (t: string, n: string[] = []) => richParts(t, n).map((p) => [p.kind, p.text]);
+  test('sépare liens, membres cités et texte', () => {
+    expect(kinds('Salut @Awa Koné, lis https://uja.ci/a).', ['Awa Koné'])).toEqual([['text', 'Salut '], ['mention', '@Awa Koné'], ['text', ', lis '], ['link', 'https://uja.ci/a'], ['text', ').']]);
+    expect(kinds('@tousensemble', ['Awa Koné'])).toEqual([['text', '@tousensemble']]);
+    expect(kinds('javascript:alert(1) @Awa Koné')).toEqual([['text', 'javascript:alert(1) @Awa Koné']]);
+  });
+  test('repère la citation en cours de frappe', () => {
+    expect(mentionQuery('Bonjour @aw', 11)).toEqual({ start: 8, query: 'aw' });
+    expect(mentionQuery('mail a@b', 8)).toBeNull();
+    expect(mentionQuery('@Awa Koné fini', 14)).toBeNull();
   });
 });

@@ -99,6 +99,11 @@ export const config = {
   // STUN : permet de découvrir son adresse publique (sans STUN : appels seulement sur le même réseau). Par défaut : service public de Google,
   // qui voit l'adresse IP des deux participants. Mettez CALL_STUN_URLS= (vide) pour le désactiver, ou indiquez votre propre serveur.
   // TURN : relais nécessaire derrière certains pare-feu / réseaux mobiles (≈ 10 à 20 % des cas). Aucun n'est fourni : à déployer (coturn) ou à louer.
+  // Aperçu des liens dans la messagerie : le serveur lit le titre de la page citée (adresses Internet publiques seulement).
+  linkPreviews: {
+    enabled: (env.LINK_PREVIEWS ?? (env.NODE_ENV === 'test' ? 'false' : 'true')) === 'true',
+    allowPrivate: env.NODE_ENV === 'test' && env.LINK_PREVIEWS_LOCAL === 'true',   // tests automatiques seulement
+  },
   calls: {
     enabled: (env.CALLS_ENABLED ?? 'true') === 'true',
     stunUrls: list(env.CALL_STUN_URLS === undefined ? undefined : env.CALL_STUN_URLS, ['stun:stun.l.google.com:19302']),
