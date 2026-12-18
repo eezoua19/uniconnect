@@ -53,7 +53,7 @@ try {
   await page.getByRole('button', { name: 'Refuser' }).click();
   await page.getByLabel('Adresse e-mail').fill('etudiant1@demo.uniconnect.ci');
   await page.getByLabel('Mot de passe').fill('UniConnect2026!');
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.waitForURL(BASE + '/', { timeout: 15000 }).catch(() => problems.push('connexion impossible en production (cookie Secure sur http://localhost ?)'));
   const cookies = await ctx.cookies();
   const sess = cookies.find((c) => c.name === 'uc_session');
