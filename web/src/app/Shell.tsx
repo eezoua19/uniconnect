@@ -35,6 +35,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     { to: '/communaute', label: 'Camarades', icon: 'users', perm: 'social.use' },
     { to: '/communaute/clubs', label: 'Clubs', icon: 'star', perm: 'social.use' },
     { to: '/communaute/entraide', label: 'Entraide', icon: 'lifebuoy', perm: 'social.use' },
+    { to: '/marketplace', label: 'Marketplace', icon: 'shop', perm: 'market.use' },
     { to: '/chat', label: 'Messagerie', icon: 'chat', perm: 'chat.use' },
     { to: '/campus', label: 'Campus', icon: 'megaphone', perm: 'campus.read' },
     { to: '/evenements', label: 'Événements', icon: 'ticket', perm: 'events.read' },

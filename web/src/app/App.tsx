@@ -43,6 +43,10 @@ const CookiesPage = L(() => import('../modules/legal/Legal'), 'CookiesPage');
 const FeedPage = L(() => import('../modules/community/Community'), 'FeedPage');
 const PeoplePage = L(() => import('../modules/community/Community'), 'PeoplePage');
 const PersonPage = L(() => import('../modules/community/Community'), 'PersonPage');
+const MarketPage = L(() => import('../modules/market/Market'), 'MarketPage');
+const SellPage = L(() => import('../modules/market/Market'), 'SellPage');
+const ListingPage = L(() => import('../modules/market/Market'), 'ListingPage');
+const MarketAdminPage = L(() => import('../modules/market/Market'), 'MarketAdminPage');
 const ClubsPage = L(() => import('../modules/community/Community'), 'ClubsPage');
 const ClubPage = L(() => import('../modules/community/Community'), 'ClubPage');
 const HelpPage = L(() => import('../modules/community/Community'), 'HelpPage');
@@ -81,7 +85,7 @@ const TITLES: Record<string, string> = {
   '': 'Tableau de bord', connexion: 'Connexion', inscription: 'Créer un compte', 'mot-de-passe-oublie': 'Mot de passe oublié', 'confirmer-email': 'Confirmer mon adresse', reinitialiser: 'Nouveau mot de passe', mfa: 'Double authentification',
   confidentialite: 'Politique de confidentialité', conditions: 'Conditions générales d’utilisation', cookies: 'Cookies et mesure d’audience',
   learn: 'Cours et devoirs', trouve: 'Objets trouvés', campus: 'Campus', chat: 'Messagerie', planning: 'Emploi du temps', groupes: 'Groupes', assistant: 'Assistant', carte: 'Carte du campus', 'carte-etudiant': 'Carte étudiante',
-  communaute: 'Communauté', presence: 'Présences', progression: 'Ma progression', evenements: 'Événements', opportunites: 'Opportunités', support: 'Assistance', profil: 'Profil', 'hors-ligne': 'Mode hors connexion', admin: 'Administration', super: 'Super administration',
+  communaute: 'Communauté', marketplace: 'Marketplace', presence: 'Présences', progression: 'Ma progression', evenements: 'Événements', opportunites: 'Opportunités', support: 'Assistance', profil: 'Profil', 'hors-ligne': 'Mode hors connexion', admin: 'Administration', super: 'Super administration',
 };
 function PageEffects() {
   const { pathname } = useLocation();
@@ -142,6 +146,10 @@ export function App() {
         <Route path="support" element={<Guard perm="support.create"><SupportHome /></Guard>} />
         <Route path="support/nouveau" element={<Guard perm="support.create"><NewTicket /></Guard>} />
         <Route path="support/:id" element={<Guard perm="support.create"><TicketDetail /></Guard>} />
+        <Route path="marketplace" element={<Guard perm="market.use"><MarketPage /></Guard>} />
+        <Route path="marketplace/vendre" element={<Guard perm="market.use"><SellPage /></Guard>} />
+        <Route path="marketplace/admin" element={<Guard perm="market.manage"><MarketAdminPage /></Guard>} />
+        <Route path="marketplace/:id" element={<Guard perm="market.use"><ListingPage /></Guard>} />
         <Route path="communaute/fil" element={<Guard perm="social.use"><FeedPage /></Guard>} />
         <Route path="communaute" element={<Guard perm="social.use"><PeoplePage /></Guard>} />
         <Route path="communaute/profil/:id" element={<Guard perm="social.use"><PersonPage /></Guard>} />

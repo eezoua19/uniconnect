@@ -61,10 +61,12 @@ export const PERMISSIONS: { code: string; module: string; description: string; s
   { code: 'automation.manage', module: 'Administration', description: 'Créer et suivre les automatisations (notifications déclenchées par des événements)' },
   { code: 'ai.configure', module: 'UniAssist', description: "Superviser la configuration de l'IA", sensitive: true },
   { code: 'social.use', module: 'UniCommunauté', description: 'Annuaire des camarades, clubs et entraide' },
+  { code: 'market.use', module: 'Marketplace', description: 'Consulter les annonces et proposer des articles ou services' },
+  { code: 'market.manage', module: 'Marketplace', description: 'Activer les comptes vendeurs et retirer des annonces', sensitive: true },
   { code: 'clubs.moderate', module: 'UniCommunauté', description: 'Modérer les clubs et les annonces d’entraide' },
 ];
 
-const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create', 'social.use'];
+const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create', 'social.use', 'market.use'];
 
 export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   student: [...COMMON, 'learn.read', 'learn.submit', 'id.own', 'attendance.check_in', 'progress.own', 'opportunities.submit'],
@@ -73,6 +75,6 @@ export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   secretary: [...COMMON, 'planning.manage'],
   communication: [...COMMON, 'campus.publish', 'campus.official', 'events.organize', 'stats.read'],
   officer: [...COMMON, 'learn.read', 'campus.publish', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish'],
-  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate'],
+  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate', 'market.manage'],
   superadmin: PERMISSIONS.map((p) => p.code),
 };

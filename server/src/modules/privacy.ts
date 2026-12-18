@@ -41,6 +41,8 @@ const OWNED: [string, string, string][] = [
   ['clubs', 'club_members', 'user_id'],
   ['entraide', 'help_posts', 'user_id'],
   ['statuts', 'statuses', 'user_id'],
+  ['annonces_marketplace', 'market_listings', 'seller_id'],
+  ['paiements_marketplace', 'market_payments', 'user_id'],
   ['reactions', 'message_reactions', 'user_id'],
 ];
 
@@ -90,6 +92,9 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
            WHERE c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_members l WHERE l.club_id = c.id AND l.role = 'lead'))`);
     // Statuts (et leurs photos), vues et réactions : supprimés
     removeStatuses(all<{ id: number }>('SELECT id FROM statuses WHERE user_id = ?', u.id).map((r) => r.id));
+    // Marketplace : annonces retirées ; les paiements restent pour la comptabilité, sans le numéro de téléphone
+    run("UPDATE market_listings SET status = 'archived' WHERE seller_id = ?", u.id);
+    run("UPDATE market_payments SET phone = '' WHERE user_id = ?", u.id);
     run('DELETE FROM status_views WHERE viewer_id = ?', u.id);
     run('DELETE FROM message_reactions WHERE user_id = ?', u.id);
     run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)

@@ -1,0 +1,249 @@
+// Marketplace : les étudiants proposent des articles ou des services.
+// Publier demande un compte vendeur activé : l'étudiant paie les frais par mobile money sur le numéro de l'établissement,
+// saisit la référence de la transaction, et un administrateur vérifie la réception avant d'activer.
+// L'application n'encaisse et ne simule aucun paiement. La vente elle-même se règle entre étudiants.
+import { Router } from 'express';
+import { z } from 'zod';
+import { all, get, run, now, tx } from '../db.ts';
+import { requirePerm, requireRecentReauth, can, type AuthUser } from '../lib/auth.ts';
+import { parse, notFound, forbidden, badRequest, conflict, text, optId, like, HttpError } from '../lib/http.ts';
+import { claimFile, registerFileScope } from '../lib/files.ts';
+import { notify, usersWithPermission } from '../lib/notify.ts';
+import { audit } from '../lib/audit.ts';
+import { openDirectConversation, blockedBetween } from './chat.ts';
+
+export const router = Router();
+
+export const OPERATORS = ['orange', 'mtn', 'moov', 'wave'] as const;
+export const MARKET_CATEGORIES = ['Livres et cours', 'Électronique', 'Vêtements', 'Alimentation', 'Beauté', 'Informatique', 'Cours particuliers', 'Autres services', 'Divers'];
+const MAX_ACTIVE = 20;
+
+const setting = (key: string, fallback = '') => get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? fallback;
+
+function config() {
+  const numbers = Object.fromEntries(OPERATORS.map((o) => [o, setting(`market.number.${o}`)]));
+  const fee = Number(setting('market.fee', '0')) || 0;
+  return {
+    fee, duration_days: Number(setting('market.duration_days', '30')) || 0, payee: setting('market.payee'), numbers,
+    configured: fee > 0 && Object.values(numbers).some(Boolean),
+  };
+}
+
+/** Condition SQL : le vendeur `col` a une activation en cours (paramètre : date actuelle). */
+const activeSql = (col: string) => `EXISTS (SELECT 1 FROM market_payments p WHERE p.user_id = ${col} AND p.status = 'approved' AND (p.expires_at IS NULL OR p.expires_at > ?))`;
+export const isActiveSeller = (userId: number) => !!get(`SELECT 1 WHERE ${activeSql('?')}`, userId, now());
+
+function sellerState(userId: number) {
+  const active = get<any>(`SELECT expires_at FROM market_payments WHERE user_id = ? AND status = 'approved' AND (expires_at IS NULL OR expires_at > ?) ORDER BY expires_at IS NULL DESC, expires_at DESC LIMIT 1`, userId, now());
+  const last = get<any>('SELECT status, note FROM market_payments WHERE user_id = ? ORDER BY id DESC LIMIT 1', userId);
+  const pending = !!get("SELECT 1 FROM market_payments WHERE user_id = ? AND status = 'pending'", userId);
+  if (active) return { status: 'active', expires_at: active.expires_at, pending, note: null };
+  const status = !last ? 'none' : last.status === 'approved' ? 'expired' : last.status;
+  return { status, expires_at: null, pending, note: last?.note ?? null };
+}
+
+const isStudent = (u: AuthUser) => u.roles.includes('student');
+
+router.get('/config', requirePerm('market.use'), (req, res) => {
+  res.json({ ...config(), categories: MARKET_CATEGORIES, can_sell: isStudent(req.user!), me: sellerState(req.user!.id) });
+});
+
+// ── Réglages (numéros qui reçoivent l'argent : Super Administrateur seulement, mot de passe reconfirmé) ──
+const phone = z.string().trim().transform((v) => v.replace(/[\s.-]/g, '').replace(/^(\+225|00225)/, ''))
+  .refine((v) => /^(01|05|07)\d{8}$/.test(v), 'Numéro ivoirien à 10 chiffres attendu (01, 05 ou 07…)');
+const optPhone = z.union([z.literal(''), phone]);
+
+router.put('/config', requirePerm('settings.manage'), requireRecentReauth, (req, res) => {
+  const b = parse(z.object({
+    fee: z.coerce.number().int().min(0).max(1_000_000),
+    duration_days: z.coerce.number().int().min(0).max(3650),
+    payee: z.string().trim().max(80),
+    numbers: z.object({ orange: optPhone, mtn: optPhone, moov: optPhone, wave: optPhone }),
+  }), req.body);
+  const values: Record<string, string> = { 'market.fee': String(b.fee), 'market.duration_days': String(b.duration_days), 'market.payee': b.payee };
+  for (const o of OPERATORS) values[`market.number.${o}`] = b.numbers[o];
+  tx(() => {
+    for (const [key, value] of Object.entries(values)) run('INSERT INTO settings(key, value, updated_by, updated_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at', key, value, req.user!.id, now());
+  });
+  audit(req, 'market.config_changed', 'settings', null, { fee: b.fee, duration_days: b.duration_days }, 'warning');
+  res.json(config());
+});
+
+// ── Paiements et activation des vendeurs ──
+router.post('/payments', requirePerm('market.use'), (req, res) => {
+  const u = req.user!;
+  if (!isStudent(u)) throw forbidden('Seuls les étudiants peuvent devenir vendeurs');
+  const c = config();
+  if (!c.configured) throw new HttpError(409, 'Le paiement n’est pas encore configuré par l’administration.', 'not_configured');
+  const b = parse(z.object({
+    operator: z.enum(OPERATORS), phone,
+    reference: z.string().trim().toUpperCase().min(5).max(40).regex(/^[A-Z0-9._-]+$/, 'Référence : lettres, chiffres, points et tirets'),
+  }), req.body);
+  if (!c.numbers[b.operator]) throw badRequest('Ce moyen de paiement n’est pas proposé');
+  if (get("SELECT 1 FROM market_payments WHERE user_id = ? AND status = 'pending'", u.id)) throw conflict('Un paiement est déjà en cours de vérification');
+  if (get("SELECT 1 FROM market_payments WHERE operator = ? AND reference = ? AND status != 'rejected'", b.operator, b.reference)) throw conflict('Cette référence a déjà été utilisée');
+  const r = run('INSERT INTO market_payments(user_id, operator, phone, reference, amount, duration_days) VALUES (?,?,?,?,?,?)', u.id, b.operator, b.phone, b.reference, c.fee, c.duration_days);
+  audit(req, 'market.payment_declared', 'market_payment', r.id, { operator: b.operator, amount: c.fee });
+  notify(usersWithPermission('market.manage'), { category: 'community', title: 'Paiement vendeur à vérifier', body: `${u.first_name} ${u.last_name} — ${c.fee} FCFA (${b.operator})`, link: '/marketplace/admin', dedupeKey: `market-pay:${r.id}` });
+  res.status(201).json({ id: r.id });
+});
+
+router.get('/payments', requirePerm('market.manage'), (req, res) => {
+  const status = String(req.query.status ?? 'pending');
+  res.json(all(
+    `SELECT p.*, u.first_name, u.last_name, u.email, u.matricule FROM market_payments p JOIN users u ON u.id = p.user_id
+     WHERE (? = 'all' OR p.status = ?) ORDER BY p.status = 'pending' DESC, p.id DESC LIMIT 200`, status, status,
+  ));
+});
+
+router.post('/payments/:id/decide', requirePerm('market.manage'), (req, res) => {
+  const b = parse(z.object({ action: z.enum(['approve', 'reject', 'revoke']), note: z.string().trim().max(300).optional().default('') }), req.body);
+  const p = get<any>('SELECT * FROM market_payments WHERE id = ?', Number(req.params.id));
+  if (!p) throw notFound('Paiement');
+  if (p.user_id === req.user!.id) throw forbidden('Vous ne pouvez pas valider votre propre paiement');
+  if (b.action === 'revoke' ? p.status !== 'approved' : p.status !== 'pending') throw conflict('Ce paiement a déjà été traité');
+  if (b.action !== 'approve' && !b.note) throw badRequest('Indiquez le motif');
+  const status = b.action === 'approve' ? 'approved' : b.action === 'reject' ? 'rejected' : 'revoked';
+  let expires: string | null = null;
+  if (b.action === 'approve' && p.duration_days > 0) {
+    // Un renouvellement anticipé s'ajoute à la période en cours
+    const cur = get<any>("SELECT MAX(expires_at) AS e FROM market_payments WHERE user_id = ? AND status = 'approved'", p.user_id)?.e;
+    const from = cur && Date.parse(cur) > Date.now() ? Date.parse(cur) : Date.now();
+    expires = new Date(from + p.duration_days * 86400_000).toISOString();
+  }
+  run('UPDATE market_payments SET status = ?, note = ?, decided_by = ?, decided_at = ?, expires_at = ? WHERE id = ?', status, b.note || null, req.user!.id, now(), expires, p.id);
+  audit(req, `market.payment_${status}`, 'market_payment', p.id, { user: p.user_id, note: b.note }, status === 'approved' ? 'info' : 'warning');
+  const title = status === 'approved' ? 'Votre compte vendeur est activé' : status === 'rejected' ? 'Paiement non validé' : 'Compte vendeur désactivé';
+  notify([p.user_id], { category: 'community', title, body: b.note || undefined, link: '/marketplace/vendre', dedupeKey: `market-decision:${p.id}:${status}` });
+  res.json({ ok: true, status, expires_at: expires });
+});
+
+// ── Annonces ──
+const COLS = `l.id, l.seller_id, l.kind, l.title, l.description, l.category, l.price, l.photo_file_id, l.status, l.created_at,
+  u.first_name, u.last_name, u.avatar_file_id`;
+
+/** Visible des autres : annonce en ligne d'un vendeur actif, sans blocage entre les deux personnes. Le vendeur et la modération voient toujours. */
+function canSee(u: AuthUser, l: { seller_id: number; status: string }) {
+  if (l.seller_id === u.id || can(u, 'market.manage')) return true;
+  return l.status === 'active' && isActiveSeller(l.seller_id) && !blockedBetween(u.id, l.seller_id);
+}
+function load(u: AuthUser, id: number) {
+  const l = get<any>(`SELECT ${COLS} FROM market_listings l JOIN users u ON u.id = l.seller_id WHERE l.id = ?`, id);
+  if (!l || !canSee(u, l)) throw notFound('Annonce');
+  return l;
+}
+
+registerFileScope('market', (user, id) => {
+  const l = get<any>('SELECT seller_id, status FROM market_listings WHERE id = ?', id);
+  return !!l && canSee(user, l);
+});
+
+router.get('/listings', requirePerm('market.use'), (req, res) => {
+  const u = req.user!;
+  const q = String(req.query.q ?? '').trim();
+  const kind = String(req.query.kind ?? '');
+  const category = String(req.query.category ?? '');
+  const mine = req.query.mine === '1' ? 1 : 0;
+  res.json(all(
+    `SELECT ${COLS} FROM market_listings l JOIN users u ON u.id = l.seller_id
+     WHERE (CASE WHEN ? = 1 THEN l.seller_id = ? AND l.status != 'archived'
+                 ELSE l.status = 'active' AND u.status = 'active' AND ${activeSql('l.seller_id')}
+                      AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = l.seller_id AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = l.seller_id)) END)
+       AND (? = '' OR l.title LIKE ? ESCAPE '\\' OR l.description LIKE ? ESCAPE '\\')
+       AND (? = '' OR l.kind = ?) AND (? = '' OR l.category = ?)
+     ORDER BY l.id DESC LIMIT 100`,
+    mine, u.id, now(), u.id, u.id, q, like(q), like(q), kind, kind, category, category,
+  ));
+});
+
+router.get('/listings/:id', requirePerm('market.use'), (req, res) => {
+  const l = load(req.user!, Number(req.params.id));
+  res.json({ ...l, mine: l.seller_id === req.user!.id, can_moderate: can(req.user!, 'market.manage') });
+});
+
+const listingSchema = z.object({
+  kind: z.enum(['product', 'service']),
+  title: text(3, 100),
+  description: text(10, 2000),
+  category: z.enum(MARKET_CATEGORIES as [string, ...string[]]),
+  price: z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().int().min(0).max(100_000_000).nullable()),
+  photo_file_id: optId,
+});
+
+function requireSeller(u: AuthUser) {
+  if (!isStudent(u) || !isActiveSeller(u.id)) throw new HttpError(403, 'Activez votre compte vendeur pour publier une annonce.', 'seller_inactive');
+}
+function attachPhoto(u: AuthUser, fileId: number, listingId: number) {
+  const f = get<any>('SELECT mime FROM files WHERE id = ?', fileId);
+  if (!f?.mime?.startsWith('image/')) throw badRequest('Seules les images sont acceptées');
+  run('UPDATE market_listings SET photo_file_id = ? WHERE id = ?', claimFile(fileId, u, 'market', listingId), listingId);
+}
+
+router.post('/listings', requirePerm('market.use'), (req, res) => {
+  const u = req.user!;
+  requireSeller(u);
+  const b = parse(listingSchema, req.body);
+  if (get<{ n: number }>("SELECT COUNT(*) AS n FROM market_listings WHERE seller_id = ? AND status = 'active'", u.id)!.n >= MAX_ACTIVE)
+    throw new HttpError(429, `Vous avez déjà ${MAX_ACTIVE} annonces en ligne.`, 'quota');
+  const id = tx(() => {
+    const r = run('INSERT INTO market_listings(seller_id, kind, title, description, category, price) VALUES (?,?,?,?,?,?)', u.id, b.kind, b.title, b.description, b.category, b.price);
+    if (b.photo_file_id) attachPhoto(u, b.photo_file_id, r.id);
+    return r.id;
+  });
+  audit(req, 'market.listing_created', 'market_listing', id, { kind: b.kind });
+  res.status(201).json({ id });
+});
+
+router.patch('/listings/:id', requirePerm('market.use'), (req, res) => {
+  const u = req.user!;
+  const l = load(u, Number(req.params.id));
+  if (l.seller_id !== u.id) throw forbidden('Vous ne pouvez modifier que vos propres annonces');
+  if (l.status === 'removed') throw forbidden('Cette annonce a été retirée par la modération');
+  requireSeller(u);
+  const b = parse(listingSchema.partial(), req.body);
+  tx(() => {
+    const fields = Object.entries(b).filter(([k, v]) => v !== undefined && k !== 'photo_file_id' && k in (req.body ?? {}));
+    if (fields.length) run(`UPDATE market_listings SET ${fields.map(([k]) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...fields.map(([, v]) => v), now(), l.id);
+    if (b.photo_file_id && b.photo_file_id !== l.photo_file_id) attachPhoto(u, b.photo_file_id, l.id);
+  });
+  res.json({ ok: true });
+});
+
+router.post('/listings/:id/status', requirePerm('market.use'), (req, res) => {
+  const u = req.user!;
+  const l = load(u, Number(req.params.id));
+  if (l.seller_id !== u.id) throw forbidden('Vous ne pouvez modifier que vos propres annonces');
+  if (l.status === 'removed') throw forbidden('Cette annonce a été retirée par la modération');
+  const { status } = parse(z.object({ status: z.enum(['active', 'sold', 'archived']) }), req.body);
+  if (status === 'active') requireSeller(u);
+  run('UPDATE market_listings SET status = ?, updated_at = ? WHERE id = ?', status, now(), l.id);
+  res.json({ ok: true });
+});
+
+router.post('/listings/:id/remove', requirePerm('market.manage'), (req, res) => {
+  const { reason } = parse(z.object({ reason: text(5, 300) }), req.body);
+  const l = load(req.user!, Number(req.params.id));
+  run("UPDATE market_listings SET status = 'removed', updated_at = ? WHERE id = ?", now(), l.id);
+  run("UPDATE reports SET status = 'resolved', handled_by = ?, handled_at = ? WHERE entity = 'market_listing' AND entity_id = ? AND status = 'open'", req.user!.id, now(), l.id);
+  audit(req, 'market.listing_removed', 'market_listing', l.id, { reason }, 'warning');
+  notify([l.seller_id], { category: 'community', title: `Annonce retirée : ${l.title}`, body: reason, link: '/marketplace/vendre', dedupeKey: `market-removed:${l.id}` });
+  res.json({ ok: true });
+});
+
+router.post('/listings/:id/contact', requirePerm('market.use'), (req, res) => {
+  const l = load(req.user!, Number(req.params.id));
+  if (l.seller_id === req.user!.id) throw badRequest('C’est votre annonce');
+  res.json({ conversation_id: openDirectConversation(req.user!.id, l.seller_id, { entity: 'market_listing', id: l.id }) });
+});
+
+router.post('/listings/:id/report', requirePerm('market.use'), (req, res) => {
+  const { reason } = parse(z.object({ reason: text(5, 500) }), req.body);
+  const l = load(req.user!, Number(req.params.id));
+  if (l.seller_id === req.user!.id) throw forbidden();
+  const r = run("INSERT OR IGNORE INTO reports(reporter_id, entity, entity_id, reason) VALUES (?, 'market_listing', ?, ?)", req.user!.id, l.id, reason);
+  if (r.changes) {
+    audit(req, 'market.reported', 'market_listing', l.id, null, 'warning');
+    notify(usersWithPermission('market.manage'), { category: 'security', title: 'Annonce signalée', link: `/marketplace/${l.id}`, dedupeKey: `report:market:${l.id}` });
+  }
+  res.json({ ok: true });
+});

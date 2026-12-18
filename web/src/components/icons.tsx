@@ -5,6 +5,7 @@ type P = SVGProps<SVGSVGElement> & { size?: number };
 const mk = (d: React.ReactNode) => ({ size, ...p }: P) => <svg {...base} width={size ?? 18} height={size ?? 18} {...p}>{d}</svg>;
 
 export const I = {
+  shop: mk(<><path d="M5 8h14l1 12H4z" /><path d="M9 8a3 3 0 016 0" /></>),
   reply: mk(<><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 016 6v4" /></>),
   smile: mk(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 007 0" /><path d="M9 9.5h.01M15 9.5h.01" strokeWidth={2.6} /></>),
   checks: mk(<><path d="M2 12.5l4.5 4.5L15 8" /><path d="M10.5 16.5l.5.5L21 8" /></>),

@@ -23,6 +23,7 @@ import { router as copilot } from './modules/copilot.ts';
 import { router as push } from './modules/push.ts';
 import { router as brand, brandAssets } from './modules/brand.ts';
 import { router as map } from './modules/map.ts';
+import { router as market } from './modules/market.ts';
 import { router as idcard } from './modules/id.ts';
 import { router as attendance } from './modules/attendance.ts';
 import { router as progress } from './modules/progress.ts';
@@ -115,6 +116,7 @@ export function createApp() {
   app.use('/api/privacy', privacy);
   app.use('/api/automation', automation);
   app.use('/api/social', social);
+  app.use('/api/market', market);
   app.use('/api/status', status);
   app.use('/api/site', site);
 
