@@ -417,6 +417,7 @@
 | GET | `/api/market/payments` | perm: `market.manage` |  |
 | POST | `/api/market/payments/:id/decide` | perm: `market.manage` |  |
 | GET | `/api/market/listings` | perm: `market.use` |  |
+| GET | `/api/market/sellers/:id` | perm: `market.use` |  |
 | GET | `/api/market/listings/:id` | perm: `market.use` |  |
 | POST | `/api/market/listings` | perm: `market.use` |  |
 | PATCH | `/api/market/listings/:id` | perm: `market.use` |  |
@@ -446,4 +447,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**279 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**280 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

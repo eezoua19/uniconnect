@@ -108,3 +108,63 @@ describe('Marketplace — activation payante et annonces', () => {
     assert.equal((await seller.post(`/api/market/listings/${listingId}/status`, { status: 'active' })).status, 403);
   });
 });
+
+describe('Marketplace — forfaits, liens de paiement et profil vendeur', () => {
+  const cfg = (patch: any = {}) => ({
+    plans: [{ label: 'Mensuel', fee: 2000, days: 30 }, { label: 'Trimestriel', fee: 5000, days: 90 }],
+    payee: 'CERAP', instructions: '', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '' },
+    links: { orange: '', mtn: '', moov: '', wave: 'https://pay.wave.com/m/M_ci_test/c/ci/?amount={montant}' }, ...patch,
+  });
+  const put = (b: any) => admin.req('PUT', '/api/market/config', b);
+  test('plusieurs forfaits et un lien Wave avec le montant', async () => {
+    db.run('UPDATE sessions SET reauth_at = ?', new Date().toISOString());
+    const r = await put(cfg());
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.plans.map((p: any) => [p.id, p.label, p.fee, p.days]), [['p1', 'Mensuel', 2000, 30], ['p2', 'Trimestriel', 5000, 90]]);
+    assert.deepEqual(r.json.operators, ['orange', 'wave']);   // Wave est proposé par son lien seul, sans numéro
+    assert.match(r.json.links.wave, /amount=\{montant\}/);
+    assert.deepEqual((await buyer.get('/api/market/config')).json.plans.length, 2);
+  });
+  test('liens refusés : http, identifiants, adresse IP, texte quelconque', async () => {
+    for (const bad of ['http://pay.wave.com/x', 'https://user:pw@pay.wave.com/x', 'https://192.168.0.1/pay', 'https://localhost/pay', 'pay.wave.com', 'javascript:alert(1)']) {
+      const r = await put(cfg({ links: { orange: '', mtn: '', moov: '', wave: bad } }));
+      assert.equal(r.status, 422, bad); assert.ok(r.json.error.details['links.wave'], bad);
+    }
+  });
+  test('forfaits : prix minimum, noms uniques, quatre au plus', async () => {
+    const plan = (label: string, fee: number) => ({ label, fee, days: 30 });
+    assert.equal((await put(cfg({ plans: [plan('A', 50)] }))).status, 422);
+    assert.equal((await put(cfg({ plans: [plan('A', 1000), plan('a', 2000)] }))).status, 422);
+    assert.equal((await put(cfg({ plans: ['A', 'B', 'C', 'D', 'E'].map((l) => plan(l, 1000)) }))).status, 422);
+    assert.equal((await put(cfg({ plans: [] }))).status, 200);   // aucun forfait : paiement désactivé
+    assert.equal((await buyer.get('/api/market/config')).json.configured, false);
+    assert.equal((await put(cfg())).status, 200);
+  });
+  test('le paiement suit le forfait choisi, et refuse un moyen non proposé', async () => {
+    const t = await as(w, 'stu3');
+    const base = { phone: '0700000003', reference: 'FORF-0001' };
+    assert.equal((await t.post('/api/market/payments', { ...base, operator: 'orange' })).status, 400);   // plusieurs forfaits : il faut choisir
+    assert.equal((await t.post('/api/market/payments', { ...base, operator: 'orange', plan: 'p9' })).status, 400);
+    assert.equal((await t.post('/api/market/payments', { ...base, operator: 'mtn', plan: 'p2' })).status, 400);   // MTN non proposé
+    const r = await t.post('/api/market/payments', { ...base, operator: 'wave', plan: 'p2' });
+    assert.equal(r.status, 201);
+    const row = db.all('SELECT amount, duration_days FROM market_payments WHERE id = ?', r.json.id)[0];
+    assert.deepEqual([row.amount, row.duration_days], [5000, 90]);
+    assert.equal((await admin.post('/api/market/payments/' + r.json.id + '/decide', { action: 'approve' })).status, 200);
+    const l = await t.post('/api/market/listings', { kind: 'service', title: 'Cours d’anglais', description: 'Soutien en anglais, niveau licence.', category: 'Cours particuliers', price: '' });
+    assert.equal(l.status, 201);
+  });
+  test('profil vendeur : annonces visibles, rien de personnel, masqué si le vendeur n’est plus actif', async () => {
+    const t = await as(w, 'stu3');
+    const me = (await t.get('/api/market/sellers/' + w.ids.stu3)).json;
+    assert.equal(me.mine, true); assert.equal(me.listings.length, 1);
+    const seen = (await buyer.get('/api/market/sellers/' + w.ids.stu3)).json;
+    assert.equal(seen.first_name, 'Stu3'); assert.equal(seen.listings[0].title, 'Cours d’anglais');
+    for (const k of ['email', 'phone', 'matricule', 'password_hash']) assert.equal(k in seen, false, k);
+    assert.ok(seen.member_since);
+    db.run("UPDATE market_payments SET status = 'revoked' WHERE user_id = ?", w.ids.stu3);
+    assert.equal((await buyer.get('/api/market/sellers/' + w.ids.stu3)).status, 404);
+    assert.equal((await admin.get('/api/market/sellers/' + w.ids.stu3)).status, 200);   // la modération voit toujours
+    assert.equal((await buyer.get('/api/market/sellers/999999')).status, 404);
+  });
+});

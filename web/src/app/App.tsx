@@ -47,6 +47,7 @@ const MarketPage = L(() => import('../modules/market/Market'), 'MarketPage');
 const SellPage = L(() => import('../modules/market/Market'), 'SellPage');
 const ListingPage = L(() => import('../modules/market/Market'), 'ListingPage');
 const MarketAdminPage = L(() => import('../modules/market/Market'), 'MarketAdminPage');
+const SellerPage = L(() => import('../modules/market/Market'), 'SellerPage');
 const ClubsPage = L(() => import('../modules/community/Community'), 'ClubsPage');
 const ClubPage = L(() => import('../modules/community/Community'), 'ClubPage');
 const HelpPage = L(() => import('../modules/community/Community'), 'HelpPage');
@@ -149,6 +150,7 @@ export function App() {
         <Route path="marketplace" element={<Guard perm="market.use"><MarketPage /></Guard>} />
         <Route path="marketplace/vendre" element={<Guard perm="market.use"><SellPage /></Guard>} />
         <Route path="marketplace/admin" element={<Guard perm="market.manage"><MarketAdminPage /></Guard>} />
+        <Route path="marketplace/vendeur/:id" element={<Guard perm="market.use"><SellerPage /></Guard>} />
         <Route path="marketplace/:id" element={<Guard perm="market.use"><ListingPage /></Guard>} />
         <Route path="communaute/fil" element={<Guard perm="social.use"><FeedPage /></Guard>} />
         <Route path="communaute" element={<Guard perm="social.use"><PeoplePage /></Guard>} />

@@ -345,3 +345,8 @@ html[data-motion="reduce"] .call-avatar.pulse { animation: none; }
 .market-photo img { width: 100%; height: 100%; object-fit: cover; }
 .market-hero { width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--radius-lg); }
 .market-steps { display: grid; gap: 6px; padding-left: 20px; margin: 0; }
+
+.market-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.market-plan { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: inherit; cursor: pointer; font: inherit; min-height: 44px; }
+.market-plan.on { border-color: var(--accent-600); background: var(--paper-50); }
+.market-plan:focus-visible { outline: 3px solid var(--accent-600); outline-offset: 2px; }

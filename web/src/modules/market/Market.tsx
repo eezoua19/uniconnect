@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fileUrl, fmtDate, fmtDateTime, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
+import { Avatar, Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 import { useSensitive } from '../admin/Admin';
 
@@ -31,7 +31,7 @@ function Frame({ children, actions }: { children: React.ReactNode; actions?: Rea
   );
 }
 
-function ListingCard({ l, children }: { l: any; children?: React.ReactNode }) {
+function ListingCard({ l, children, showSeller = true }: { l: any; children?: React.ReactNode; showSeller?: boolean }) {
   return (
     <article className="card market-card">
       <Link to={`/marketplace/${l.id}`} className="market-photo" aria-label={l.title}>
@@ -40,7 +40,7 @@ function ListingCard({ l, children }: { l: any; children?: React.ReactNode }) {
       <div className="row wrap" style={{ ['--gap' as any]: '6px' }}><Badge kind="accent">{KIND[l.kind]}</Badge><Badge>{l.category}</Badge></div>
       <h3><Link to={`/marketplace/${l.id}`}>{l.title}</Link></h3>
       <strong>{money(l.price)}</strong>
-      <span className="small muted">{l.first_name} {l.last_name}</span>
+      {showSeller && <span className="small"><Link to={`/marketplace/vendeur/${l.seller_id}`}>{l.first_name} {l.last_name}</Link></span>}
       {children}
     </article>
   );
@@ -65,7 +65,7 @@ export function MarketPage() {
 }
 
 export function SellPage() {
-  const cfg = useConfig(); const qc = useQueryClient(); const toast = useToast();
+  const auth = useAuth(); const cfg = useConfig(); const qc = useQueryClient(); const toast = useToast();
   const [editing, setEditing] = useState<any | 'new' | null>(null);
   const mine = useQuery({ queryKey: ['market', 'mine'], queryFn: () => api.get('/market/listings?mine=1') });
   const setStatus = useMutation({
@@ -75,10 +75,12 @@ export function SellPage() {
   if (cfg.isLoading) return <Frame><ListSkeleton /></Frame>;
   if (cfg.error) return <Frame><ErrorBox error={cfg.error} /></Frame>;
   const c = cfg.data, me = c.me, active = me.status === 'active';
+  const myId = auth.me?.user.id;
   if (!c.can_sell) return <Frame><div className="alert">La vente est réservée aux comptes étudiants. Vous pouvez consulter les annonces.</div></Frame>;
   return (
     <Frame actions={active && <Button variant="primary" onClick={() => setEditing('new')}><I.plus /> Nouvelle annonce</Button>}>
-      {active && <div className="alert success">Compte vendeur activé{me.expires_at ? ` jusqu’au ${fmtDate(me.expires_at)}` : ''}.{me.pending ? ' Un renouvellement est en cours de vérification.' : ''}</div>}
+      {active && myId && <div className="row wrap"><Link to={`/marketplace/vendeur/${myId}`} className="btn btn-secondary"><I.users size={16} /> Voir mon profil Marketplace</Link></div>}
+      {active && <div className="alert success">Abonnement vendeur actif{me.expires_at ? ` jusqu’au ${fmtDate(me.expires_at)}` : ''}.{me.pending ? ' Un renouvellement est en cours de vérification.' : ''}</div>}
       {me.status === 'pending' && <div className="alert warning">Votre paiement est en cours de vérification par l’administration.</div>}
       {me.status === 'rejected' && <div className="alert error">Paiement non validé{me.note ? ` : ${me.note}` : ''}. Vérifiez la référence et recommencez.</div>}
       {me.status === 'revoked' && <div className="alert error">Compte vendeur désactivé{me.note ? ` : ${me.note}` : ''}.</div>}
@@ -101,34 +103,66 @@ export function SellPage() {
   );
 }
 
+/** Lien de paiement d'un opérateur, avec le montant du forfait. Seules les adresses https:// sont suivies. */
+function payLink(template: string | undefined, fee: number) {
+  if (!template) return null;
+  try { const u = new URL(template.replaceAll('{montant}', String(fee))); return u.protocol === 'https:' ? u : null; } catch { return null; }
+}
+
 function PaymentCard({ c, renew }: { c: any; renew: boolean }) {
   const qc = useQueryClient(); const toast = useToast();
-  const offered = Object.keys(OPERATORS).filter((o) => c.numbers[o]);
-  const [f, setF] = useState({ operator: offered[0] ?? 'orange', phone: '', reference: '' });
+  const ops: string[] = c.operators;
+  const [planId, setPlanId] = useState<string>(c.plans[0]?.id);
+  const [operator, setOperator] = useState<string>(ops[0] ?? 'orange');
+  const [f, setF] = useState({ phone: '', reference: '' });
   const [err, setErr] = useState<Record<string, string>>({});
+  const plan = c.plans.find((p: any) => p.id === planId) ?? c.plans[0];
+  const link = payLink(c.links[operator], plan?.fee ?? 0);
+  const number: string = c.numbers[operator];
   const send = useMutation({
-    mutationFn: () => api.post('/market/payments', f),
+    mutationFn: () => api.post('/market/payments', { ...f, operator, plan: plan.id }),
     onSuccess: () => { toast('Paiement déclaré : l’administration va le vérifier', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); },
     onError: (e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); },
   });
-  if (!c.configured) return <div className="alert warning">L’activation des comptes vendeurs n’est pas encore ouverte : l’administration n’a pas renseigné les frais et les numéros de paiement.</div>;
+  if (!c.configured) return <div className="alert warning">L’abonnement vendeur n’est pas encore ouvert : l’administration n’a pas renseigné les forfaits et les moyens de paiement.</div>;
+  const duration = (d: number) => (d > 0 ? `${d} jours` : 'une seule fois');
   return (
     <section className="card stack">
-      <h2>{renew ? 'Renouveler mon activation' : 'Activer mon compte vendeur'}</h2>
-      <p>Frais : <strong>{money(c.fee)}</strong>{c.duration_days ? ` pour ${c.duration_days} jours` : ' (une seule fois)'}.</p>
-      <ol className="market-steps">
-        <li>Envoyez {money(c.fee)} par mobile money sur l’un de ces numéros{c.payee ? ` (bénéficiaire : ${c.payee})` : ''} :
-          <ul>{offered.map((o) => <li key={o}>{OPERATORS[o]} : <strong>{c.numbers[o]}</strong></li>)}</ul></li>
-        <li>Recopiez ci-dessous la référence de la transaction reçue par SMS ou dans l’application.</li>
-        <li>L’administration vérifie la réception, puis active votre compte.</li>
-      </ol>
-      {c.instructions && <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}><strong>Consignes de l’administration</strong>{c.instructions.split('\n').filter(Boolean).map((l: string, i: number) => <p key={i} className="small" style={{ margin: 0 }}>{l}</p>)}</div>}
-      <div className="grid cols-3" style={{ ['--gap' as any]: '12px' }}>
-        <Field label="Moyen de paiement">{(id) => <select id={id} className="select" value={f.operator} onChange={(e) => setF({ ...f, operator: e.target.value })}>{offered.map((o) => <option key={o} value={o}>{OPERATORS[o]}</option>)}</select>}</Field>
+      <h2>{renew ? 'Renouveler mon abonnement vendeur' : 'S’abonner pour vendre'}</h2>
+      <p className="muted">Un abonnement vous permet de publier vos articles et services, et d’avoir votre profil Marketplace visible des autres étudiants.</p>
+      {c.plans.length > 1 && (
+        <div className="market-plans" role="radiogroup" aria-label="Forfait">
+          {c.plans.map((p: any) => (
+            <button key={p.id} type="button" role="radio" aria-checked={p.id === plan.id} className={`market-plan${p.id === plan.id ? ' on' : ''}`} onClick={() => setPlanId(p.id)}>
+              <strong>{p.label}</strong><span>{money(p.fee)}</span><span className="small muted">{duration(p.days)}</span>
+            </button>))}
+        </div>)}
+      {c.plans.length === 1 && <p><strong>{plan.label}</strong> : {money(plan.fee)}, {duration(plan.days)}.</p>}
+
+      <h3>1. Payer {money(plan.fee)}</h3>
+      <div className="segmented" role="group" aria-label="Moyen de paiement" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
+        {ops.map((o) => <button key={o} type="button" aria-pressed={operator === o} onClick={() => setOperator(o)}>{OPERATORS[o]}</button>)}
+      </div>
+      <div className="panel-tinted stack" style={{ ['--gap' as any]: '8px' }}>
+        {link && <div className="row wrap">
+          <a className="btn btn-primary" href={link.href} target="_blank" rel="noopener noreferrer">Payer {money(plan.fee)} avec {OPERATORS[operator]}</a>
+          <span className="small muted">Page de paiement : {link.hostname}. Vous reviendrez ici ensuite pour saisir la référence.</span>
+        </div>}
+        {number && <div className="row wrap">
+          <span>{link ? 'Ou envoyez' : 'Envoyez'} {money(plan.fee)} sur le numéro {OPERATORS[operator]} : <strong>{number}</strong>{c.payee ? ` (${c.payee})` : ''}</span>
+          <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(number).then(() => toast('Numéro copié', 'success'), () => {})}>Copier le numéro</Button>
+        </div>}
+        {!link && !number && <span className="small">Ce moyen de paiement n’est pas disponible.</span>}
+      </div>
+
+      <h3>2. Envoyer la référence</h3>
+      <p className="small muted">Après le paiement, vous recevez un SMS ou une notification avec une référence de transaction. Recopiez-la ici.</p>
+      <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
         <TextField label="Numéro qui a payé" inputMode="tel" placeholder="07 00 00 00 00" value={f.phone} error={err.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         <TextField label="Référence de la transaction" value={f.reference} error={err.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
       </div>
-      <p className="small muted">Une fausse référence peut entraîner le blocage du compte.</p>
+      {c.instructions && <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}><strong>Consignes de l’administration</strong>{c.instructions.split('\n').filter(Boolean).map((l: string, i: number) => <p key={i} className="small" style={{ margin: 0 }}>{l}</p>)}</div>}
+      <p className="small muted">L’administration vérifie la réception puis active votre abonnement. Une fausse référence peut entraîner le blocage du compte.</p>
       <div><Button variant="primary" loading={send.isPending} disabled={!f.phone || f.reference.trim().length < 5} onClick={() => { setErr({}); send.mutate(); }}>J’ai payé, envoyer la référence</Button></div>
     </section>
   );
@@ -184,7 +218,7 @@ export function ListingPage() {
         {l.photo_file_id && <img className="market-hero" src={fileUrl(l.photo_file_id, true)} alt={l.title} />}
         <h2>{money(l.price)}</h2>
         <p style={{ whiteSpace: 'pre-wrap' }}>{l.description}</p>
-        <p className="small muted">Proposé par <Link to={`/communaute/profil/${l.seller_id}`}>{l.first_name} {l.last_name}</Link></p>
+        <p className="small muted">Proposé par <Link to={`/marketplace/vendeur/${l.seller_id}`}>{l.first_name} {l.last_name}</Link> · <Link to={`/marketplace/vendeur/${l.seller_id}`}>voir son profil Marketplace</Link></p>
         {l.status !== 'active' && <Badge kind="warning">{l.status === 'sold' ? 'Vendu' : 'Hors ligne'}</Badge>}
         <div className="row wrap">
           {!l.mine && <Button variant="primary" loading={contact.isPending} onClick={() => contact.mutate()}>Écrire au vendeur</Button>}
@@ -234,39 +268,86 @@ export function MarketAdminPage() {
 }
 
 const PREFIXES: Record<string, string> = { orange: '07, 08 ou 09', mtn: '04, 05 ou 06', moov: '01, 02 ou 03', wave: 'tout numéro mobile' };
+type PlanRow = { label: string; fee: string; days: string };
 
 function Settings({ c }: { c: any }) {
   const qc = useQueryClient(); const toast = useToast(); const sensitive = useSensitive();
-  const [f, setF] = useState({ fee: String(c.fee || ''), duration_days: String(c.duration_days), payee: c.payee, instructions: c.instructions === c.default_instructions ? '' : c.instructions, numbers: { ...c.numbers } as Record<string, string> });
+  const [plans, setPlans] = useState<PlanRow[]>(c.plans.map((p: any) => ({ label: p.label, fee: String(p.fee), days: String(p.days) })));
+  const [f, setF] = useState({ payee: c.payee, instructions: c.instructions === c.default_instructions ? '' : c.instructions, numbers: { ...c.numbers } as Record<string, string>, links: { ...c.links } as Record<string, string> });
   const [err, setErr] = useState<Record<string, string>>({});
+  const setPlan = (i: number, patch: Partial<PlanRow>) => setPlans(plans.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const save = () => {
     setErr({});
-    sensitive.run(() => api.put('/market/config', { ...f, fee: f.fee || 0 }), () => { toast('Réglages enregistrés', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); })
+    sensitive.run(() => api.put('/market/config', { ...f, plans: plans.map((p) => ({ label: p.label, fee: p.fee, days: p.days || 0 })) }), () => { toast('Réglages enregistrés', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); })
       .catch((e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); });
   };
-  const offered = Object.keys(OPERATORS).filter((o) => f.numbers[o]?.trim());
+  const offered = Object.keys(OPERATORS).filter((o) => f.numbers[o]?.trim() || f.links[o]?.trim());
   return (
     <details className="card" open={!c.configured}>
-      <summary><strong>Frais, numéros de paiement et consignes</strong>{!c.configured && <> <Badge kind="warning">À renseigner</Badge></>}</summary>
+      <summary><strong>Abonnement : prix, moyens de paiement et consignes</strong>{!c.configured && <> <Badge kind="warning">À renseigner</Badge></>}</summary>
       <div className="stack" style={{ marginTop: 14 }}>
-        <p className="small muted">Ces informations sont montrées telles quelles aux étudiants. Vérifiez chaque numéro : c’est là que les étudiants envoient l’argent. Toute modification est enregistrée dans le journal, avec votre nom, et les autres responsables sont prévenus.{c.last_change ? ` Dernière modification : ${c.last_change.updated_by_name || 'inconnu'}, le ${fmtDateTime(c.last_change.updated_at)}.` : ''}</p>
-        <div className="grid cols-3" style={{ ['--gap' as any]: '12px' }}>
-          <TextField label="Frais d’activation (FCFA)" type="number" min={0} step={100} value={f.fee} error={err.fee} hint="0 : le paiement est désactivé" onChange={(e) => setF({ ...f, fee: e.target.value })} />
-          <TextField label="Durée de validité (jours)" type="number" min={0} value={f.duration_days} error={err.duration_days} hint="0 : sans expiration" onChange={(e) => setF({ ...f, duration_days: e.target.value })} />
-          <TextField label="Nom du bénéficiaire" value={f.payee} error={err.payee} hint="Tel qu’il apparaît dans l’application mobile money" onChange={(e) => setF({ ...f, payee: e.target.value })} />
-        </div>
+        <p className="small muted">Ces informations sont montrées telles quelles aux étudiants. Vérifiez chaque numéro et chaque lien : c’est là que les étudiants envoient l’argent. Toute modification est enregistrée dans le journal avec votre nom, et les autres responsables sont prévenus.{c.last_change ? ` Dernière modification : ${c.last_change.updated_by_name || 'inconnu'}, le ${fmtDateTime(c.last_change.updated_at)}.` : ''}</p>
+
+        <h3>Forfaits d’abonnement</h3>
+        {err.plans && <div className="alert error" role="alert">{err.plans}</div>}
+        {plans.length === 0 && <p className="small muted">Aucun forfait : le paiement est désactivé et personne ne peut s’abonner.</p>}
+        {plans.map((p, i) => (
+          <div key={i} className="grid cols-3" style={{ ['--gap' as any]: '12px', alignItems: 'end' }}>
+            <TextField label={`Nom du forfait ${i + 1}`} placeholder="Ex. Mensuel" value={p.label} error={err[`plans.${i}.label`]} onChange={(e) => setPlan(i, { label: e.target.value })} />
+            <TextField label={`Prix du forfait ${i + 1} (FCFA)`} type="number" min={100} step={100} value={p.fee} error={err[`plans.${i}.fee`]} onChange={(e) => setPlan(i, { fee: e.target.value })} />
+            <div className="row" style={{ alignItems: 'end' }}>
+              <div className="grow"><TextField label={`Durée du forfait ${i + 1} (jours)`} type="number" min={0} hint="0 : sans expiration" value={p.days} error={err[`plans.${i}.days`]} onChange={(e) => setPlan(i, { days: e.target.value })} /></div>
+              <Button variant="ghost" aria-label={`Supprimer le forfait ${i + 1}`} onClick={() => setPlans(plans.filter((_, j) => j !== i))}><I.trash size={16} /></Button>
+            </div>
+          </div>))}
+        {plans.length < 4 && <div><Button variant="secondary" onClick={() => setPlans([...plans, { label: '', fee: '', days: '30' }])}><I.plus /> Ajouter un forfait</Button></div>}
+
+        <h3>Moyens de paiement</h3>
+        <TextField label="Nom du bénéficiaire" value={f.payee} error={err.payee} hint="Tel qu’il apparaît dans l’application mobile money" onChange={(e) => setF({ ...f, payee: e.target.value })} />
+        <p className="small muted">Pour chaque moyen, renseignez un numéro, un lien de paiement, ou les deux. Avec un lien, le bouton « Payer » envoie l’étudiant directement sur la page de paiement. Écrivez <code>{'{montant}'}</code> dans le lien pour y mettre automatiquement le prix du forfait (ex. <code>https://pay.wave.com/m/…/?amount={'{montant}'}</code>). Laissez vide un moyen que vous ne proposez pas.</p>
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
-          {Object.entries(OPERATORS).map(([k, label]) => <TextField key={k} label={`Numéro ${label}`} inputMode="tel" placeholder="Laisser vide : non proposé" hint={`Préfixe : ${PREFIXES[k]}`} value={f.numbers[k] ?? ''} error={err[`numbers.${k}`]} onChange={(e) => setF({ ...f, numbers: { ...f.numbers, [k]: e.target.value } })} />)}
+          {Object.entries(OPERATORS).map(([k, label]) => (
+            <div key={k} className="card stack" style={{ ['--gap' as any]: '8px' }}>
+              <strong>{label}</strong>
+              <TextField label={`Numéro ${label}`} inputMode="tel" hint={`Préfixe : ${PREFIXES[k]}`} value={f.numbers[k] ?? ''} error={err[`numbers.${k}`]} onChange={(e) => setF({ ...f, numbers: { ...f.numbers, [k]: e.target.value } })} />
+              <TextField label={`Lien de paiement ${label}`} type="url" placeholder="https://…" value={f.links[k] ?? ''} error={err[`links.${k}`]} onChange={(e) => setF({ ...f, links: { ...f.links, [k]: e.target.value } })} />
+            </div>))}
         </div>
+
         <Field label="Consignes pour les étudiants" hint="Une consigne par ligne. Laissez vide pour utiliser le texte par défaut." error={err.instructions}>{(id) => <textarea id={id} className="textarea" rows={4} maxLength={800} placeholder={c.default_instructions} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
         <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}>
           <strong>Aperçu côté étudiant</strong>
-          <span className="small">{Number(f.fee) > 0 ? `${Number(f.fee).toLocaleString('fr-FR')} FCFA` : 'Paiement désactivé'}{Number(f.duration_days) > 0 ? ` pour ${f.duration_days} jours` : Number(f.fee) > 0 ? ' (une seule fois)' : ''}{f.payee ? ` · bénéficiaire : ${f.payee}` : ''}</span>
-          <span className="small">{offered.length ? offered.map((o) => `${OPERATORS[o]} ${f.numbers[o]}`).join(' · ') : 'Aucun moyen de paiement proposé'}</span>
+          <span className="small">{plans.length ? plans.map((p) => `${p.label || 'Forfait'} : ${Number(p.fee) > 0 ? Number(p.fee).toLocaleString('fr-FR') + ' FCFA' : '?'}${Number(p.days) > 0 ? `, ${p.days} jours` : ', une seule fois'}`).join(' · ') : 'Abonnement désactivé'}{f.payee ? ` · bénéficiaire : ${f.payee}` : ''}</span>
+          <span className="small">{offered.length ? offered.map((o) => `${OPERATORS[o]}${f.links[o]?.trim() ? ' (bouton Payer)' : ''}${f.numbers[o]?.trim() ? ` ${f.numbers[o]}` : ''}`).join(' · ') : 'Aucun moyen de paiement proposé'}</span>
         </div>
         <div><Button variant="primary" onClick={save}>Enregistrer</Button></div>
       </div>
       {sensitive.modal}
     </details>
+  );
+}
+
+/** Profil Marketplace d'un vendeur : ses informations publiques et ses annonces. */
+export function SellerPage() {
+  const { id } = useParams(); const nav = useNavigate(); const toast = useToast();
+  const q = useQuery({ queryKey: ['market', 'seller', id], queryFn: () => api.get(`/market/sellers/${id}`), retry: false });
+  const write = useMutation({ mutationFn: () => api.post('/chat/conversations', { kind: 'direct', user_id: Number(id) }), onSuccess: (r: any) => nav(`/chat/${r.id}`), onError: (e) => toast(errMsg(e), 'error') });
+  if (q.isLoading) return <ListSkeleton />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const s = q.data;
+  const cohort = [s.level_code, s.program_code].filter(Boolean).join(' ');
+  return (
+    <div className="stack" style={{ ['--gap' as any]: '20px' }}>
+      <PageHead eyebrow="Marketplace" title={`${s.first_name} ${s.last_name}`}
+        subtitle={[cohort, s.member_since ? `vendeur depuis le ${fmtDate(s.member_since)}` : null].filter(Boolean).join(' · ')}
+        actions={<><Link to="/marketplace" className="btn btn-secondary">Toutes les annonces</Link>{!s.mine && <Button variant="primary" loading={write.isPending} onClick={() => write.mutate()}>Écrire au vendeur</Button>}{s.mine && <Link to="/marketplace/vendre" className="btn btn-primary">Gérer mes annonces</Link>}</>} />
+      <div className="row wrap" style={{ ['--gap' as any]: '10px' }}>
+        <Avatar first={s.first_name} last={s.last_name} size="lg" fileId={s.avatar_file_id} />
+        <Badge kind={s.active ? 'success' : 'warning'}>{s.active ? 'Abonnement actif' : 'Abonnement inactif'}</Badge>
+        <span className="small muted">{s.listings.filter((l: any) => l.status === 'active').length} annonce(s) en ligne</span>
+      </div>
+      {!s.active && <div className="alert warning">{s.mine ? 'Votre abonnement n’est pas actif : vos annonces ne sont pas visibles des autres étudiants.' : 'Cet abonnement n’est pas actif : ce profil n’est visible que de la modération.'}</div>}
+      {s.listings.length === 0 ? <Empty title="Aucune annonce pour le moment" icon={<I.shop size={36} />} /> : <div className="market-grid">{s.listings.map((l: any) => <ListingCard key={l.id} l={l} showSeller={false}>{l.status === 'sold' && <Badge kind="success">Vendu</Badge>}{l.status === 'removed' && <Badge kind="danger">Retirée</Badge>}</ListingCard>)}</div>}
+    </div>
   );
 }

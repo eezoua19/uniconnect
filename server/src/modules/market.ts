@@ -28,14 +28,27 @@ export const DEFAULT_INSTRUCTIONS = [
 
 const setting = (key: string, fallback = '') => get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? fallback;
 
-function config() {
-  const numbers = Object.fromEntries(OPERATORS.map((o) => [o, setting(`market.number.${o}`)]));
+export type Plan = { id: string; label: string; fee: number; days: number };
+
+/** Forfaits d'abonnement (au plus 4). Sans forfait enregistré, l'ancien réglage « frais + durée » devient un forfait unique. */
+function plans(): Plan[] {
+  const raw = setting('market.plans');
+  if (raw) { try { const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; } }
   const fee = Number(setting('market.fee', '0')) || 0;
+  return fee > 0 ? [{ id: 'p1', label: 'Abonnement', fee, days: Number(setting('market.duration_days', '30')) || 0 }] : [];
+}
+
+function config() {
+  const numbers = Object.fromEntries(OPERATORS.map((o) => [o, setting(`market.number.${o}`)])) as Record<(typeof OPERATORS)[number], string>;
+  const links = Object.fromEntries(OPERATORS.map((o) => [o, setting(`market.link.${o}`)])) as Record<(typeof OPERATORS)[number], string>;
+  const list = plans();
+  const operators = OPERATORS.filter((o) => numbers[o] || links[o]);
   return {
-    fee, duration_days: Number(setting('market.duration_days', '30')) || 0, payee: setting('market.payee'), numbers,
+    plans: list, fee: list[0]?.fee ?? 0, duration_days: list[0]?.days ?? 0,   // fee / duration_days : premier forfait, pour compatibilité
+    payee: setting('market.payee'), numbers, links, operators,
     instructions: setting('market.instructions') || DEFAULT_INSTRUCTIONS,
     default_instructions: DEFAULT_INSTRUCTIONS,
-    configured: fee > 0 && Object.values(numbers).some(Boolean),
+    configured: list.length > 0 && operators.length > 0,
   };
 }
 
@@ -70,38 +83,61 @@ const phone = z.string().trim().transform(cleanPhone).refine((v) => /^0[1-9]\d{8
 const optNumber = z.string().trim().transform(cleanPhone);
 const mask = (n: string) => (n ? `••••••${n.slice(-2)}` : '');
 
+// Lien de paiement d'un opérateur (ex. lien marchand Wave). « {montant} » sera remplacé par le prix du forfait choisi.
+const optLink = z.string().trim().max(300).superRefine((v, ctx) => {
+  if (!v) return;
+  let u: URL;
+  try { u = new URL(v.replaceAll('{montant}', '1000')); } catch { ctx.addIssue({ code: 'custom', message: 'Lien invalide : adresse complète attendue (https://…)' }); return; }
+  if (u.protocol !== 'https:') ctx.addIssue({ code: 'custom', message: 'Le lien de paiement doit commencer par https://' });
+  else if (u.username || u.password) ctx.addIssue({ code: 'custom', message: 'Lien refusé : il ne doit contenir ni identifiant ni mot de passe' });
+  else if (!u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname) || u.hostname === 'localhost') ctx.addIssue({ code: 'custom', message: 'Lien refusé : utilisez l’adresse officielle du service de paiement' });
+});
+const planSchema = z.object({
+  label: z.string().trim().min(1, 'Donnez un nom au forfait').max(30),
+  fee: z.coerce.number().int().min(100, 'Prix minimum : 100 FCFA').max(1_000_000),
+  days: z.coerce.number().int().min(0).max(3650),
+});
+
 router.put('/config', requirePerm('market.manage'), requireRecentReauth, (req, res) => {
   const b = parse(z.object({
-    fee: z.coerce.number().int().min(0).max(1_000_000),
-    duration_days: z.coerce.number().int().min(0).max(3650),
+    plans: z.array(planSchema).max(4, 'Quatre forfaits au plus').optional(),
+    fee: z.coerce.number().int().min(0).max(1_000_000).optional(),             // ancien format : un seul forfait
+    duration_days: z.coerce.number().int().min(0).max(3650).optional(),
     payee: z.string().trim().max(80),
     instructions: z.string().trim().max(800).optional().default(''),
     numbers: z.object({ orange: optNumber, mtn: optNumber, moov: optNumber, wave: optNumber }),
+    links: z.object({ orange: optLink, mtn: optLink, moov: optLink, wave: optLink }).optional().default({ orange: '', mtn: '', moov: '', wave: '' }),
   }).superRefine((v, ctx) => {
     for (const o of OPERATORS) {
       const n = v.numbers[o];
       if (n && !/^0[1-9]\d{8}$/.test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: 'Numéro à 10 chiffres attendu (ex. 07 00 00 00 00)' });
       else if (n && !PREFIX[o].test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: `Ce numéro ne correspond pas à ${o === 'mtn' ? 'MTN' : o[0].toUpperCase() + o.slice(1)} (préfixes ivoiriens)` });
     }
-    if (v.fee > 0 && !OPERATORS.some((o) => v.numbers[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseignez au moins un numéro de paiement' });
-    if (v.fee > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indiquez le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
+    const list = v.plans ?? ((v.fee ?? 0) > 0 ? [{ label: 'Abonnement', fee: v.fee!, days: v.duration_days ?? 30 }] : []);
+    if (list.length > 0 && !OPERATORS.some((o) => v.numbers[o] || v.links[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseignez au moins un numéro ou un lien de paiement' });
+    if (list.length > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indiquez le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
+    if (new Set(list.map((p) => p.label.toLowerCase())).size !== list.length) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Deux forfaits ne peuvent pas porter le même nom' });
   }), req.body);
+  const newPlans: Plan[] = (b.plans ?? ((b.fee ?? 0) > 0 ? [{ label: 'Abonnement', fee: b.fee!, days: b.duration_days ?? 30 }] : [])).map((p, i) => ({ id: `p${i + 1}`, label: p.label, fee: p.fee, days: p.days }));
   const before = config();
-  const values: Record<string, string> = { 'market.fee': String(b.fee), 'market.duration_days': String(b.duration_days), 'market.payee': b.payee, 'market.instructions': b.instructions };
-  for (const o of OPERATORS) values[`market.number.${o}`] = b.numbers[o];
+  const values: Record<string, string> = { 'market.plans': JSON.stringify(newPlans), 'market.fee': String(newPlans[0]?.fee ?? 0), 'market.duration_days': String(newPlans[0]?.days ?? 0), 'market.payee': b.payee, 'market.instructions': b.instructions };
+  for (const o of OPERATORS) { values[`market.number.${o}`] = b.numbers[o]; values[`market.link.${o}`] = b.links[o]; }
   tx(() => {
     for (const [key, value] of Object.entries(values)) run('INSERT INTO settings(key, value, updated_by, updated_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at', key, value, req.user!.id, now());
   });
-  // Traçabilité : ce que les étudiants paient et où va l'argent. Les numéros sont masqués dans le journal ; les autres responsables sont prévenus.
+  // Traçabilité : ce que les étudiants paient et où va l'argent. Numéros masqués dans le journal ; les autres responsables sont prévenus.
+  const host = (l: string) => { try { return new URL(l.replaceAll('{montant}', '1')).hostname; } catch { return ''; } };
   const changed = [
-    b.fee !== before.fee && 'frais', b.duration_days !== before.duration_days && 'durée', b.payee !== before.payee && 'bénéficiaire',
+    JSON.stringify(newPlans) !== JSON.stringify(before.plans) && 'forfaits', b.payee !== before.payee && 'bénéficiaire',
     ...OPERATORS.filter((o) => b.numbers[o] !== before.numbers[o]).map((o) => `numéro ${o}`),
+    ...OPERATORS.filter((o) => b.links[o] !== before.links[o]).map((o) => `lien ${o}`),
     b.instructions && b.instructions !== before.instructions && 'consignes',
   ].filter(Boolean) as string[];
   if (changed.length) {
     audit(req, 'market.config_changed', 'settings', null, {
-      changed, fee: { from: before.fee, to: b.fee },
+      changed, plans: newPlans.map((p) => `${p.label} : ${p.fee} FCFA / ${p.days} j`),
       numbers: Object.fromEntries(OPERATORS.filter((o) => b.numbers[o] !== before.numbers[o]).map((o) => [o, { from: mask(before.numbers[o]), to: mask(b.numbers[o]) }])),
+      links: Object.fromEntries(OPERATORS.filter((o) => b.links[o] !== before.links[o]).map((o) => [o, { from: host(before.links[o]), to: host(b.links[o]) }])),
     }, 'warning');
     notify(usersWithPermission('market.manage').filter((id) => id !== req.user!.id), {
       category: 'security', title: 'Réglages de paiement de la Marketplace modifiés',
@@ -118,15 +154,17 @@ router.post('/payments', requirePerm('market.use'), (req, res) => {
   const c = config();
   if (!c.configured) throw new HttpError(409, 'Le paiement n’est pas encore configuré par l’administration.', 'not_configured');
   const b = parse(z.object({
-    operator: z.enum(OPERATORS), phone,
+    operator: z.enum(OPERATORS), phone, plan: z.string().max(10).optional(),
     reference: z.string().trim().toUpperCase().min(5).max(40).regex(/^[A-Z0-9._-]+$/, 'Référence : lettres, chiffres, points et tirets'),
   }), req.body);
-  if (!c.numbers[b.operator]) throw badRequest('Ce moyen de paiement n’est pas proposé');
+  if (!c.operators.includes(b.operator)) throw badRequest('Ce moyen de paiement n’est pas proposé');
+  const plan = b.plan ? c.plans.find((p) => p.id === b.plan) : c.plans.length === 1 ? c.plans[0] : undefined;
+  if (!plan) throw badRequest('Choisissez un forfait');
   if (get("SELECT 1 FROM market_payments WHERE user_id = ? AND status = 'pending'", u.id)) throw conflict('Un paiement est déjà en cours de vérification');
   if (get("SELECT 1 FROM market_payments WHERE operator = ? AND reference = ? AND status != 'rejected'", b.operator, b.reference)) throw conflict('Cette référence a déjà été utilisée');
-  const r = run('INSERT INTO market_payments(user_id, operator, phone, reference, amount, duration_days) VALUES (?,?,?,?,?,?)', u.id, b.operator, b.phone, b.reference, c.fee, c.duration_days);
-  audit(req, 'market.payment_declared', 'market_payment', r.id, { operator: b.operator, amount: c.fee });
-  notify(usersWithPermission('market.manage'), { category: 'community', title: 'Paiement vendeur à vérifier', body: `${u.first_name} ${u.last_name} — ${c.fee} FCFA (${b.operator})`, link: '/marketplace/admin', dedupeKey: `market-pay:${r.id}` });
+  const r = run('INSERT INTO market_payments(user_id, operator, phone, reference, amount, duration_days) VALUES (?,?,?,?,?,?)', u.id, b.operator, b.phone, b.reference, plan.fee, plan.days);
+  audit(req, 'market.payment_declared', 'market_payment', r.id, { operator: b.operator, amount: plan.fee, plan: plan.label });
+  notify(usersWithPermission('market.manage'), { category: 'community', title: 'Paiement vendeur à vérifier', body: `${u.first_name} ${u.last_name} — ${plan.fee} FCFA, ${plan.label} (${b.operator})`, link: '/marketplace/admin', dedupeKey: `market-pay:${r.id}` });
   res.status(201).json({ id: r.id });
 });
 
@@ -196,6 +234,24 @@ router.get('/listings', requirePerm('market.use'), (req, res) => {
      ORDER BY l.id DESC LIMIT 100`,
     mine, u.id, now(), u.id, u.id, q, like(q), like(q), kind, kind, category, category,
   ));
+});
+
+/** Profil Marketplace d'un vendeur : son nom, sa filière et ses annonces. Jamais d'e-mail, de téléphone ni de matricule. */
+router.get('/sellers/:id', requirePerm('market.use'), (req, res) => {
+  const viewer = req.user!;
+  const id = Number(req.params.id);
+  const s = get<any>(
+    `SELECT u.id, u.first_name, u.last_name, u.avatar_file_id, p.code AS program_code, l.code AS level_code
+     FROM users u LEFT JOIN programs p ON p.id = u.program_id LEFT JOIN levels l ON l.id = u.level_id WHERE u.id = ? AND u.status = 'active'`, id);
+  if (!s) throw notFound('Vendeur');
+  const mine = id === viewer.id, active = isActiveSeller(id), moderator = can(viewer, 'market.manage');
+  if (!mine && !moderator && (!active || blockedBetween(viewer.id, id))) throw notFound('Vendeur');
+  const listings = all(
+    `SELECT ${COLS} FROM market_listings l JOIN users u ON u.id = l.seller_id
+     WHERE l.seller_id = ? AND (CASE WHEN ? THEN l.status IN ('active','sold','removed') ELSE l.status IN ('active','sold') END)
+     ORDER BY l.status = 'active' DESC, l.id DESC LIMIT 100`, id, mine || moderator ? 1 : 0);
+  const since = get<any>("SELECT MIN(decided_at) AS d FROM market_payments WHERE user_id = ? AND status = 'approved'", id)?.d ?? null;
+  res.json({ ...s, mine, active, member_since: since, listings });
 });
 
 router.get('/listings/:id', requirePerm('market.use'), (req, res) => {
