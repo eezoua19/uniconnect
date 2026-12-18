@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { ACCOUNTS, apiLogin, db, trackErrors } from './helpers';
 
 // Appels sur tous les appareils : pivoter même réduit, partage net, repli « montrer une image » quand le téléphone ne sait pas partager l'écran.
@@ -7,9 +7,14 @@ test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-
 const PEER = 'etudiant2@demo.uniconnect.ci';
 const ANDROID: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' };
 
+// chaque test repart sans fenêtre ouverte : une ancienne page ne doit ni sonner ni occuper la ligne
+const opened: BrowserContext[] = [];
+test.afterEach(async () => { await Promise.all(opened.splice(0).map((c) => c.close())); });
+
 async function call(browser: Browser, video: boolean, other: BrowserContextOptions = {}) {
   const mk = async (email: string, o: BrowserContextOptions) => {
     const ctx = await browser.newContext({ baseURL: 'http://localhost:4101', permissions: ['microphone', 'camera'], viewport: { width: 1280, height: 800 }, ...o });
+    opened.push(ctx);
     const page = await ctx.newPage();
     await page.addInitScript(() => localStorage.setItem('uc-consent', JSON.stringify({ v: 1, audience: false, at: new Date().toISOString() })));
     await apiLogin(page, email);
@@ -20,9 +25,14 @@ async function call(browser: Browser, video: boolean, other: BrowserContextOptio
   const r = await a.request.post('/api/chat/conversations', { data: { kind: 'direct', user_id: peerId }, headers: { origin: 'http://localhost:4101' } });
   const conv = (await r.json()).id as number;
   for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByRole('button', { name: /Appel vocal avec/ })).toBeVisible(); }
-  await a.waitForTimeout(2500);
-  await a.getByRole('button', { name: video ? /Appel vidéo avec/ : /Appel vocal avec/ }).click();
-  await b.getByRole('alertdialog').getByRole('button', { name: /Répondre à/ }).click();
+  // la connexion temps réel s'établit après l'affichage, plus lentement sur une machine chargée : attendre, et rappeler si l'autre n'était pas encore joignable
+  for (const p of [a, b]) await expect(p.getByText('en ligne', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  const start = a.getByRole('button', { name: video ? /Appel vidéo avec/ : /Appel vocal avec/ }), answer = b.getByRole('alertdialog').getByRole('button', { name: /Répondre à/ });
+  for (let i = 0; i < 4; i++) {
+    if (await start.isEnabled()) await start.click();
+    if (await answer.waitFor({ timeout: 8000 }).then(() => true, () => false)) break;
+  }
+  await answer.click();
   for (const p of [a, b]) await expect(p.locator('.call-status').filter({ hasText: /\d\d:\d\d/ })).toBeVisible({ timeout: 20_000 });
   return { a, b };
 }

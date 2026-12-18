@@ -25,7 +25,13 @@ export function connectSocket(qc: QueryClient) {
 
 function start(io: typeof import('socket.io-client').io, qc: QueryClient) {
   socket = io({ path: '/socket.io', withCredentials: true, reconnection: true, reconnectionDelayMax: 8000 });
-  socket.on('connect', () => emit('connect', null));
+  socket.on('connect', () => {
+    emit('connect', null);
+    qc.invalidateQueries({ queryKey: ['conversations'] });   // arrivées annoncées avant que cette connexion soit prête
+  });
+  // « en ligne » suit les arrivées et les départs tout de suite, sans recharger la liste
+  socket.on('presence', (p: { userId: number; online: boolean }) => qc.setQueryData(['conversations'], (list: any) => (!Array.isArray(list) ? list
+    : list.map((c: any) => (c.members?.some((m: any) => m.id === p.userId) ? { ...c, members: c.members.map((m: any) => (m.id === p.userId ? { ...m, online: p.online } : m)) } : c)))));
   socket.on('notification', (n) => {
     qc.invalidateQueries({ queryKey: ['notifications'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
