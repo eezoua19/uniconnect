@@ -157,11 +157,12 @@ test('emojis : catalogue complet filtré selon l’appareil, par catégories, av
     await panel.getByRole('tab', { name: 'Visages' }).click();
     expect(await panel.locator('.emoji-grid button').count()).toBeGreaterThan(100);
   } else {
-    // machine sans police d'emojis (serveur d'intégration) : le sélecteur propose au moins les emojis courants
-    await panel.getByRole('tab', { name: 'Courants' }).click();
-    expect(await panel.locator('.emoji-grid button').count()).toBeGreaterThanOrEqual(20);
+    // machine sans police d'emojis complète (serveur d'intégration) : seuls les emojis que l'appareil dessine sont proposés, jamais un sélecteur vide
+    expect(tabs).toBeGreaterThanOrEqual(2);
+    await panel.getByRole('tab').nth(1).click();
+    expect(await panel.locator('.emoji-grid button').count()).toBeGreaterThanOrEqual(1);
   }
-  await panel.locator('.emoji-grid button').nth(3).click();
+  await panel.locator('.emoji-grid button').first().click();
   await expect(page.getByRole('textbox', { name: 'Votre message' })).not.toHaveValue('');
   await panel.getByRole('tab', { name: 'Récents' }).click();
   await expect(panel.locator('.emoji-grid button')).toHaveCount(1);
