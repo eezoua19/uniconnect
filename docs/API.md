@@ -407,6 +407,24 @@
 | POST | `/api/social/help/:id/close` | perm: `social.use` |  |
 | GET | `/api/social/feed` | perm: `social.use` |  |
 
+## market
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/market/config` | perm: `market.use` |  |
+| PUT | `/api/market/config` | perm: `settings.manage` | Réauth |
+| POST | `/api/market/payments` | perm: `market.use` |  |
+| GET | `/api/market/payments` | perm: `market.manage` |  |
+| POST | `/api/market/payments/:id/decide` | perm: `market.manage` |  |
+| GET | `/api/market/listings` | perm: `market.use` |  |
+| GET | `/api/market/listings/:id` | perm: `market.use` |  |
+| POST | `/api/market/listings` | perm: `market.use` |  |
+| PATCH | `/api/market/listings/:id` | perm: `market.use` |  |
+| POST | `/api/market/listings/:id/status` | perm: `market.use` |  |
+| POST | `/api/market/listings/:id/remove` | perm: `market.manage` |  |
+| POST | `/api/market/listings/:id/contact` | perm: `market.use` |  |
+| POST | `/api/market/listings/:id/report` | perm: `market.use` |  |
+
 ## status
 
 | Méthode | Chemin | Accès | Remarques |
@@ -428,4 +446,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**266 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**279 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
