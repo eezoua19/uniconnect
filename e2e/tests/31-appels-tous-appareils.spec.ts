@@ -155,3 +155,26 @@ test('téléphone Android : montre des captures en pleine définition, passe de 
   await b.getByRole('button', { name: 'Raccrocher' }).click();
   expect(errors).toEqual([]);
 });
+
+/** Le son est VRAIMENT joué chez l'autre : l'élément audio avance, et de l'énergie sonore est reçue (le micro de test émet un bip). */
+async function hears(p: Page, who: string) {
+  const audio = p.getByTestId('call-audio');
+  const t = () => audio.evaluate((a: HTMLAudioElement) => (a.paused ? -1 : a.currentTime));
+  await expect.poll(t, { timeout: 15_000, message: `${who} n'entend rien : le son reste à l'arrêt` }).toBeGreaterThan(0.5);
+  const before = await t(); await p.waitForTimeout(1200);
+  expect(await t(), `${who} : le son avance`).toBeGreaterThan(before + 0.5);
+  expect(await audio.evaluate((a: HTMLAudioElement) => a.muted || a.volume === 0), `${who} : son coupé`).toBe(false);
+  expect(await audio.evaluate((a: HTMLAudioElement) => (a.srcObject as MediaStream).getAudioTracks().length)).toBe(1);
+}
+for (const [name, video, other] of [['vocal, ordinateurs', false, {}], ['vidéo, ordinateurs', true, {}], ['vocal, vers un téléphone', false, ANDROID], ['vidéo, vers un téléphone', true, ANDROID]] as const) {
+  test(`on s'entend dans les deux sens : ${name}`, async ({ browser }) => {
+    const { a, b } = await call(browser, video, other);
+    await hears(a, 'l’appelant'); await hears(b, 'la personne appelée');
+    if (!video) {   // le son reste là en réduisant puis en partageant (voie vidéo réservée)
+      await b.getByRole('button', { name: 'Réduire l’appel' }).click(); await hears(b, 'appel réduit');
+      await b.getByRole('button', { name: 'Agrandir l’appel' }).click();
+      if (!other || !('isMobile' in other)) { await a.getByRole('button', { name: 'Partager mon écran' }).click(); await expect(a.locator('.call-status')).toContainText('Vous partagez'); await hears(b, 'pendant le partage'); }
+    }
+    await a.getByRole('button', { name: 'Raccrocher' }).click();
+  });
+}

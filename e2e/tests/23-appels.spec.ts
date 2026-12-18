@@ -38,7 +38,8 @@ test.describe('Appels voix et vidéo dans la messagerie', () => {
     await expect(clock(a.page)).toBeVisible({ timeout: 20_000 });
     await expect(clock(b.page)).toBeVisible({ timeout: 20_000 });
     // le flux sonore distant arrive bien (une piste audio active)
-    expect(await b.page.evaluate(() => [...document.querySelectorAll('video')].some((v) => (v.srcObject as MediaStream | null)?.getAudioTracks().some((t) => t.readyState === 'live')))).toBe(true);
+    // le son est réellement joué (pas seulement une piste présente) : l'élément audio avance
+    await expect.poll(() => b.page.getByTestId('call-audio').evaluate((v: HTMLAudioElement) => (v.paused ? -1 : v.currentTime)), { timeout: 15_000 }).toBeGreaterThan(0.5);
     await b.page.getByRole('button', { name: 'Couper le micro' }).click();
     await expect(b.page.getByRole('button', { name: 'Réactiver le micro' })).toHaveAttribute('aria-pressed', 'true');
     await a.page.getByRole('button', { name: 'Raccrocher' }).click();

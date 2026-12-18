@@ -23,6 +23,24 @@ function Stream({ stream, muted, className, label, videoRef }: { stream: MediaSt
   return <video ref={ref} className={className} autoPlay playsInline muted={muted} aria-label={label} />;
 }
 
+/**
+ * Le son de l'autre personne passe TOUJOURS par un élément audio à part, avec les seules pistes audio. Un élément vidéo qui reçoit
+ * aussi une piste vidéo encore vide (voie réservée au partage d'écran) attend une image qui n'arrive pas et ne joue rien : on n'entendait personne.
+ */
+function RemoteAudio({ stream }: { stream: MediaStream | null }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    el.srcObject = stream && stream.getAudioTracks().length ? new MediaStream(stream.getAudioTracks()) : null;
+    const play = () => { void el.play().catch(() => {}); };
+    play();
+    // si le navigateur a refusé de démarrer le son seul, le prochain geste (toucher, clic, touche) le relance
+    window.addEventListener('pointerdown', play, { once: true }); window.addEventListener('keydown', play, { once: true });
+    return () => { window.removeEventListener('pointerdown', play); window.removeEventListener('keydown', play); };
+  }, [stream]);
+  return <audio ref={ref} autoPlay data-testid="call-audio" />;
+}
+
 /** Fenêtre réduite déplaçable : reste dans l'écran même quand on pivote le téléphone ou redimensionne la fenêtre. */
 function useDraggable(on: boolean, shape: string) {
   const ref = useRef<HTMLElement>(null);
@@ -202,7 +220,8 @@ export function CallLayer() {
       {live && (
         <section ref={mini.ref} {...(c.minimized ? mini.handlers : {})}
           className={`call-panel ${showRemoteVideo ? 'is-video' : ''}${fit} ${c.minimized ? `is-mini ${tall ? 'is-tall' : ''}` : ''} ${bare ? 'is-bare' : ''}`} role="dialog" aria-label={`Appel avec ${c.peerName}`}>
-          {showRemoteVideo ? <div ref={zoom.ref} className="call-stage" {...zoom.handlers}><div className="call-zoom" style={zoom.style}><Stream videoRef={remoteRef} stream={c.remote} className={`call-remote${rot}${fit}`} label={!c.remoteSharing ? `Vidéo de ${c.peerName}` : c.remoteShareKind === 'image' ? `Image montrée par ${c.peerName}` : `Écran partagé par ${c.peerName}`} /></div></div> : <Stream stream={c.remote} className="sr-only" />}
+          {showRemoteVideo ? <div ref={zoom.ref} className="call-stage" {...zoom.handlers}><div className="call-zoom" style={zoom.style}><Stream videoRef={remoteRef} stream={c.remote} muted className={`call-remote${rot}${fit}`} label={!c.remoteSharing ? `Vidéo de ${c.peerName}` : c.remoteShareKind === 'image' ? `Image montrée par ${c.peerName}` : `Écran partagé par ${c.peerName}`} /></div></div> : null}
+          <RemoteAudio stream={c.remote} />
           {(!showRemoteVideo || !c.remote) && (
             <div className="call-center">
               <span className="avatar call-avatar big" aria-hidden="true">{initials}</span>
