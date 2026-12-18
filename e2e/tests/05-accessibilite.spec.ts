@@ -49,7 +49,7 @@ test('navigation au clavier : lien d’évitement et ordre de tabulation sur la 
   const order: string[] = [];
   for (let i = 0; i < 10; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => { const e = document.activeElement as HTMLElement | null; return e?.tagName === 'INPUT' ? `INPUT:${e.getAttribute('type')}` : (e?.tagName ?? ''); })); }
   // le premier Tab sort parfois du document (interface du navigateur) ; ensuite : e-mail, mot de passe, bouton, liens — dans cet ordre
-  expect(order.join(' ')).toMatch(/INPUT:email INPUT:password BUTTON BUTTON A A/)
+  expect(order.join(' ')).toMatch(/INPUT:email INPUT:password BUTTON BUTTON( BUTTON)? A A/)
 });
 
 test('accessibilité du copilote administrateur (graphique et tableau)', async ({ page }) => {

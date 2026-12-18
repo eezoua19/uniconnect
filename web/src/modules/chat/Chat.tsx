@@ -7,7 +7,8 @@ import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
-import { EMOJIS, REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, type Tick } from './chatUtils';
+import { REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactions, isVoice, listStamp, previewText, tickFor, type Tick } from './chatUtils';
+import { EmojiPicker } from '../../components/EmojiPicker';
 import { VoicePlayer, useVoiceRecorder, voiceSupported } from './Voice';
 import { StatusRail } from './Status';
 
@@ -349,7 +350,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       {conv.blocked ? <div className="alert warning" style={{ margin: 12 }}>Cette conversation est bloquée.</div> : (
         <div className="chat-compose-wrap">
           {replyTo && <div className="chat-replying"><div><b>{nameOf(replyTo.sender_id)}</b><span>{replyTo.body ?? (isVoice(replyTo.file_mime) ? '🎤 Message vocal' : replyTo.file_id ? '📎 Pièce jointe' : '')}</span></div><button className="chat-round ghost" aria-label="Annuler la réponse" onClick={() => setReplyTo(null)}><I.x size={16} /></button></div>}
-          {emojiOpen && <div className="emoji-panel" role="group" aria-label="Émojis">{EMOJIS.map((e) => <button key={e} onClick={() => { setText((t) => t + e); inputRef.current?.focus(); }}>{e}</button>)}</div>}
+          {emojiOpen && <EmojiPicker onPick={(e) => { setText((t) => t + e); inputRef.current?.focus(); }} />}
           {voice.recording ? (
             <div className="chat-compose chat-recording" role="group" aria-label="Enregistrement d’un message vocal">
               <button type="button" className="chat-round ghost" aria-label="Annuler l’enregistrement" onClick={() => voice.stop(false)}><I.trash size={18} /></button>

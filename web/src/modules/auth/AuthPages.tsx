@@ -7,6 +7,7 @@ import { Button, Field, PasswordField, TextField, errMsg } from '../../component
 import { I } from '../../components/icons';
 import { BrandMark } from '../../components/Brand';
 import { LegalLinks } from '../../components/LegalLinks';
+import { deviceHasPasskey, forgetDevicePasskey, loginWithPasskey, passkeyError, passkeysAvailable } from '../../lib/passkey';
 
 const BENEFITS = [
   'Votre emploi du temps, vos cours et vos devoirs, à jour en temps réel',
@@ -145,6 +146,27 @@ function VerifyCodeForm({ initialEmail, intro }: { initialEmail: string; intro?:
 
 export function LoginPage() {
   const { refresh } = useAuth();
+  const [bio, setBio] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const autoTried = useRef(false);
+  useEffect(() => {
+    passkeysAvailable().then((ok) => {
+      setBio(ok);
+      // Appareil déjà équipé : Face ID / empreinte se lance seul ; en cas d'échec ou d'annulation, le formulaire e-mail + mot de passe reste là
+      if (ok && deviceHasPasskey() && !autoTried.current) { autoTried.current = true; void biometric(true); }
+    });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  async function biometric(auto = false) {
+    setBioBusy(true); setError('');
+    try { await loginWithPasskey(); await refresh(); nav('/', { replace: true }); }
+    catch (err) {
+      if (auto) {
+        if (err instanceof ApiError && err.status === 401) forgetDevicePasskey();
+        setError('Face ID ou empreinte n’a pas fonctionné. Connectez-vous avec votre e-mail et votre mot de passe, ou réessayez avec le bouton ci-dessous.');
+        setBioBusy(false); return;
+      } setError(err instanceof ApiError ? `${errMsg(err)} Si vous n’avez pas encore activé cette option, connectez-vous une fois avec votre mot de passe, puis activez-la dans Profil › Sécurité.` : passkeyError(err)); }
+    finally { setBioBusy(false); }
+  }
   const nav = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -164,6 +186,7 @@ export function LoginPage() {
     setBusy(true); setError(''); setUnverified(false); setResent('');
     try {
       const r = await api.post('/auth/login', { email, password });
+      try { sessionStorage.setItem('uc-bio-offer', '1'); } catch { /* stockage indisponible */ }   // propose Face ID / empreinte à cette première connexion
       await refresh();
       nav(r.mfa ? '/mfa' : '/', { replace: true });
     } catch (err) { setError(errMsg(err)); setUnverified(err instanceof ApiError && err.code === 'email_not_verified'); } finally { setBusy(false); }
@@ -184,6 +207,7 @@ export function LoginPage() {
         <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} />
         <PasswordField label="Mot de passe" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErr.password} />
         <Button type="submit" variant="primary" size="lg" loading={busy}>Se connecter</Button>
+        {bio && <Button type="button" size="lg" loading={bioBusy} onClick={() => biometric()}><I.shield size={18} /> Se connecter avec Face ID ou empreinte</Button>}
         <div className="small"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></div>
       </form>
       <div className="auth-cta"><span className="muted small">Première visite ?</span><Link className="btn btn-secondary btn-lg" to="/inscription">Créer un compte étudiant</Link></div>

@@ -28,7 +28,7 @@ export const LOGIN_FAILED = 'Identifiants incorrects, ou compte temporairement v
 const LOCK_AFTER = 5;
 const LOCK_MINUTES = 15;
 
-function meResponse(userId: number, sessionMfaVerified: boolean) {
+export function meResponse(userId: number, sessionMfaVerified: boolean) {
   const u = get<any>(
     `SELECT u.id, u.email, u.first_name, u.last_name, u.matricule, u.status, u.program_id, u.level_id, u.group_id, u.department_id,
             u.academic_year_id, u.avatar_file_id, u.bio, u.phone, u.show_online, u.mfa_enabled, u.onboarded_at, u.created_at,

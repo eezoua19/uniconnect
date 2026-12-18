@@ -38,7 +38,7 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByLabel('Mot de passe').fill(PW);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('non confirm√©e');
     await expect(page.getByRole('link', { name: 'Saisir mon code de confirmation' })).toBeVisible();
     await page.getByRole('button', { name: 'Renvoyer le code' }).click();
@@ -70,7 +70,7 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByLabel('Mot de passe').fill(PW);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Salut Awa !');
     await expectHealthy(page, 'tableau de bord du nouvel √©tudiant');
   });
@@ -79,7 +79,7 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByLabel('Mot de passe').fill(PW);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await page.getByRole('button', { name: 'Passer' }).click().catch(() => undefined); // visite guid√©e
     await page.goto('/profil');
     // le compte a une fili√®re (choisie √† l'inscription) : la carte ne doit PAS s'afficher
@@ -103,10 +103,10 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await expect(page).toHaveURL(/\/connexion$/);
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByLabel('Mot de passe').fill(PW);                    // l'ancien mot de passe ne marche plus
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await page.getByLabel('Mot de passe').fill(NEW);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Salut Awa !');
   });
 
@@ -120,8 +120,9 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r√
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(mail);
     await page.getByLabel('Mot de passe').fill(PW);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await page.getByRole('button', { name: 'Passer' }).click().catch(() => undefined);
+    await page.getByRole('button', { name: 'Plus tard' }).click({ timeout: 4000 }).catch(() => undefined);   // proposition Face ID / empreinte (√©tudiant, premi√®re connexion)
     await page.goto('/profil');
     await expect(page.getByRole('heading', { name: 'Ajouter mon matricule' })).toBeVisible();
     await page.getByLabel('Matricule').fill('e2e20001');

@@ -10,6 +10,7 @@ import { effectiveDark, setTheme, useDisplay } from '../lib/display';
 const CallLayer = lazy(() => import('../modules/chat/CallLayer').then((m) => ({ default: m.CallLayer })));
 const AssistWidget = lazy(() => import('../modules/assist/AssistWidget').then((m) => ({ default: m.AssistWidget })));
 import { Onboarding } from './Onboarding';
+import { BiometricPrompt } from './BiometricPrompt';
 import { useOnline, getQueue, flushQueue } from '../lib/offline';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncPush } from '../lib/push';
@@ -240,6 +241,7 @@ export function Shell() {
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
       {can('chat.use') && <Suspense fallback={null}><CallLayer /></Suspense>}
       {can('assist.use') && <Suspense fallback={null}><AssistWidget /></Suspense>}
+      {me && me.user.onboarded_at && <BiometricPrompt />}
       {me && !me.user.onboarded_at && <Onboarding onDone={() => qc.invalidateQueries({ queryKey: ['me'] })} />}
     </div>
   );

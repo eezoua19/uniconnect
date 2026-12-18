@@ -8,7 +8,7 @@ const app = fs.readFileSync(path.join(root, 'server/src/app.ts'), 'utf8');
 
 // import { router as auth } from './modules/auth.ts'  +  app.use('/api/auth', auth)
 const alias = Object.fromEntries([...app.matchAll(/import \{ router as (\w+)(?:, \w+)* \} from '\.\/modules\/(\w+)\.ts'/g)].map((m) => [m[1], m[2]]));
-const mounts = [...app.matchAll(/app\.use\('(\/api\/[\w-]+)', (\w+)\)/g)].map((m) => ({ prefix: m[1], file: alias[m[2]] })).filter((m) => m.file);
+const mounts = [...app.matchAll(/app\.use\('(\/api\/[\w\/-]+)', (\w+)\)/g)].map((m) => ({ prefix: m[1], file: alias[m[2]] })).filter((m) => m.file);
 
 const MODULE_NAME = { auth: 'Authentification et compte', learn: 'UniLearn', lost: 'UniTrouve', campus: 'UniCampus', chat: 'UniChat', planning: 'UniPlanning', groups: 'UniGroup', assist: 'UniAssist', map: 'UniMap', id: 'UniID', attendance: 'UniPrésence', progress: 'UniProgress', events: 'UniEvents', offline: 'UniOffline', opportunities: 'UniOpportunités', support: 'UniSupport', search: 'Recherche globale', notifications: 'Notifications', files: 'Fichiers', dashboard: 'Tableaux de bord', admin: 'Administration', superadmin: 'Super administration' };
 

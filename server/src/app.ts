@@ -12,6 +12,7 @@ import { registerIntegrations } from './integrations.ts';
 import { csrfGuard } from './lib/csrf.ts';
 
 import { router as auth } from './modules/auth.ts';
+import { router as passkeys } from './modules/passkeys.ts';
 import { router as learn } from './modules/learn.ts';
 import { router as lost } from './modules/lost.ts';
 import { router as campus } from './modules/campus.ts';
@@ -88,6 +89,7 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, name: 'UniConnect', time: new Date().toISOString() }));
 
+  app.use('/api/auth/passkeys', passkeys);
   app.use('/api/auth', auth);
   app.use('/api/learn', learn);
   app.use('/api/lost', lost);

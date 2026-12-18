@@ -19,6 +19,7 @@
     "restore": "node --env-file-if-exists=.env src/cli/restore.ts"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^14.2.1",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "express": "^5.1.0",

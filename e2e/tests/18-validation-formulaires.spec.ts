@@ -37,11 +37,11 @@ test.describe('Côté navigateur', () => {
   test('connexion : champs vides signalés sans requête ; e-mail mal formé refusé', async ({ page }) => {
     const sent = calls(page, '/api/auth/login');
     await page.goto('/connexion');
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByText('Saisissez votre adresse e-mail')).toBeVisible();
     await expect(page.getByText('Saisissez votre mot de passe')).toBeVisible();
     await page.getByLabel('Adresse e-mail').fill('abc'); await page.getByLabel('Mot de passe').fill('x');
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByText('Adresse e-mail invalide')).toBeVisible();
     expect(sent.count).toBe(0);
   });

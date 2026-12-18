@@ -11,6 +11,17 @@
 - **Pagination** : `?page=` et `?limit=` (plafonnés côté serveur).
 - **Temps réel** : Socket.IO sur `/socket.io` (même cookie). Événements serveur → client : `message`, `read`, `typing`, `presence`, `message_deleted`, `conversation`, `group`, `notification`. Client → serveur : `typing`.
 
+## passkeys
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/auth/passkeys` | session |  |
+| POST | `/api/auth/passkeys/register/options` | session | Réauth |
+| POST | `/api/auth/passkeys/register/verify` | session |  |
+| DELETE | `/api/auth/passkeys/:id` | session | Réauth |
+| POST | `/api/auth/passkeys/login/options` | public |  |
+| POST | `/api/auth/passkeys/login/verify` | public |  |
+
 ## Authentification et compte
 
 | Méthode | Chemin | Accès | Remarques |
@@ -447,4 +458,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**280 routes** dans les modules — dont 13 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**286 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

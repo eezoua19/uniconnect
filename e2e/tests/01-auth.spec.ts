@@ -6,10 +6,10 @@ test.describe('Connexion', () => {
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(ACCOUNTS.student);
     await page.getByLabel('Mot de passe').fill('Mauvais-mot-de-passe-1');
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     const bad = await page.getByRole('alert').innerText();
     await page.getByLabel('Adresse e-mail').fill('inconnu@demo.uniconnect.ci');
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('alert')).toHaveText(bad); // message strictement identique
     await expect(page).toHaveURL(/\/connexion/);
   });
@@ -18,8 +18,9 @@ test.describe('Connexion', () => {
     await page.goto('/connexion');
     await page.getByLabel('Adresse e-mail').fill(ACCOUNTS.student);
     await page.getByLabel('Mot de passe').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/Salut .+ !/);
+    await page.getByRole('button', { name: 'Plus tard' }).click({ timeout: 4000 }).catch(() => undefined);   // proposition Face ID / empreinte (étudiant, première connexion)
     await expectHealthy(page, 'tableau de bord');
     await page.getByRole('button', { name: 'Menu du profil' }).click();
     await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();

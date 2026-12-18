@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fmtDateTime, relative } from '../../lib/api';
@@ -10,6 +10,9 @@ import { PublicProfileEditor } from '../community/Community';
 import { setTheme, setDisplay, useDisplay, type Theme } from '../../lib/display';
 import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
 import { flushQueue, getBundle, getQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
+import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '../../lib/passkey';
+import { useSensitive } from '../admin/Admin';
+import { MAX_CUSTOM_MB, PRESETS, playRingtone, removeCustomFile, ringtoneLabel, setRingtone, toneName, adoptCustomFile, useRingtone } from '../../lib/ringtone';
 import { disablePush, enablePush, needsInstallOnIos, pushState, type PushState } from '../../lib/push';
 
 export function ProfilePage() {
@@ -112,6 +115,7 @@ function SecurityTab() {
   const revoke = useMutation({ mutationFn: (id: string) => api.del(`/auth/sessions/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }) });
   return (
     <div className="stack">
+      <PasskeyCard />
       <div className="card stack"><h4>Double authentification</h4>
         <p className="small muted">{me!.mfa.enabled ? 'Active : un code à 6 chiffres est demandé à chaque connexion.' : me!.mfa.required ? 'Obligatoire pour votre rôle.' : 'Non activée.'}</p>
         <div><Badge kind={me!.mfa.enabled ? 'success' : 'warning'} dot>{me!.mfa.enabled ? 'Activée' : 'Désactivée'}</Badge></div></div>
@@ -124,6 +128,32 @@ function SecurityTab() {
       <div className="card"><h4 style={{ marginBottom: 10 }}>Dernières connexions</h4>
         <div className="divider-list">{history.data?.slice(0, 10).map((h: any, i: number) => <div key={i} className="list-row"><Badge kind={h.success ? 'success' : 'danger'}>{h.success ? 'Réussie' : 'Échec'}</Badge><div className="grow small">{fmtDateTime(h.created_at)} · {h.ip}</div></div>)}</div></div>
       <MyDataCard />
+    </div>
+  );
+}
+
+/** Face ID / empreinte : réservé aux comptes étudiants ; l'appareil vérifie la personne, le serveur ne reçoit qu'une clé publique. */
+function PasskeyCard() {
+  const toast = useToast(); const qc = useQueryClient(); const sensitive = useSensitive();
+  const [supported, setSupported] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => { passkeysAvailable().then(setSupported); }, []);
+  const list = useQuery({ queryKey: ['passkeys'], queryFn: () => api.get('/auth/passkeys') });
+  if (!list.data?.eligible) return null;
+  const creds: any[] = list.data.credentials;
+  async function add() {
+    setBusy(true);
+    try { await sensitive.run(() => registerPasskey(deviceName()), () => { toast('Face ID / empreinte activé sur cet appareil', 'success'); qc.invalidateQueries({ queryKey: ['passkeys'] }); }); }
+    catch (e) { toast(passkeyError(e), 'error'); } finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    try { await sensitive.run(() => api.del(`/auth/passkeys/${encodeURIComponent(id)}`), () => { toast('Appareil retiré', 'success'); qc.invalidateQueries({ queryKey: ['passkeys'] }); }); } catch (e) { toast(errMsg(e), 'error'); }
+  }
+  return (
+    <div className="card stack" id="biometrie"><h4>Connexion par Face ID ou empreinte</h4>
+      <p className="small muted">Connectez-vous d’un geste, sans taper votre mot de passe. Votre visage ou votre empreinte restent sur votre appareil : UniConnect n’en reçoit jamais de copie, seulement une clé de vérification.</p>
+      {creds.map((c) => <div key={c.id} className="list-row"><I.lock size={16} className="faint" /><div className="grow"><strong>{c.name}</strong><div className="small muted">Ajouté le {fmtDateTime(c.created_at)}{c.last_used_at ? ` · utilisé ${relative(c.last_used_at)}` : ''}</div></div><Button size="sm" variant="ghost" onClick={() => confirm(`Retirer « ${c.name} » ?`) && remove(c.id)} aria-label={`Retirer ${c.name}`}>Retirer</Button></div>)}
+      {supported ? <div><Button variant="primary" loading={busy} disabled={creds.length >= 5} onClick={add}><I.shield size={16} /> Activer sur cet appareil</Button></div> : <p className="small muted">Cet appareil ou ce navigateur ne propose ni Face ID, ni empreinte, ni code de déverrouillage : ouvrez cette page depuis votre téléphone.</p>}
+      {sensitive.modal}
     </div>
   );
 }
@@ -200,6 +230,44 @@ function PushCard() {
 }
 
 /** Réglages d'affichage personnels (thème, taille du texte, contraste, animations) : conservés sur cet appareil, appliqués tout de suite. */
+/** Sonnerie des appels entrants : sonneries intégrées en nombre illimité (par numéro) ou fichier audio de l'appareil. */
+function RingtoneCard() {
+  const toast = useToast(); const cur = useRingtone();
+  const [playing, setPlaying] = useState(false); const stopRef = useRef<(() => void) | null>(null);
+  const seed = cur.kind === 'builtin' ? cur.seed : 0;
+  const halt = () => { stopRef.current?.(); stopRef.current = null; setPlaying(false); };
+  useEffect(() => () => { stopRef.current?.(); }, []);   // quitter la page coupe la sonnerie d'essai
+  function listen(r = cur) {
+    stopRef.current?.();
+    const s = playRingtone(r); setPlaying(true);
+    const t = window.setTimeout(() => { s(); stopRef.current = null; setPlaying(false); }, 6000);
+    stopRef.current = () => { window.clearTimeout(t); s(); };
+  }
+  const choose = (n: number) => { const v = Math.max(0, Math.min(9_999_999, Math.floor(n) || 0)); const r = { kind: 'builtin' as const, seed: v }; setRingtone(r); listen(r); };
+  async function pick(f?: File) {
+    if (!f) return;
+    try { await adoptCustomFile(f); toast('Sonnerie enregistrée sur cet appareil', 'success'); listen({ kind: 'custom', name: f.name }); } catch (e) { toast(e instanceof Error ? e.message : errMsg(e), 'error'); }
+  }
+  return (
+    <div className="card stack" style={{ marginBottom: 16 }} id="sonnerie">
+      <h4>Sonnerie des appels</h4>
+      <p className="small muted">Actuelle sur cet appareil : <strong>{ringtoneLabel(cur)}</strong>. Choisissez parmi les modèles, tapez n’importe quel numéro (chaque numéro est une mélodie différente) ou prenez un fichier audio de votre appareil, d’où qu’il vienne.</p>
+      <div className="row wrap" role="group" aria-label="Modèles de sonneries">{PRESETS.map((p, i) => <button key={p} type="button" className={`chip-filter ${cur.kind === 'builtin' && cur.seed === i ? 'on' : ''}`} aria-pressed={cur.kind === 'builtin' && cur.seed === i} onClick={() => choose(i)}>{p}</button>)}</div>
+      <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+        <TextField label="Numéro de sonnerie" type="number" min={0} max={9999999} value={String(seed)} onChange={(e) => choose(Number(e.target.value))} />
+        <Button type="button" onClick={() => choose(seed + 1)}>Suivante</Button>
+        <Button type="button" onClick={() => choose(1 + Math.floor(Math.random() * 99999))}>Au hasard</Button>
+      </div>
+      <div className="row wrap">
+        <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>Choisir un fichier audio…<input type="file" hidden accept="audio/*,video/mp4,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        {cur.kind === 'custom' && <Button type="button" variant="ghost" onClick={async () => { await removeCustomFile(); toast('Sonnerie par défaut rétablie', 'success'); }}>Retirer mon fichier</Button>}
+        <Button type="button" variant={playing ? 'danger' : 'primary'} onClick={() => (playing ? halt() : listen())} aria-pressed={playing}>{playing ? 'Arrêter' : 'Écouter'}</Button>
+      </div>
+      <p className="small muted">Le fichier reste sur cet appareil ({MAX_CUSTOM_MB} Mo au maximum) ; il n’est envoyé à personne. Sonnerie « {toneName(seed)} » = numéro {seed}.</p>
+    </div>
+  );
+}
+
 function DisplayCard() {
   const d = useDisplay();
   return (
@@ -248,7 +316,7 @@ function NotifTab() {
   if (q.isLoading || sq.isLoading) return <ListSkeleton />;
   const box = (p: any, k: 'in_app' | 'email' | 'push' | 'digest', label: string, disabled = false) => <input type="checkbox" aria-label={`${p.label} : ${label}`} disabled={disabled} checked={!!p[k]} onChange={(e) => set(p.category, k, e.target.checked)} />;
   return (
-    <><PushCard />
+    <><PushCard /><RingtoneCard />
       <div className="card"><div className="table-wrap" style={{ border: 0 }}><table className="table"><thead><tr><th>Catégorie</th><th>Dans l’application</th><th>Sur l’appareil (push)</th><th>Par e-mail</th><th>E-mail groupé (1 par jour)</th></tr></thead>
         <tbody>{cur.map((p: any) => <tr key={p.category}><td><strong>{p.label}</strong>{p.locked && <div className="small faint">Alertes de sécurité : toujours actives</div>}</td><td>{box(p, 'in_app', 'dans l’application', p.locked)}</td><td>{box(p, 'push', 'sur l’appareil', p.locked)}</td><td>{box(p, 'email', 'par e-mail')}</td><td>{box(p, 'digest', 'e-mail groupé', p.locked || !p.email)}</td></tr>)}</tbody></table></div>
         <p className="small faint" style={{ marginTop: 10 }}>Les informations secondaires ne déclenchent jamais de notification sur l’appareil et rejoignent l’e-mail groupé. Les informations urgentes et la sécurité passent toujours.</p>
