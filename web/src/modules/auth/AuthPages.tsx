@@ -7,7 +7,7 @@ import { Button, Field, PasswordField, TextField, errMsg } from '../../component
 import { I } from '../../components/icons';
 import { BrandMark } from '../../components/Brand';
 import { LegalLinks } from '../../components/LegalLinks';
-import { deviceHasPasskey, forgetDevicePasskey, loginWithPasskey, passkeyError, passkeysAvailable } from '../../lib/passkey';
+import { bioWord, deviceHasPasskey, forgetDevicePasskey, loginWithPasskey, passkeyError, passkeysAvailable } from '../../lib/passkey';
 
 const BENEFITS = [
   'Votre emploi du temps, vos cours et vos devoirs, à jour en temps réel',
@@ -162,7 +162,7 @@ export function LoginPage() {
     catch (err) {
       if (auto) {
         if (err instanceof ApiError && err.status === 401) forgetDevicePasskey();
-        setError('Face ID ou empreinte n’a pas fonctionné. Connectez-vous avec votre e-mail et votre mot de passe, ou réessayez avec le bouton ci-dessous.');
+        setError('Visage ou empreinte non reconnu. Connectez-vous avec votre e-mail et votre mot de passe, ou réessayez avec le bouton ci-dessous.');
         setBioBusy(false); return;
       } setError(err instanceof ApiError ? `${errMsg(err)} Si vous n’avez pas encore activé cette option, connectez-vous une fois avec votre mot de passe, puis activez-la dans Profil › Sécurité.` : passkeyError(err)); }
     finally { setBioBusy(false); }
@@ -207,7 +207,7 @@ export function LoginPage() {
         <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} />
         <PasswordField label="Mot de passe" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErr.password} />
         <Button type="submit" variant="primary" size="lg" loading={busy}>Se connecter</Button>
-        {bio && <Button type="button" size="lg" loading={bioBusy} onClick={() => biometric()}><I.shield size={18} /> Se connecter avec Face ID ou empreinte</Button>}
+        {bio && <Button type="button" size="lg" loading={bioBusy} onClick={() => biometric()}><I.shield size={18} /> Se connecter avec {bioWord()}</Button>}
         <div className="small"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></div>
       </form>
       <div className="auth-cta"><span className="muted small">Première visite ?</span><Link className="btn btn-secondary btn-lg" to="/inscription">Créer un compte étudiant</Link></div>

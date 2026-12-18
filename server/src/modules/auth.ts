@@ -212,6 +212,9 @@ router.post('/login', authLimiter, (req, res) => {
   const sensitive = isSensitive(roles);
   const s = createSession(u.id, req, !sensitive, roles);
   setSessionCookie(res, s.token, s.expires);
+  // Étudiant : le mot de passe tout juste saisi compte comme confirmation récente (activer Face ID / empreinte ne le redemande pas).
+  // Enseignants, administrateurs et autres rôles : la confirmation reste exigée pour les opérations sensibles.
+  if (roles.length === 1 && roles[0] === 'student') run('UPDATE sessions SET reauth_at = ? WHERE id = ?', now(), sha256(s.token));
   run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,1,?,?,?)', u.id, email, sensitive ? 'password_ok_mfa_pending' : 'ok', req.ip, ua);
   if (sensitive) return res.json({ mfa: u.mfa_enabled ? 'verify' : 'enroll' });
   res.json(meResponse(u.id, true));

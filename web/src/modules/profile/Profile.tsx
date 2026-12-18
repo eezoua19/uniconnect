@@ -13,6 +13,7 @@ import { flushQueue, getBundle, getQueue, syncBundle, useOfflineState, useOnline
 import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '../../lib/passkey';
 import { useSensitive } from '../admin/Admin';
 import { MAX_CUSTOM_MB, PRESETS, playRingtone, removeCustomFile, ringtoneLabel, setRingtone, toneName, adoptCustomFile, useRingtone } from '../../lib/ringtone';
+import { BioChoice } from '../../components/BioChoice';
 import { disablePush, enablePush, needsInstallOnIos, pushState, type PushState } from '../../lib/push';
 
 export function ProfilePage() {
@@ -150,6 +151,7 @@ function PasskeyCard() {
   }
   return (
     <div className="card stack" id="biometrie"><h4>Connexion par Face ID ou empreinte</h4>
+      <BioChoice />
       <p className="small muted">Connectez-vous d’un geste, sans taper votre mot de passe. Votre visage ou votre empreinte restent sur votre appareil : UniConnect n’en reçoit jamais de copie, seulement une clé de vérification.</p>
       {creds.map((c) => <div key={c.id} className="list-row"><I.lock size={16} className="faint" /><div className="grow"><strong>{c.name}</strong><div className="small muted">Ajouté le {fmtDateTime(c.created_at)}{c.last_used_at ? ` · utilisé ${relative(c.last_used_at)}` : ''}</div></div><Button size="sm" variant="ghost" onClick={() => confirm(`Retirer « ${c.name} » ?`) && remove(c.id)} aria-label={`Retirer ${c.name}`}>Retirer</Button></div>)}
       {supported ? <div><Button variant="primary" loading={busy} disabled={creds.length >= 5} onClick={add}><I.shield size={16} /> Activer sur cet appareil</Button></div> : <p className="small muted">Cet appareil ou ce navigateur ne propose ni Face ID, ni empreinte, ni code de déverrouillage : ouvrez cette page depuis votre téléphone.</p>}

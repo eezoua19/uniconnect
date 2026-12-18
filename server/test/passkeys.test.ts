@@ -1,6 +1,6 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, as, PW, type World, type Client } from './helpers.ts';
+import { boot, as, db, PW, type World, type Client } from './helpers.ts';
 
 let w: World;
 let stu: Client, admin: Client, teacher: Client;
@@ -15,6 +15,10 @@ describe('Connexion par Face ID / empreinte (clés d’accès)', () => {
     assert.equal((await admin.get('/api/auth/passkeys')).json.eligible, false);
   });
   test('l’enregistrement d’un appareil exige la confirmation du mot de passe, puis refuse les rôles non étudiants', async () => {
+    // juste après la saisie du mot de passe à la connexion, aucune nouvelle confirmation n'est demandée
+    assert.equal((await stu.post('/api/auth/passkeys/register/options')).status, 200);
+    // confirmation plus ancienne que 10 minutes : le mot de passe est redemandé
+    db.run('UPDATE sessions SET reauth_at = NULL WHERE user_id = ?', w.ids.stu1);
     assert.equal((await stu.post('/api/auth/passkeys/register/options')).status, 428);
     await teacher.post('/api/auth/reauth', { password: PW });
     assert.equal((await teacher.post('/api/auth/passkeys/register/options')).status, 403);
@@ -48,6 +52,7 @@ describe('Connexion par Face ID / empreinte (clés d’accès)', () => {
   });
   test('retirer un appareil exige aussi la confirmation du mot de passe', async () => {
     const fresh = await as(w, 'stu2');
+    db.run('UPDATE sessions SET reauth_at = NULL WHERE user_id = ?', w.ids.stu2);
     assert.equal((await fresh.del('/api/auth/passkeys/abc')).status, 428);
     await fresh.post('/api/auth/reauth', { password: PW });
     assert.equal((await fresh.del('/api/auth/passkeys/abc')).status, 404);

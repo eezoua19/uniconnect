@@ -6,6 +6,7 @@ import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '..
 import { Button, Modal, useToast } from '../components/ui';
 import { useSensitive } from '../modules/admin/Admin';
 import { I } from '../components/icons';
+import { BioChoice } from '../components/BioChoice';
 
 /**
  * Proposé une fois, juste après l'inscription et la première connexion d'un étudiant : « activer Face ID / empreinte » pour se reconnecter
@@ -32,7 +33,8 @@ export function BiometricPrompt() {
     <>
       <Modal title="Se reconnecter plus facilement ?" onClose={close} footer={<><Button variant="ghost" onClick={close}>Plus tard</Button><Button variant="primary" loading={busy} onClick={enable}><I.shield size={16} /> Activer Face ID / empreinte</Button></>}>
         <div className="stack">
-          <p>Après une déconnexion, ouvrez UniConnect d’un simple geste : <strong>Face ID, empreinte digitale ou code de votre appareil</strong>, sans retaper votre e-mail ni votre mot de passe.</p>
+          <p>Après une déconnexion, ouvrez UniConnect d’un simple geste, sans retaper votre e-mail ni votre mot de passe. Que préférez-vous utiliser ?</p>
+          <BioChoice />
           <p className="small muted">Votre visage et votre empreinte restent sur votre appareil : UniConnect n’en reçoit jamais de copie. Vous pourrez retirer l’appareil à tout moment dans Profil › Sécurité.</p>
         </div>
       </Modal>

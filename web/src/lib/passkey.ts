@@ -42,3 +42,13 @@ export function deviceName() {
   const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
   return `${os}${br ? ` · ${br}` : ''}`;
 }
+
+/** Ce que l'étudiant préfère utiliser sur cet appareil : son visage (Face ID…) ou son empreinte. Sert aux libellés ; c'est l'appareil qui fait le scan. */
+export type BioKind = 'face' | 'finger';
+const KIND_KEY = 'uc-bio-kind';
+export function getBioKind(): BioKind {
+  try { const v = localStorage.getItem(KIND_KEY); if (v === 'face' || v === 'finger') return v; } catch { /* stockage indisponible */ }
+  return /iPhone|iPad/.test(navigator.userAgent) ? 'face' : 'finger';
+}
+export function setBioKind(k: BioKind) { try { localStorage.setItem(KIND_KEY, k); } catch { /* stockage indisponible */ } }
+export const bioWord = (k: BioKind = getBioKind()) => (k === 'face' ? 'mon visage' : 'mon empreinte');
