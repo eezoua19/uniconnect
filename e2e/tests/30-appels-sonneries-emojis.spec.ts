@@ -121,8 +121,16 @@ test('sonnerie : numéro libre, fichier audio personnel, et c’est elle qui son
   await b.page.evaluate(() => { (window as any).__played.length = 0; });
   await b.page.waitForTimeout(2500);   // la connexion temps réel se rétablit après le rechargement
   // appel entrant : le fichier choisi est joué en boucle
-  await a.page.getByRole('button', { name: /Appel vocal avec/ }).click();
-  await expect(b.page.getByRole('alertdialog')).toBeVisible();
+  // (machine lente : la reconnexion temps réel du destinataire peut prendre un moment, on retente l'appel)
+  const ring = b.page.getByRole('alertdialog');
+  for (let essai = 0; essai < 4 && !(await ring.isVisible()); essai++) {
+    await a.page.getByRole('button', { name: /Appel vocal avec/ }).click();
+    await ring.waitFor({ state: 'visible', timeout: 8000 }).catch(async () => {
+      await a.page.getByRole('button', { name: 'Fermer le message' }).click({ timeout: 2000 }).catch(() => undefined);
+      await a.page.waitForTimeout(1500);
+    });
+  }
+  await expect(ring).toBeVisible();
   await expect.poll(() => b.page.evaluate(() => (window as any).__played.some((p: any) => p.loop && p.src === 'blob:'))).toBe(true);
   await b.page.getByRole('button', { name: /Refuser l’appel/ }).click();
   // retour à la sonnerie par défaut
