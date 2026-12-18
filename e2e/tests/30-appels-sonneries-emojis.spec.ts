@@ -146,6 +146,8 @@ test('emojis : catalogue complet filtré selon l’appareil, par catégories, av
   await page.getByRole('button', { name: 'Émojis' }).click();
   const panel = page.locator('.emoji-full');
   await expect(panel.getByRole('tab')).not.toHaveCount(0);
+  await expect(panel.getByText('Chargement…')).toHaveCount(0, { timeout: 20_000 });   // le catalogue se construit après l'ouverture (plus lent sur une machine chargée)
+  await expect.poll(() => panel.getByRole('tab').count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
   const tabs = await panel.getByRole('tab').count();
   if (await panel.getByRole('tab', { name: 'Visages' }).count()) {
     // appareil qui sait dessiner les emojis : catalogue complet par catégories
