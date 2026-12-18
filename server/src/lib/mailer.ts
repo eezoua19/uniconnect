@@ -73,7 +73,7 @@ export async function flushMail(limit = 20) {
         run('UPDATE mail_outbox SET attempts = ?, last_error = ?, status = ? WHERE id = ?', attempts, String(e?.message ?? e).slice(0, 300), attempts >= MAX_ATTEMPTS ? 'failed' : 'queued', m.id);
         failed++;
         // Visible dans les journaux de l'hébergeur (sans l'adresse du destinataire) : sinon l'échec n'apparaît que dans la base
-        console.error(`[mail] envoi impossible (message ${m.id}, essai ${attempts}/${MAX_ATTEMPTS}) : ${String(e?.message ?? e).slice(0, 200)}`);
+        console.error(`[mail] envoi impossible (message ${m.id}, essai ${attempts}/${MAX_ATTEMPTS}) : ${String(e?.message ?? e).replace(/[^\s@<>"']+@[^\s@<>"']+/g, '[adresse masquée]').slice(0, 200)}`);
       }
     }
     return { sent, failed };

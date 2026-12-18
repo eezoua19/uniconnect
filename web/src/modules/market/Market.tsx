@@ -34,7 +34,7 @@ function Frame({ children, actions }: { children: React.ReactNode; actions?: Rea
 function ListingCard({ l, children, showSeller = true }: { l: any; children?: React.ReactNode; showSeller?: boolean }) {
   return (
     <article className="card market-card">
-      <Link to={`/marketplace/${l.id}`} className="market-photo" aria-label={l.title}>
+      <Link to={`/marketplace/${l.id}`} className="market-photo" aria-hidden="true" tabIndex={-1}>
         {l.photo_file_id ? <img src={fileUrl(l.photo_file_id, true)} alt="" loading="lazy" /> : <I.shop size={34} />}
       </Link>
       <div className="row wrap" style={{ ['--gap' as any]: '6px' }}><Badge kind="accent">{KIND[l.kind]}</Badge><Badge>{l.category}</Badge></div>
@@ -113,14 +113,15 @@ function PaymentCard({ c, renew }: { c: any; renew: boolean }) {
   const qc = useQueryClient(); const toast = useToast();
   const ops: string[] = c.operators;
   const [planId, setPlanId] = useState<string>(c.plans[0]?.id);
-  const [operator, setOperator] = useState<string>(ops[0] ?? 'orange');
+  const [chosen, setOperator] = useState<string>(ops[0] ?? 'orange');
+  const operator = ops.includes(chosen) ? chosen : ops[0] ?? 'orange';   // un moyen retiré par l'administration n'est plus sélectionné
   const [f, setF] = useState({ phone: '', reference: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const plan = c.plans.find((p: any) => p.id === planId) ?? c.plans[0];
   const link = payLink(c.links[operator], plan?.fee ?? 0);
   const number: string = c.numbers[operator];
   const send = useMutation({
-    mutationFn: () => api.post('/market/payments', { ...f, operator, plan: plan.id }),
+    mutationFn: () => api.post('/market/payments', { ...f, operator, plan: plan.id, fee: plan.fee }),
     onSuccess: () => { toast('Paiement déclaré : l’administration va le vérifier', 'success'); qc.invalidateQueries({ queryKey: ['market'] }); },
     onError: (e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); },
   });

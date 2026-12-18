@@ -114,6 +114,7 @@ router.put('/config', requirePerm('market.manage'), requireRecentReauth, (req, r
       else if (n && !PREFIX[o].test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: `Ce numéro ne correspond pas à ${o === 'mtn' ? 'MTN' : o[0].toUpperCase() + o.slice(1)} (préfixes ivoiriens)` });
     }
     const list = v.plans ?? ((v.fee ?? 0) > 0 ? [{ label: 'Abonnement', fee: v.fee!, days: v.duration_days ?? 30 }] : []);
+    if (v.plans === undefined && v.fee === undefined) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Indiquez les forfaits (liste vide pour désactiver l’abonnement)' });
     if (list.length > 0 && !OPERATORS.some((o) => v.numbers[o] || v.links[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseignez au moins un numéro ou un lien de paiement' });
     if (list.length > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indiquez le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
     if (new Set(list.map((p) => p.label.toLowerCase())).size !== list.length) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Deux forfaits ne peuvent pas porter le même nom' });
@@ -155,11 +156,13 @@ router.post('/payments', requirePerm('market.use'), (req, res) => {
   if (!c.configured) throw new HttpError(409, 'Le paiement n’est pas encore configuré par l’administration.', 'not_configured');
   const b = parse(z.object({
     operator: z.enum(OPERATORS), phone, plan: z.string().max(10).optional(),
+    fee: z.coerce.number().int().min(1, 'Rechargez la page : le prix n’est pas indiqué'),   // le prix que l'étudiant a vu et payé
     reference: z.string().trim().toUpperCase().min(5).max(40).regex(/^[A-Z0-9._-]+$/, 'Référence : lettres, chiffres, points et tirets'),
   }), req.body);
   if (!c.operators.includes(b.operator)) throw badRequest('Ce moyen de paiement n’est pas proposé');
   const plan = b.plan ? c.plans.find((p) => p.id === b.plan) : c.plans.length === 1 ? c.plans[0] : undefined;
   if (!plan) throw badRequest('Choisissez un forfait');
+  if (b.fee !== plan.fee) throw new HttpError(409, `Les tarifs ont changé (${plan.label} : ${plan.fee} FCFA). Rechargez la page avant de payer, et si vous avez déjà payé l’ancien montant, contactez l’administration.`, 'plan_changed');
   if (get("SELECT 1 FROM market_payments WHERE user_id = ? AND status = 'pending'", u.id)) throw conflict('Un paiement est déjà en cours de vérification');
   if (get("SELECT 1 FROM market_payments WHERE operator = ? AND reference = ? AND status != 'rejected'", b.operator, b.reference)) throw conflict('Cette référence a déjà été utilisée');
   const r = run('INSERT INTO market_payments(user_id, operator, phone, reference, amount, duration_days) VALUES (?,?,?,?,?,?)', u.id, b.operator, b.phone, b.reference, plan.fee, plan.days);
@@ -192,6 +195,8 @@ router.post('/payments/:id/decide', requirePerm('market.manage'), (req, res) => 
     expires = new Date(from + p.duration_days * 86400_000).toISOString();
   }
   run('UPDATE market_payments SET status = ?, note = ?, decided_by = ?, decided_at = ?, expires_at = ? WHERE id = ?', status, b.note || null, req.user!.id, now(), expires, p.id);
+  // Désactiver un vendeur : toutes ses activations en cours tombent, pas seulement la ligne cliquée (renouvellements cumulés)
+  if (b.action === 'revoke') run("UPDATE market_payments SET status = 'revoked', note = COALESCE(note, ?), decided_by = ?, decided_at = ? WHERE user_id = ? AND status = 'approved' AND (expires_at IS NULL OR expires_at > ?)", b.note, req.user!.id, now(), p.user_id, now());
   audit(req, `market.payment_${status}`, 'market_payment', p.id, { user: p.user_id, note: b.note }, status === 'approved' ? 'info' : 'warning');
   const title = status === 'approved' ? 'Votre compte vendeur est activé' : status === 'rejected' ? 'Paiement non validé' : 'Compte vendeur désactivé';
   notify([p.user_id], { category: 'community', title, body: b.note || undefined, link: '/marketplace/vendre', dedupeKey: `market-decision:${p.id}:${status}` });

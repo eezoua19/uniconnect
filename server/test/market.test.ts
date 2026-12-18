@@ -11,7 +11,7 @@ before(async () => {
 after(async () => { await w.close(); });
 
 const listing = { kind: 'product', title: 'Livre d’algorithmique', description: 'Très bon état, annoté au crayon.', category: 'Livres et cours', price: 3500 };
-const pay = { operator: 'orange', phone: '07 00 00 00 01', reference: 'mp240101.1234' };
+const pay = { operator: 'orange', phone: '07 00 00 00 01', reference: 'mp240101.1234', fee: 2000 };
 let payId: number, listingId: number;
 
 describe('Marketplace — activation payante et annonces', () => {
@@ -142,10 +142,13 @@ describe('Marketplace — forfaits, liens de paiement et profil vendeur', () => 
   });
   test('le paiement suit le forfait choisi, et refuse un moyen non proposé', async () => {
     const t = await as(w, 'stu3');
-    const base = { phone: '0700000003', reference: 'FORF-0001' };
+    const base = { phone: '0700000003', reference: 'FORF-0001', fee: 5000 };
     assert.equal((await t.post('/api/market/payments', { ...base, operator: 'orange' })).status, 400);   // plusieurs forfaits : il faut choisir
     assert.equal((await t.post('/api/market/payments', { ...base, operator: 'orange', plan: 'p9' })).status, 400);
     assert.equal((await t.post('/api/market/payments', { ...base, operator: 'mtn', plan: 'p2' })).status, 400);   // MTN non proposé
+    const stale = await t.post('/api/market/payments', { ...base, fee: 3000, operator: 'wave', plan: 'p2' });   // l'étudiant a vu un autre prix
+    assert.equal(stale.status, 409); assert.equal(stale.json.error.code, 'plan_changed');
+    assert.equal((await t.post('/api/market/payments', { phone: base.phone, reference: base.reference, operator: 'wave', plan: 'p2' })).status, 422);   // le prix vu est obligatoire
     const r = await t.post('/api/market/payments', { ...base, operator: 'wave', plan: 'p2' });
     assert.equal(r.status, 201);
     const row = db.all('SELECT amount, duration_days FROM market_payments WHERE id = ?', r.json.id)[0];
@@ -166,5 +169,22 @@ describe('Marketplace — forfaits, liens de paiement et profil vendeur', () => 
     assert.equal((await buyer.get('/api/market/sellers/' + w.ids.stu3)).status, 404);
     assert.equal((await admin.get('/api/market/sellers/' + w.ids.stu3)).status, 200);   // la modération voit toujours
     assert.equal((await buyer.get('/api/market/sellers/999999')).status, 404);
+  });
+  test('désactiver un vendeur annule toutes ses activations en cours, pas seulement la ligne cliquée', async () => {
+    const t = await as(w, 'stu3');
+    db.run("UPDATE market_payments SET status = 'approved', expires_at = ? WHERE user_id = ?", new Date(Date.now() + 86400_000).toISOString(), w.ids.stu3);
+    const second = await t.post('/api/market/payments', { operator: 'orange', phone: '0700000003', reference: 'FORF-0002', fee: 2000, plan: 'p1' });
+    assert.equal(second.status, 201);
+    assert.equal((await admin.post('/api/market/payments/' + second.json.id + '/decide', { action: 'approve' })).status, 200);
+    assert.equal((await buyer.get('/api/market/sellers/' + w.ids.stu3)).status, 200);   // deux activations en cours
+    assert.equal((await admin.post('/api/market/payments/' + second.json.id + '/decide', { action: 'revoke', note: 'Annonces trompeuses' })).status, 200);
+    assert.equal((await t.get('/api/market/config')).json.me.status, 'revoked');
+    assert.equal((await buyer.get('/api/market/sellers/' + w.ids.stu3)).status, 404);   // plus aucune activation valable
+  });
+  test('un PUT sans forfaits ni frais est refusé au lieu d’effacer les forfaits', async () => {
+    db.run('UPDATE sessions SET reauth_at = ?', new Date().toISOString());
+    const r = await admin.req('PUT', '/api/market/config', { payee: 'CERAP', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '' } });
+    assert.equal(r.status, 422); assert.ok(r.json.error.details.plans);
+    assert.equal((await buyer.get('/api/market/config')).json.plans.length, 2);
   });
 });
