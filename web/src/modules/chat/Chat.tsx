@@ -8,6 +8,7 @@ import { callsSupported, startCall, useCall } from '../../lib/call';
 import { joinGroupCall, useGroupCall } from '../../lib/groupCall';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { PersonAvatar, openPerson } from '../../components/Person';
 import { REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactions, isVoice, listStamp, mentionQuery, previewText, tickFor, type Tick } from './chatUtils';
 import { EmojiPicker } from '../../components/EmojiPicker';
 import { VoicePlayer, useVoiceRecorder, voiceSupported } from './Voice';
@@ -119,8 +120,9 @@ function ConvItem({ conv: c, active, typingUser, myId, onOpen }: { conv: any; ac
   const mine = last && last.sender_id === myId;
   const sender = last && !mine && c.kind === 'group' ? c.members.find((m: any) => m.id === last.sender_id) : null;
   const typist = typingUser ? c.members.find((m: any) => m.id === typingUser) : null;
+  const other = c.kind === 'direct' ? c.members.find((m: any) => m.id !== myId) : null;
   return (
-    <button className={`chat-item ${active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={onOpen}>
+    <div className="chat-item-wrap"><button className={`chat-item ${active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={onOpen}>
       <ConvAvatar conv={c} />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="chat-item-top"><strong>{c.display_title}</strong><span className={`chat-stamp ${c.unread > 0 ? 'hot' : ''}`}>{listStamp(last?.created_at ?? c.created_at)}</span></div>
@@ -133,7 +135,7 @@ function ConvItem({ conv: c, active, typingUser, myId, onOpen }: { conv: any; ac
           {c.unread > 0 && <span className="chat-unread" aria-label={`${c.unread} non lu${c.unread > 1 ? 's' : ''}`}>{c.unread > 99 ? '99+' : c.unread}</span>}
         </div>
       </div>
-    </button>
+    </button>{other && <PersonAvatar person={other} className="chat-item-photo"><span /></PersonAvatar>}</div>
   );
 }
 
@@ -144,12 +146,12 @@ export function Ticks({ state }: { state: Tick }) {
   return <span className={`ticks ${state}`} role="img" title={label} aria-label={label}>{state === 'sent' ? <I.check size={15} /> : <I.checks size={16} />}</span>;
 }
 
-function ConvAvatar({ conv, size }: { conv: any; size?: 'sm' }) {
+function ConvAvatar({ conv, size, open }: { conv: any; size?: 'sm'; open?: boolean }) {
   const { me } = useAuth();
   const others = conv.members.filter((m: any) => m.id !== me!.user.id);
   if (conv.kind === 'group') return <span className={`avatar chat-av group ${size ?? ''}`}><I.users size={18} /></span>;
   const o = others[0];
-  return <div className="chat-av-wrap"><Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />{o?.online && <span className="chat-online" title="En ligne" />}</div>;
+  return <div className="chat-av-wrap">{open && o ? <PersonAvatar person={o} /> : <Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />}{o?.online && <span className="chat-online" title="En ligne" />}</div>;
 }
 
 const nameColor = (id: number) => ['#1F5FD1', '#C8791E', '#2E9E6E', '#7A3FC2', '#C53A2E', '#12408F'][id % 6];
@@ -379,7 +381,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
     <>
       <header className="chat-head">
         <Button variant="ghost" size="sm" icon className="chat-back" onClick={onBack} aria-label="Retour"><I.chevL /></Button>
-        <ConvAvatar conv={conv} />
+        <ConvAvatar conv={conv} open />
         <button className="grow chat-head-title" onClick={() => setInfo(true)}>
           <strong>{conv.display_title}</strong>
           <span className={`small ${typist ? 'chat-typing-text' : others[0]?.online && conv.kind === 'direct' ? 'chat-online-text' : 'muted'}`}>{status}{conv.context_entity === 'lost_item' && <> · <Badge kind="accent">À propos d’un objet perdu</Badge></>}</span>
@@ -413,7 +415,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
               <div data-mid={m.id} className={`msg ${flash === m.id ? 'flash' : ''} ${!mine && m.mentions?.includes(myId) ? 'cites-me' : ''} ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${reactions.length ? 'has-reactions' : ''} ${sel === m.id ? 'selected' : ''}`} {...(numeric && !m.deleted_at ? swipe(m) : {})}>
                 {numeric && !m.deleted_at && <span className="swipe-hint" aria-hidden="true"><I.reply size={16} /></span>}
                 <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`} onClick={() => { if (!swiped.current) setSel(sel === m.id ? null : m.id); }}>
-                  {!mine && !cont && conv.kind === 'group' && <div className="bubble-author" style={{ color: nameColor(m.sender_id) }}>{nameOf(m.sender_id)}</div>}
+                  {!mine && !cont && conv.kind === 'group' && <button type="button" className="bubble-author" aria-haspopup="dialog" style={{ color: nameColor(m.sender_id) }} onClick={() => { const p = conv.members.find((x: any) => x.id === m.sender_id); if (p) openPerson(p); }}>{nameOf(m.sender_id)}</button>}
                   {m.deleted_at ? <em className="bubble-deleted">🚫 Message supprimé</em> : <>
                     {m.forwarded && <small className="bubble-fwd"><I.forward size={12} /> Transféré</small>}
                     {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
@@ -513,7 +515,7 @@ function ConversationInfo({ conv, onClose }: { conv: any; onClose: () => void })
   return (
     <Modal title={conv.kind === 'group' ? conv.title : 'Conversation privée'} onClose={onClose}>
       <div className="stack">
-        {conv.members.map((m: any) => <div key={m.id} className="row"><Avatar first={m.first_name} last={m.last_name} fileId={m.avatar_file_id} /><span className="grow">{m.first_name} {m.last_name}{m.id === me!.user.id && ' (vous)'}</span>{m.online && <Badge kind="success" dot>En ligne</Badge>}</div>)}
+        {conv.members.map((m: any) => <div key={m.id} className="row"><PersonAvatar person={m} /><span className="grow">{m.first_name} {m.last_name}{m.id === me!.user.id && ' (vous)'}</span>{m.online && <Badge kind="success" dot>En ligne</Badge>}</div>)}
         <hr style={{ margin: '4px 0' }} />
         {other && <Button variant={conv.blocked ? 'secondary' : 'danger'} onClick={() => block.mutate(!conv.blocked)}>{conv.blocked ? 'Débloquer' : `Bloquer ${other.first_name}`}</Button>}
         {owner && <Button onClick={() => confirm('Quitter ce groupe ?') && leave.mutate()}>Quitter le groupe</Button>}

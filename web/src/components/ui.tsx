@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { ApiError } from '../lib/api';
 import { I } from './icons';
 
+const openModals: string[] = [];
+
 // ───── Toasts ─────
 type Toast = { id: number; text: string; kind: 'info' | 'success' | 'error' };
 const ToastCtx = createContext<(text: string, kind?: Toast['kind']) => void>(() => {});
@@ -94,10 +96,13 @@ export function CountUp({ value, duration = 700 }: { value: number; duration?: n
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // fenêtres superposées : seule celle du dessus réagit au clavier
+  useEffect(() => { openModals.push(titleId); return () => { openModals.splice(openModals.indexOf(titleId), 1); }; }, [titleId]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (openModals.at(-1) !== titleId) return;
       if (e.key === 'Escape') onClose();
       if (e.key === 'Tab' && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])');
@@ -109,8 +114,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus(); };
-  }, [onClose]);
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = openModals.length ? 'hidden' : ''; prev?.focus(); };
+  }, [onClose, titleId]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={ref}>

@@ -5,6 +5,7 @@ import { useIsFetching, useQuery, useQueryClient, useMutation } from '@tanstack/
 import { api, qs, relative } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { I } from '../components/icons';
+import { PersonLayer } from '../components/Person';
 import { Avatar, Button, Empty, ListSkeleton } from '../components/ui';
 import { effectiveDark, setTheme, useDisplay } from '../lib/display';
 const GroupCallLayer = lazy(() => import('../modules/chat/GroupCallLayer').then((m) => ({ default: m.GroupCallLayer })));
@@ -240,6 +241,7 @@ export function Shell() {
       <TopProgress />
 
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
+      <PersonLayer />
       {can('chat.use') && <Suspense fallback={null}><CallLayer /><GroupCallLayer /></Suspense>}
       {can('assist.use') && <Suspense fallback={null}><AssistWidget /></Suspense>}
       {me && me.user.onboarded_at && <BiometricPrompt />}

@@ -7,9 +7,15 @@ test.describe('Tableau de bord', () => {
     await page.goto('/');
     const week = page.getByRole('region', { name: 'Ma semaine' });
     await expect(week).toBeVisible();
+    const slots: { starts_at: string }[] = (await (await page.request.get('/api/dashboard')).json()).week;   // requête hors de la page (même session) : sous Firefox, un fetch lancé par evaluate faisait planter l'onglet
+    // Les cours de démonstration commencent « demain » : le week-end, la semaine en cours (lundi → samedi) est réellement vide et la page le dit
+    if (!slots.some((s) => new Date(s.starts_at).getUTCDay() !== 0)) {
+      expect([0, 6]).toContain(new Date().getUTCDay());
+      await expect(week).toContainText('Aucun créneau cette semaine');
+      return;
+    }
     await expect(week.locator('.week-col')).toHaveCount(6);
-    const real = (await (await page.request.get('/api/dashboard')).json()).week.length;   // requête hors de la page (même session) : sous Firefox, un fetch lancé par evaluate faisait planter l'onglet
-    if (real) await expect(week.locator('.week-sum')).toContainText('au programme cette semaine');
+    await expect(week.locator('.week-sum')).toContainText('au programme cette semaine');
     // Chaque jour a un nom accessible lisible (durée ou « libre »), jamais un simple chiffre
     for (const label of await week.locator('.week-col').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''))) expect(label).toMatch(/ : (\d+ h|\d+ min|libre)/);
   });

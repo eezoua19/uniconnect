@@ -489,3 +489,15 @@ button.chat-bar { cursor: pointer; } button.chat-bar:hover { background: var(--a
   .gcall.has-stage:not(.is-mini) .gcall-controls { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; flex-wrap: nowrap; gap: 5px; } .gcall.has-stage:not(.is-mini) .gcall-controls .call-btn { width: 38px; height: 38px; }
 }
 @media (max-height: 350px) { .gcall.has-stage:not(.is-mini) .gcall-controls { gap: 4px; } .gcall.has-stage:not(.is-mini) .gcall-controls .call-btn { width: 32px; height: 32px; } }
+
+/* Photo de profil cliquable et fiche de la personne */
+.avatar-btn { position: relative; display: inline-flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; transition: box-shadow var(--dur-fast); }
+.avatar-btn:hover { box-shadow: 0 0 0 3px var(--accent-100); } :root[data-theme='dark'] .avatar-btn:hover { box-shadow: 0 0 0 3px var(--accent-700); }
+.chat-item-wrap { position: relative; } .avatar-btn.chat-item-photo { position: absolute; left: 16px; top: 50%; width: 48px; height: 48px; transform: translateY(-50%); }
+button.bubble-author { display: block; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; } button.bubble-author:hover { text-decoration: underline; }
+.person-pop { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; } .person-pop p { margin: 0; } .person-pop .skill-list { justify-content: center; }
+.person-photo { width: min(260px, 70vw); aspect-ratio: 1; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: var(--accent-100); cursor: zoom-in; }
+.person-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.person-photo.is-empty { width: 140px; display: grid; place-items: center; cursor: default; color: var(--accent-800); font: 700 2.6rem var(--font-body); } :root[data-theme='dark'] .person-photo.is-empty { background: var(--accent-800); color: #fff; }
+.person-photo-full { display: block; max-width: 100%; max-height: calc(100vh - 170px); margin: 0 auto; border-radius: 12px; object-fit: contain; }
+.person-bio { white-space: pre-line; overflow-wrap: anywhere; }

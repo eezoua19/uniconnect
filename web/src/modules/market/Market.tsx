@@ -5,6 +5,7 @@ import { api, fileUrl, fmtDate, fmtDateTime, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { PersonAvatar } from '../../components/Person';
 import { useSensitive } from '../admin/Admin';
 
 // Marketplace : articles et services proposés par les étudiants. Le compte vendeur est activé par l'administration
@@ -343,7 +344,7 @@ export function SellerPage() {
         subtitle={[cohort, s.member_since ? `vendeur depuis le ${fmtDate(s.member_since)}` : null].filter(Boolean).join(' · ')}
         actions={<><Link to="/marketplace" className="btn btn-secondary">Toutes les annonces</Link>{!s.mine && <Button variant="primary" loading={write.isPending} onClick={() => write.mutate()}>Écrire au vendeur</Button>}{s.mine && <Link to="/marketplace/vendre" className="btn btn-primary">Gérer mes annonces</Link>}</>} />
       <div className="row wrap" style={{ ['--gap' as any]: '10px' }}>
-        <Avatar first={s.first_name} last={s.last_name} size="lg" fileId={s.avatar_file_id} />
+        <PersonAvatar person={s} size="lg" />
         <Badge kind={s.active ? 'success' : 'warning'}>{s.active ? 'Abonnement actif' : 'Abonnement inactif'}</Badge>
         <span className="small muted">{s.listings.filter((l: any) => l.status === 'active').length} annonce(s) en ligne</span>
       </div>

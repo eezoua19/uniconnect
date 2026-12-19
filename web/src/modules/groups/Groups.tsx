@@ -5,6 +5,7 @@ import { api, fmtDate, fmtSize, fileUrl, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Progress, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { PersonAvatar } from '../../components/Person';
 
 const COLUMNS = [['todo', 'À faire'], ['doing', 'En cours'], ['review', 'En révision'], ['done', 'Terminé']] as const;
 
@@ -213,7 +214,7 @@ function Members({ group, isLead, meId }: { group: any; isLead: boolean; meId: n
   return (
     <div className="card divider-list" style={{ padding: '0 20px', maxWidth: 720 }}>
       {group.members.map((m: any) => (
-        <div key={m.id} className="list-row"><Avatar first={m.first_name} last={m.last_name} fileId={m.avatar_file_id} /><div className="grow"><strong>{m.first_name} {m.last_name}</strong>{m.id === meId && <span className="faint"> (vous)</span>}</div>
+        <div key={m.id} className="list-row"><PersonAvatar person={m} /><div className="grow"><strong>{m.first_name} {m.last_name}</strong>{m.id === meId && <span className="faint"> (vous)</span>}</div>
           {m.status === 'invited' ? <Badge kind="warning">Invité</Badge> : <Badge kind={m.role === 'lead' ? 'accent' : undefined}>{m.role === 'lead' ? 'Responsable' : 'Membre'}</Badge>}
           {isLead && m.id !== meId && <><Button size="sm" onClick={() => role.mutate({ id: m.id, role: m.role === 'lead' ? 'member' : 'lead' })}>{m.role === 'lead' ? 'Retirer responsable' : 'Nommer responsable'}</Button><Button size="sm" variant="ghost" icon aria-label="Retirer du groupe" onClick={() => confirm('Retirer ce membre ?') && remove.mutate(m.id)}><I.x size={15} /></Button></>}
         </div>))}

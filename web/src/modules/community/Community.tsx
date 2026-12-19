@@ -5,6 +5,7 @@ import { api, fmtDate, fmtDateTime, qs, relative, safeHref } from '../../lib/api
 import { useAuth } from '../../lib/auth';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { PersonAvatar, PhotoModal } from '../../components/Person';
 
 // UniCommunauté : annuaire des camarades, clubs et associations, entraide.
 
@@ -130,6 +131,7 @@ export function PersonPage() {
   const { id } = useParams();
   const q = useQuery({ queryKey: ['person', id], queryFn: () => api.get(`/social/people/${id}`) });
   const write = useWriteTo(); const student = useIsStudent();
+  const [zoom, setZoom] = useState(false);
   if (q.isLoading) return <ListSkeleton />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data;
@@ -139,7 +141,9 @@ export function PersonPage() {
     <div className="stack" style={{ ['--gap' as any]: '20px', maxWidth: 820 }}>
       <Link to="/communaute" className="small"><I.chevL size={12} style={{ verticalAlign: -1 }} /> {student ? 'Camarades' : 'Annuaire'}</Link>
       <section className="card profile-hero">
-        <Avatar first={p.first_name} last={p.last_name} fileId={p.avatar_file_id} size="lg" />
+        {p.avatar_file_id ? <button type="button" className="avatar-btn" aria-label={`Agrandir la photo de ${p.first_name} ${p.last_name}`} onClick={() => setZoom(true)}><Avatar first={p.first_name} last={p.last_name} fileId={p.avatar_file_id} size="lg" /></button>
+          : <Avatar first={p.first_name} last={p.last_name} size="lg" />}
+        {zoom && <PhotoModal fileId={p.avatar_file_id} name={`${p.first_name} ${p.last_name}`} onClose={() => setZoom(false)} />}
         <div className="grow">
           <h1 style={{ margin: 0, fontSize: "clamp(1.6rem, 4vw, 2.2rem)" }}>{p.first_name} {p.last_name}</h1>
           <div className="muted">{p.program_name ? `${p.level_code ?? ''} ${p.program_name}`.trim() : p.role_name}</div>
@@ -242,7 +246,7 @@ export function ClubPage() {
       <section className="card"><h4>Membres ({c.members.length})</h4>
         <div className="divider-list">{c.members.map((m: any) => (
           <div key={m.id} className="list-row">
-            <Avatar first={m.first_name} last={m.last_name} fileId={m.avatar_file_id} size="sm" />
+            <PersonAvatar person={m} size="sm" />
             <div className="grow"><Link to={`/communaute/profil/${m.id}`}><strong>{m.first_name} {m.last_name}</strong></Link><div className="small muted">{cohort(m)}</div></div>
             {m.role === 'lead' && <Badge kind="accent">Responsable</Badge>}
             {c.can_manage && m.id !== me?.user.id && <Button size="sm" variant="ghost" onClick={() => promote.mutate({ userId: m.id, role: m.role === 'lead' ? 'member' : 'lead' })}>{m.role === 'lead' ? 'Retirer responsable' : 'Nommer responsable'}</Button>}
@@ -283,7 +287,7 @@ export function HelpPage() {
         ? <Empty title="Aucune annonce" icon={<I.users size={36} />}>Sois le premier à demander ou proposer de l’aide.</Empty>
         : <div className="stack">{list.data.map((h: any) => (
             <article key={h.id} className="card row" style={{ alignItems: 'flex-start' }}>
-              <Avatar first={h.first_name} last={h.last_name} fileId={h.avatar_file_id} size="sm" />
+              <PersonAvatar person={{ ...h, id: h.user_id }} size="sm" />
               <div className="grow">
                 <div className="row wrap" style={{ ['--gap' as any]: '6px', marginBottom: 4 }}><HelpKind kind={h.kind} />{h.status === 'closed' && <Badge>Fermée</Badge>}</div>
                 <h4 style={{ margin: 0 }}>{h.topic}</h4>
