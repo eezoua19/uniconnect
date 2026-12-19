@@ -468,3 +468,24 @@ button.chat-bar { cursor: pointer; } button.chat-bar:hover { background: var(--a
   .gcall.is-mini { inset: auto 8px calc(200px + env(safe-area-inset-bottom)) auto; }
 }
 @media (max-height: 480px) { .gcall:not(.is-mini) { inset: 0; width: auto; height: auto; border-radius: 0; } .gcall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } .gcall-grid[data-count='3'] .is-me { grid-column: auto; } }
+
+/* Appel de groupe : écran partagé en grand, participants en bandeau */
+.gcall-share { font-size: 0.84rem; color: #9bd1ff; }
+.gcall-video.is-fit { object-fit: contain; }
+.gcall-controls { flex-wrap: wrap; }
+.gcall.has-stage:not(.is-mini) { width: min(96vw, 1060px); height: min(90vh, 740px); }
+.gcall-stage { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; } .gcall:not(.is-mini) .gcall-stage { touch-action: none; }
+.gcall.has-stage:not(.is-mini) .gcall-grid { flex: none; display: flex; height: 84px; overflow-x: auto; } .gcall.has-stage:not(.is-mini) .gcall-tile { flex: 1 0 104px; max-width: 150px; }
+.gcall.has-stage .call-avatar.big { width: 38px; height: 38px; font-size: 0.85rem; margin-bottom: 18px; } .gcall.has-stage .gcall-name { left: 4px; bottom: 4px; max-width: calc(100% - 8px); font-size: 0.72rem; }
+.gcall.is-mini .gcall-stage { flex: none; height: 150px; pointer-events: none; }
+.gcall.has-stage:fullscreen { inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.gcall.is-bare .gcall-head, .gcall.is-bare .gcall-share, .gcall.is-bare .gcall-grid, .gcall.is-bare .gcall-controls:not(:focus-within) { display: none !important; }
+@media (max-width: 720px) {
+  .gcall.has-stage:not(.is-mini) { width: auto; height: auto; } .gcall.has-stage:fullscreen { height: 100%; }
+  .gcall:not(.is-mini) .gcall-controls { gap: 8px; } .gcall:not(.is-mini) .gcall-controls .call-btn { width: 44px; height: 44px; }
+}
+@media (max-height: 480px) {
+  .gcall.has-stage:not(.is-mini) { width: auto; height: auto; padding: 8px 64px 8px 8px; gap: 6px; } .gcall.has-stage:not(.is-mini) .gcall-grid { display: none; }
+  .gcall.has-stage:not(.is-mini) .gcall-controls { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; flex-wrap: nowrap; gap: 5px; } .gcall.has-stage:not(.is-mini) .gcall-controls .call-btn { width: 38px; height: 38px; }
+}
+@media (max-height: 350px) { .gcall.has-stage:not(.is-mini) .gcall-controls { gap: 4px; } .gcall.has-stage:not(.is-mini) .gcall-controls .call-btn { width: 32px; height: 32px; } }

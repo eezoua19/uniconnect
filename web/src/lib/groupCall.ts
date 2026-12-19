@@ -1,21 +1,23 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { getSocket, onSocket } from './socket';
-import { getCall } from './call';
+import { getCall, type ShareKind } from './call';
+import { openSlides, pickScreen, shareSupported, type Slides } from './imageShare';
 
 /**
  * Appels de groupe (6 personnes au plus). Chaque participant est relié directement à chacun des autres ; le serveur ne fait que les mettre
  * en relation. L'arrivant propose la connexion à ceux qui sont déjà là : deux propositions ne peuvent pas se croiser.
  */
-export interface Peer { id: number; name: string; stream: MediaStream | null; muted: boolean; cam: boolean; status: 'connecting' | 'connected' | 'failed' }
+export interface Peer { id: number; name: string; stream: MediaStream | null; muted: boolean; cam: boolean; share: ShareKind | null; status: 'connecting' | 'connected' | 'failed' }
 export interface Room { conversationId: number; id: string; video: boolean; startedAt: number; members: { id: number; name: string }[] }
 export interface Ring extends Room { title: string; from: string }
 export interface GroupCallState {
   phase: 'idle' | 'joining' | 'active'; conversationId: number | null; title: string; startedAt: number | null;
   muted: boolean; cam: boolean; facing: 'user' | 'environment'; minimized: boolean; error: string;
+  share: ShareKind | null; shared: MediaStream | null; shareIndex: number; shareCount: number;   // ce que je montre
   local: MediaStream | null; peers: Peer[]; ring: Ring | null; rooms: Record<number, Room>;
 }
-const IDLE = { phase: 'idle' as const, conversationId: null, title: '', startedAt: null, muted: false, cam: false, facing: 'user' as const, minimized: false, local: null, peers: [] as Peer[] };
+const IDLE = { phase: 'idle' as const, conversationId: null, title: '', startedAt: null, muted: false, cam: false, facing: 'user' as const, minimized: false, share: null, shared: null, shareIndex: 0, shareCount: 0, local: null, peers: [] as Peer[] };
 let state: GroupCallState = { ...IDLE, error: '', ring: null, rooms: {} };
 const subs = new Set<() => void>();
 const set = (p: Partial<GroupCallState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
@@ -27,19 +29,27 @@ const CAMERA = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ide
 interface Link { pc: RTCPeerConnection; offerer: boolean; remote: MediaStream; ice: RTCIceCandidateInit[]; queue: Promise<void>; retries: number }
 const links = new Map<number, Link>();
 let iceServers: RTCIceServer[] | null = null;
+let slides: Slides | null = null;
 let ringTimer: number | undefined, myId = 0;
 export const setGroupCallUser = (id: number) => { myId = id; };
 
 const audioTrack = () => state.local?.getAudioTracks()[0] ?? null;
 const videoTrack = () => state.local?.getVideoTracks()[0] ?? null;
+/** Ce qui part vers les autres : l'écran partagé s'il y en a un, sinon la caméra. */
+const outgoing = () => state.shared?.getVideoTracks()[0] ?? videoTrack();
 const signal = (to: number, data: unknown) => getSocket()?.emit('gcall:signal', { conversationId: state.conversationId, to, data });
-const media = () => ({ muted: state.muted, cam: state.cam });
+const media = () => ({ muted: state.muted, cam: state.cam && !state.share, share: state.share });
+const readMedia = (m: any): Partial<Peer> => ({ muted: !!m?.muted, cam: !!m?.cam, share: m?.share === 'screen' || m?.share === 'image' ? m.share : null });
 const tellAll = () => { for (const id of links.keys()) signal(id, { media: media() }); };
 const patchPeer = (id: number, p: Partial<Peer>) => set({ peers: state.peers.map((x) => (x.id === id ? { ...x, ...p } : x)) });
 
 function closeLinks() { for (const l of links.values()) l.pc.close(); links.clear(); }
+function dropShare() {
+  state.shared?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+  slides?.stop(); slides = null;
+}
 function cleanup(error = '') {
-  closeLinks();
+  closeLinks(); dropShare();
   state.local?.getTracks().forEach((t) => t.stop());
   set({ ...IDLE, error });
 }
@@ -54,12 +64,12 @@ function open(id: number, name: string, offerer: boolean): Link {
   const pc = new RTCPeerConnection({ iceServers: iceServers ?? [] });
   const l: Link = { pc, offerer, remote: new MediaStream(), ice: [], queue: Promise.resolve(), retries: 0 };
   links.set(id, l);
-  set({ peers: [...state.peers.filter((p) => p.id !== id), { id, name, stream: null, muted: false, cam: false, status: 'connecting' }] });
+  set({ peers: [...state.peers.filter((p) => p.id !== id), { id, name, stream: null, muted: false, cam: false, share: null, status: 'connecting' }] });
   pc.ontrack = (e) => { if (!l.remote.getTracks().includes(e.track)) l.remote.addTrack(e.track); patchPeer(id, { stream: new MediaStream(l.remote.getTracks()) }); };
   pc.onicecandidate = (e) => { if (e.candidate) signal(id, { ice: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
     if (links.get(id) !== l) return;
-    if (pc.connectionState === 'connected') { l.retries = 0; patchPeer(id, { status: 'connected' }); }
+    if (pc.connectionState === 'connected') { l.retries = 0; patchPeer(id, { status: 'connected' }); void tune(); }
     if (pc.connectionState === 'failed') {
       patchPeer(id, { status: 'failed' });
       if (offerer && l.retries++ < MAX_RETRY) { pc.restartIce(); void offer(id, l); }   // changement de réseau : on retente
@@ -68,7 +78,7 @@ function open(id: number, name: string, offerer: boolean): Link {
   if (offerer) {
     // les deux voies sont réservées d'emblée, même sans caméra : l'allumer plus tard ne demande aucune renégociation
     pc.addTransceiver(audioTrack() ?? 'audio', { direction: 'sendrecv' });
-    pc.addTransceiver(videoTrack() ?? 'video', { direction: 'sendrecv', sendEncodings: [{ maxBitrate: 600_000 }] });
+    pc.addTransceiver(outgoing() ?? 'video', { direction: 'sendrecv', sendEncodings: [{ maxBitrate: 600_000 }] });
   }
   return l;
 }
@@ -79,14 +89,14 @@ async function offer(id: number, l: Link) {
 
 async function onSignal(from: number, name: string, data: any) {
   let l = links.get(from);
-  if (data?.media) { if (l) patchPeer(from, { muted: !!data.media.muted, cam: !!data.media.cam }); }
+  if (data?.media) { if (l) patchPeer(from, readMedia(data.media)); if (state.share && data.media.share && from < myId) void stopGroupShare(); }   // deux partages au même instant : un seul reste
   if (data?.sdp) {
     if (data.sdp.type === 'offer') {
-      if (!l) { l = open(from, name, false); patchPeer(from, { muted: !!data.media?.muted, cam: !!data.media?.cam }); }
+      if (!l) { l = open(from, name, false); patchPeer(from, readMedia(data.media)); }
       await l.pc.setRemoteDescription(data.sdp);
       for (const t of l.pc.getTransceivers()) {
         t.direction = 'sendrecv';
-        await t.sender.replaceTrack(t.receiver.track.kind === 'audio' ? audioTrack() : videoTrack());
+        await t.sender.replaceTrack(t.receiver.track.kind === 'audio' ? audioTrack() : outgoing());
       }
     } else { if (!l) return; await l.pc.setRemoteDescription(data.sdp); }
     for (const c of l.ice.splice(0)) await l.pc.addIceCandidate(c).catch(() => {});
@@ -165,10 +175,69 @@ export const dismissGroupError = () => set({ error: '' });
 export const minimizeGroupCall = (minimized: boolean) => set({ minimized });
 export function toggleGroupMute() { const muted = !state.muted; const t = audioTrack(); if (t) t.enabled = !muted; set({ muted }); tellAll(); }
 
+const videoSenders = () => [...links.values()].flatMap((l) => l.pc.getTransceivers().filter((t) => t.receiver.track.kind === 'video').map((t) => t.sender));
+const sendVideo = (t: MediaStreamTrack | null) => Promise.all(videoSenders().map((s) => s.replaceTrack(t).catch(() => {})));
+/** Partage : netteté du texte d'abord. L'image part autant de fois qu'il y a de participants, le débit est donc réparti entre eux. */
+async function tune() {
+  const senders = videoSenders(), sharing = !!state.share;
+  await Promise.all(senders.map(async (s) => {
+    const p = s.getParameters(); const e = p.encodings?.[0]; if (!e) return;
+    e.maxBitrate = sharing ? Math.min(2_500_000, Math.max(1_000_000, 6_000_000 / senders.length)) : 600_000;
+    if (sharing) { e.maxFramerate = 15; e.scaleResolutionDownBy = 1; } else delete e.maxFramerate;
+    (p as any).degradationPreference = sharing ? 'maintain-resolution' : 'balanced';
+    await s.setParameters(p).catch(() => {});
+  }));
+}
+
+/** L'appel d'où l'on a ouvert le choix de l'écran : s'il a changé entre-temps, on ne montre rien aux mauvaises personnes. */
+const callKey = () => (state.phase === 'active' ? `${state.conversationId}-${state.startedAt}` : '');
+const sharer = () => state.peers.find((p) => p.share);
+async function beginShare(stream: MediaStream, share: ShareKind, key: string, count = 0) {
+  const t = stream.getVideoTracks()[0];
+  const other = sharer();
+  if (!t || key !== callKey() || state.share || other) {
+    stream.getTracks().forEach((x) => x.stop());
+    if (other && key === callKey()) set({ error: `${other.name} partage déjà. Attendez la fin de son partage.` });
+    return false;
+  }
+  try { t.contentHint = 'detail'; } catch { /* non pris en charge */ }
+  t.onended = () => { void stopGroupShare(); };   // bouton « Arrêter le partage » du navigateur
+  set({ share, shared: stream, shareIndex: 0, shareCount: count, error: '' });
+  await sendVideo(t); await tune(); tellAll();
+  return true;
+}
+export async function startGroupShare() {
+  const key = callKey(); if (!key || state.share || !shareSupported()) return;
+  let stream: MediaStream;
+  try { stream = await pickScreen(); } catch (e: any) { if (e?.name !== 'NotAllowedError') set({ error: 'Le partage d’écran n’a pas pu démarrer.' }); return; }
+  await beginShare(stream, 'screen', key);
+}
+export async function startGroupImages(files: File[]) {
+  const key = callKey(); if (!key || state.share) return;
+  let s: Slides | null;
+  try { s = await openSlides(files); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
+  if (!s) return;
+  const ok = beginShare(s.stream, 'image', key, s.count);
+  if (state.shared === s.stream) slides = s;
+  if (!await ok) s.stop();
+}
+export async function stepGroupImage(delta: number) {
+  const next = state.shareIndex + delta;
+  if (!slides || next < 0 || next >= slides.count) return;
+  set({ shareIndex: next });
+  try { await slides.show(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
+}
+export async function stopGroupShare() {
+  if (!state.share) return;
+  dropShare();
+  set({ share: null, shared: null, shareIndex: 0, shareCount: 0 });
+  await sendVideo(videoTrack()); await tune(); tellAll();
+}
+
 async function sendCamera(t: MediaStreamTrack | null) {
   state.local?.getVideoTracks().forEach((old) => { old.stop(); state.local!.removeTrack(old); });
   if (t) state.local?.addTrack(t);
-  for (const l of links.values()) for (const tr of l.pc.getTransceivers()) if (tr.receiver.track.kind === 'video') await tr.sender.replaceTrack(t).catch(() => {});
+  if (!state.share) await sendVideo(t);   // un partage en cours garde la voie vidéo
   set({ local: state.local ? new MediaStream(state.local.getTracks()) : null });
 }
 async function openCamera(facing: 'user' | 'environment') {

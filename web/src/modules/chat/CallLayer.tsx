@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { acceptCall, declineCall, dismissCallNotice, flipCamera, hangup, imageShareSupported, rotateView, shareSupported, startImageShare, startShare, stepImage, stopShare, toggleCamera, toggleMinimize, toggleMute, useCall } from '../../lib/call';
+import { acceptCall, declineCall, dismissCallNotice, flipCamera, hangup, rotateView, startImageShare, startShare, stepImage, stopShare, toggleCamera, toggleMinimize, toggleMute, useCall } from '../../lib/call';
+import { imageShareSupported, shareSupported } from '../../lib/imageShare';
 import { I } from '../../components/icons';
 import { playRingtone } from '../../lib/ringtone';
 
@@ -82,7 +83,7 @@ export function useDraggable(on: boolean, shape: string) {
 
 /** Agrandir l'image reçue pour lire les détails : pincer (téléphone, tablette), molette ou double-clic (ordinateur), puis glisser. */
 const NO_ZOOM = { s: 1, x: 0, y: 0 };
-function useZoom(on: boolean, resetKey: string, onTap: () => void) {
+export function useZoom(on: boolean, resetKey: string, onTap: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   const [z, setZ] = useState(NO_ZOOM);
   const pts = useRef(new Map<number, { x: number; y: number }>());
@@ -139,7 +140,7 @@ function useZoom(on: boolean, resetKey: string, onTap: () => void) {
 }
 
 /** Plein écran du navigateur (ordinateur, Android, iPad). Sur iPhone l'appel occupe déjà toute la page. */
-function useFullscreen(ref: React.RefObject<HTMLElement | null>) {
+export function useFullscreen(ref: React.RefObject<HTMLElement | null>) {
   const [full, setFull] = useState(false);
   useEffect(() => {
     const f = () => setFull(!!document.fullscreenElement && document.fullscreenElement === ref.current);

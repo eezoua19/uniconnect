@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { getSocket, onSocket } from './socket';
+import { openSlides, pickScreen, shareSupported, type Slides } from './imageShare';
 
 /**
  * Appels voix / vidéo 1 à 1 (WebRTC). Le serveur ne relaie que la signalisation par Socket.IO ; le son et l'image vont de poste à poste.
@@ -228,13 +229,6 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pageshow', () => { void resumeCamera(); });
 }
 
-/** Ordinateurs et iPhone/iPad récents. Aucun navigateur Android ne sait partager l'écran : on y propose de montrer des images (voir startImageShare). */
-export const shareSupported = () => {
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) return false;
-  return !/Android/i.test(navigator.userAgent);   // d'anciennes versions exposent la fonction mais elle échoue toujours
-};
-export const imageShareSupported = () => typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype && typeof createImageBitmap === 'function';
-
 /** Réglages d'envoi : netteté du texte d'abord pendant un partage, fluidité d'abord pour la caméra. */
 async function tuneSender(sender: RTCRtpSender, sharing: boolean) {
   const params = sender.getParameters();
@@ -269,7 +263,7 @@ export async function startShare() {
   if (state.phase !== 'active' || state.sharing || !shareSupported()) return;
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+    stream = await pickScreen();
   } catch (e: any) {
     if (e?.name !== 'NotAllowedError') set({ error: 'Le partage d’écran n’a pas pu démarrer.' });
     return;
@@ -277,48 +271,23 @@ export async function startShare() {
   await beginShare(stream, 'screen');
 }
 
-// ── Montrer des images (captures, photos de cours) : envoyées comme une vidéo nette, sans les déposer sur le serveur ──
-const MAX_PIXELS = 1920 * 1440;   // une capture de téléphone (1080 × 2400) passe sans perte
-let slides: { files: File[]; canvas: HTMLCanvasElement; bitmap: ImageBitmap | null; timer: number } | null = null;
-function dropSlides() { if (slides) { window.clearInterval(slides.timer); slides.bitmap?.close(); slides = null; } }
-
-async function showSlide(index: number) {
-  const cur = slides; if (!cur) return;
-  const bmp = await createImageBitmap(cur.files[index]);
-  if (slides !== cur) { bmp.close(); return; }
-  cur.bitmap?.close(); cur.bitmap = bmp;
-  const k = Math.min(1, Math.sqrt(MAX_PIXELS / (bmp.width * bmp.height)));
-  const even = (n: number) => Math.max(2, Math.round((n * k) / 2) * 2);
-  cur.canvas.width = even(bmp.width); cur.canvas.height = even(bmp.height);
-  paint();
-}
-function paint() {
-  const ctx = slides?.canvas.getContext('2d'); if (!slides?.bitmap || !ctx) return;
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, slides.canvas.width, slides.canvas.height);   // image transparente : fond blanc lisible
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(slides.bitmap, 0, 0, slides.canvas.width, slides.canvas.height);
-}
+// ── Montrer des images (captures, photos de cours) ──
+let slides: Slides | null = null;
+function dropSlides() { slides?.stop(); slides = null; }
 
 export async function startImageShare(files: File[]) {
-  const images = files.filter((f) => f.type.startsWith('image/')).slice(0, 30);
-  if (state.phase !== 'active' || state.sharing || !images.length) return;
-  dropSlides();
-  const canvas = document.createElement('canvas');
-  slides = { files: images, canvas, bitmap: null, timer: 0 };
-  const mine = slides;
-  try { await showSlide(0); } catch { if (slides === mine) dropSlides(); set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
-  if (slides !== mine) return;
-  const stream = canvas.captureStream(5);
-  slides.timer = window.setInterval(paint, 500);   // une image fixe doit être redessinée pour continuer d'être envoyée
-  paint();
-  if (await beginShare(stream, 'image')) set({ shareIndex: 0, shareCount: images.length }); else dropSlides();
+  if (state.phase !== 'active' || state.sharing) return;
+  let s: Slides | null;
+  try { s = await openSlides(files); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
+  if (!s) return;
+  if (await beginShare(s.stream, 'image')) { slides = s; set({ shareIndex: 0, shareCount: s.count }); } else s.stop();
 }
 export async function stepImage(delta: number) {
   if (!slides || state.shareKind !== 'image') return;
   const next = state.shareIndex + delta;
-  if (next < 0 || next >= slides.files.length) return;
+  if (next < 0 || next >= slides.count) return;
   set({ shareIndex: next });
-  try { await showSlide(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
+  try { await slides.show(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
 }
 
 export async function stopShare() {

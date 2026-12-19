@@ -2,7 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type BrowserContextOpt
 import { ACCOUNTS, BASE, apiLogin, db, trackErrors } from './helpers';
 
 // Messagerie de groupe : sondage, épinglé, citation, recherche, modifier, transférer, programmer, favoris, et appel de groupe à trois.
-test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--auto-select-desktop-capture-source=Entire screen'] } });
 const EMAILS = [ACCOUNTS.student, 'etudiant2@demo.uniconnect.ci', 'etudiant3@demo.uniconnect.ci'];
 const PHONE: BrowserContextOptions = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true };
 const opened: BrowserContext[] = [];
@@ -150,5 +150,66 @@ test('appel de groupe à trois : tout le monde s’entend, caméra allumée en c
   await c.close(); await expect(a.getByRole('dialog', { name: /Appel de groupe/ })).toContainText('En attente des autres');
   await a.getByRole('button', { name: 'Quitter l’appel' }).click();
   await expect(a.locator('.chat-messages')).toContainText(/Appel vocal de groupe · .* · 3 participants/);
+  expect(errors.flat()).toEqual([]);
+});
+
+test('partage d’écran en groupe : reçu par tous, par celui qui arrive après, puis caméra rétablie ; images depuis Android', async ({ browser }) => {
+  test.slow();
+  const android = { ...PHONE, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' };
+  const pages = [await enter(browser, EMAILS[0]), await enter(browser, EMAILS[1]), await enter(browser, EMAILS[2], android)];
+  const [a, b, c] = pages;
+  const errors = pages.map(trackErrors);
+  const conv = await newGroup(a, 'Soutenance');
+  for (const p of pages) await p.goto(`/chat/${conv}`);
+  await a.waitForTimeout(2000);
+  const connected = (p: Page, n: number) => expect(p.locator('[data-testid="gcall-peer"][data-status="connected"]')).toHaveCount(n, { timeout: 30_000 });
+  const stage = (p: Page) => p.locator('.gcall-stage video');
+  const width = (p: Page) => stage(p).evaluate((v: HTMLVideoElement) => v.videoWidth);
+  const playing = async (p: Page) => p.evaluate(async () => { const v = document.querySelector<HTMLVideoElement>('.gcall-stage video')!; const t = v.currentTime; await new Promise((r) => setTimeout(r, 1200)); return v.currentTime > t; });
+  await a.getByRole('button', { name: /^Appel vidéo de groupe/ }).click();
+  await b.getByRole('button', { name: 'Rejoindre', exact: true }).click();
+  await connected(a, 1);
+  await a.getByRole('button', { name: 'Partager mon écran' }).click();
+  await expect(a.getByText('Vous partagez votre écran')).toBeVisible({ timeout: 15_000 });
+  // c arrive alors que le partage est déjà en cours
+  await c.getByRole('button', { name: 'Rejoindre', exact: true }).click();
+  await connected(c, 2);
+  const full = await a.evaluate(() => screen.width * devicePixelRatio);
+  for (const p of [b, c]) {
+    await expect(p.getByText(/partage son écran/)).toBeVisible();
+    await expect.poll(() => width(p), { timeout: 25_000 }).toBeGreaterThanOrEqual(Math.min(full, 1280));   // net : pas réduit à la taille d'une caméra
+    await expect.poll(() => playing(p), { timeout: 15_000 }).toBe(true);
+    await expect(p.getByRole('button', { name: /^(Partager mon écran|Montrer une capture)/ })).toHaveCount(0);   // un seul partage à la fois
+  }
+  await noOverflow(c); await shot(b, 'gpartage-ordi'); await shot(c, 'gpartage-tel');
+  await c.getByRole('button', { name: /^Pivoter/ }).click(); await shot(c, 'gpartage-tel-pivote');
+  await stage(c).tap(); await expect(c.locator('.gcall-controls')).toBeHidden(); await c.waitForTimeout(500);
+  await stage(c).tap(); await expect(c.locator('.gcall-controls')).toBeVisible();
+  await c.setViewportSize({ width: 740, height: 360 }); await noOverflow(c); await shot(c, 'gpartage-paysage');
+  for (const btn of await c.locator('.gcall-controls button').all()) await expect(btn).toBeInViewport({ ratio: 1 });
+  await c.setViewportSize({ width: 568, height: 320 }); for (const btn of await c.locator('.gcall-controls button').all()) await expect(btn).toBeInViewport({ ratio: 1 });
+  await c.setViewportSize({ width: 360, height: 740 });
+  await b.getByRole('button', { name: 'Réduire l’appel' }).click(); await expect(stage(b)).toBeVisible(); await shot(b, 'gpartage-reduit');
+  await b.getByRole('button', { name: 'Agrandir l’appel' }).click();
+
+  // fin du partage : la caméra de a revient chez tous
+  await a.getByRole('button', { name: 'Arrêter le partage d’écran' }).click();
+  for (const p of [b, c]) {
+    await expect(stage(p)).toHaveCount(0);
+    await expect.poll(() => p.evaluate(() => [...document.querySelectorAll<HTMLVideoElement>('.gcall-tile:not(.is-me) video')].some((v) => v.videoWidth > 0 && v.videoWidth <= 640)), { timeout: 20_000 }).toBe(true);
+  }
+
+  // Android ne sait pas partager l'écran : il montre des images
+  await expect(c.getByRole('button', { name: 'Partager mon écran' })).toHaveCount(0);
+  const png = Buffer.from(await c.evaluate(() => { const k = document.createElement('canvas'); k.width = 1080; k.height = 1920; const x = k.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#123'; x.font = '60px sans-serif'; x.fillText('Capture du cours', 80, 200); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await c.getByTestId('gcall-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: png }, { name: '2.png', mimeType: 'image/png', buffer: png }]);
+  await expect(c.getByText('Vous montrez une image (1 sur 2)')).toBeVisible();
+  for (const p of [a, b]) await expect.poll(() => width(p), { timeout: 25_000 }).toBe(1080);
+  await shot(a, 'gimage-ordi'); await shot(c, 'gimage-tel');
+  await c.getByRole('button', { name: 'Image suivante' }).click(); await expect(c.getByText('(2 sur 2)')).toBeVisible();
+  // celui qui montre s'en va : le partage disparaît chez les autres
+  await c.getByRole('button', { name: 'Quitter l’appel' }).click();
+  for (const p of [a, b]) await expect(stage(p)).toHaveCount(0);
+  for (const p of [a, b]) await p.getByRole('button', { name: 'Quitter l’appel' }).click();
   expect(errors.flat()).toEqual([]);
 });
