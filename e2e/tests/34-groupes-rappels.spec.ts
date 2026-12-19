@@ -157,9 +157,12 @@ test('appel de groupe : main levée vue par tous, personne qui parle mise en ava
 
   // le micro d'essai du navigateur émet un bip par seconde : la vignette s'allume, puis reste éteinte une fois le micro coupé
   const tile = a.getByTestId('gcall-peer').filter({ hasText: full(EMAILS[1]) });
-  await expect(tile).toHaveClass(/is-speaking/, { timeout: 15_000 });
+  // Sa propre vignette se base sur le micro local (partout fiable). Celle vue par les autres dépend du son reçu : sans carte son (machine d'intégration continue), le navigateur ne le mesure pas.
+  await expect(b.locator('.gcall-tile.is-me')).toHaveClass(/is-speaking/, { timeout: 15_000 });
+  if (!process.env.CI) await expect(tile).toHaveClass(/is-speaking/, { timeout: 15_000 });
   await shot(a, 'appel-main'); await shot(b, 'appel-main-tel'); await noOverflow(b);
   await b.getByRole('button', { name: 'Couper le micro' }).click();
+  await expect(b.locator('.gcall-tile.is-me')).not.toHaveClass(/is-speaking/, { timeout: 5000 });
   await expect(tile).not.toHaveClass(/is-speaking/, { timeout: 5000 }); await a.waitForTimeout(2500); await expect(tile).not.toHaveClass(/is-speaking/);
   await b.getByRole('button', { name: 'Baisser la main' }).click();
   await expect(a.getByRole('dialog', { name: /Appel de groupe/ })).not.toContainText('lève la main');
