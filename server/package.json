@@ -24,7 +24,7 @@
     "cookie-parser": "^1.4.7",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.1",
-    "helmet": "^8.1.0",
+    "helmet": "^9.0.0",
     "multer": "^2.0.2",
     "nodemailer": "^10.6.1",
     "qrcode": "^1.5.4",
