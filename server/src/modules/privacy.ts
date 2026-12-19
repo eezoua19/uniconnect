@@ -8,6 +8,7 @@ import { audit } from '../lib/audit.ts';
 import { hashPassword, verifyPassword, randomToken } from '../lib/security.ts';
 import { config } from '../config.ts';
 import { removeStatuses } from './status.ts';
+import { keepGroupsManaged } from './chat.ts';
 
 /**
  * Droits des personnes : export de ses propres données et demande de suppression du compte.
@@ -47,6 +48,7 @@ const OWNED: [string, string, string][] = [
   ['messages_favoris', 'message_stars', 'user_id'],
   ['messages_programmes', 'scheduled_messages', 'user_id'],
   ['votes_sondages', 'poll_votes', 'user_id'],
+  ['rappels_messages', 'message_reminders', 'user_id'],
 ];
 
 router.get('/export', requireAuth, limiter, (req, res) => {
@@ -99,9 +101,11 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
     run("UPDATE market_listings SET status = 'archived' WHERE seller_id = ?", u.id);
     run("UPDATE market_payments SET phone = '' WHERE user_id = ?", u.id);
     run('DELETE FROM status_views WHERE viewer_id = ?', u.id);
-    for (const t of ['message_reactions', 'message_stars', 'scheduled_messages', 'poll_votes']) run(`DELETE FROM ${t} WHERE user_id = ?`, u.id);
+    for (const t of ['message_reactions', 'message_stars', 'scheduled_messages', 'poll_votes', 'message_reminders']) run(`DELETE FROM ${t} WHERE user_id = ?`, u.id);
     run('DELETE FROM assistant_conversations WHERE user_id = ?', u.id); // supprime aussi les messages (CASCADE)
     run('DELETE FROM conversation_members WHERE user_id = ?', u.id);
+    keepGroupsManaged();
+    run("UPDATE conversations SET avatar_file_id = NULL WHERE avatar_file_id IN (SELECT id FROM files WHERE owner_id = ? AND scope = 'chat')", u.id);
     run('UPDATE files SET deleted_at = ? WHERE owner_id = ? AND scope IN (?, ?) AND deleted_at IS NULL', now(), u.id, 'avatar', 'chat');
     run('UPDATE login_history SET email = ?, ip = NULL, user_agent = NULL WHERE user_id = ?', `supprime-${u.id}@supprime.invalid`, u.id);
     // Identité : anonymisée. Le compte devient inutilisable (suspendu, mot de passe aléatoire non communiqué).

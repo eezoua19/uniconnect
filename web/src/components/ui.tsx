@@ -96,6 +96,8 @@ export function CountUp({ value, duration = 700 }: { value: number; duration?: n
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   // fenêtres superposées : seule celle du dessus réagit au clavier
   useEffect(() => { openModals.push(titleId); return () => { openModals.splice(openModals.indexOf(titleId), 1); }; }, [titleId]);
   useEffect(() => {
@@ -103,7 +105,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (openModals.at(-1) !== titleId) return;
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
       if (e.key === 'Tab' && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])');
         if (!f.length) return;
@@ -115,7 +117,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = openModals.length ? 'hidden' : ''; prev?.focus(); };
-  }, [onClose, titleId]);
+  }, [titleId]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={ref}>

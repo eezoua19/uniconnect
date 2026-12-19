@@ -12,12 +12,24 @@ import { ensurePreview, firstLink } from '../lib/linkPreview.ts';
 import { removeFromGroupCall } from '../lib/groupCalls.ts';
 
 export const router = Router();
+const MAX_MEMBERS = 100;
 
 export function isMember(convId: number, userId: number) {
   return !!get('SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, userId);
 }
 export function members(convId: number) {
   return all<{ user_id: number }>('SELECT user_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId).map((r) => r.user_id);
+}
+/** Le créateur du groupe et les responsables nommés gèrent les membres, le nom et la photo. */
+export function isManager(convId: number, userId: number) {
+  return !!get("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL AND (role = 'owner' OR is_admin = 1)", convId, userId);
+}
+/** Un groupe ne reste jamais sans responsable : à défaut, le plus ancien membre le devient. */
+export function keepGroupsManaged() {
+  run(`UPDATE conversation_members SET is_admin = 1 WHERE rowid IN (
+         SELECT (SELECT m.rowid FROM conversation_members m WHERE m.conversation_id = c.id AND m.left_at IS NULL ORDER BY m.joined_at, m.user_id LIMIT 1)
+         FROM conversations c WHERE c.kind = 'group' AND NOT EXISTS (
+           SELECT 1 FROM conversation_members o WHERE o.conversation_id = c.id AND o.left_at IS NULL AND (o.role = 'owner' OR o.is_admin = 1)))`);
 }
 export function blockedBetween(a: number, b: number) {
   return !!get('SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a);
@@ -90,7 +102,7 @@ router.get('/conversations', requirePerm('chat.use'), (req, res) => {
   const uid = req.user!.id;
   markDelivered(uid);
   const rows = all<any>(
-    `SELECT c.id, c.kind, c.title, c.context_entity, c.context_id, c.last_message_at, c.created_at, m.last_read_id,
+    `SELECT c.id, c.kind, c.title, c.avatar_file_id, c.context_entity, c.context_id, c.last_message_at, c.created_at, m.last_read_id,
        (SELECT COUNT(*) FROM messages x WHERE x.conversation_id = c.id AND x.id > m.last_read_id AND x.sender_id != ? AND x.deleted_at IS NULL) AS unread,
        (SELECT json_object('id', x.id, 'body', x.body, 'sender_id', x.sender_id, 'created_at', x.created_at, 'has_file', x.file_id IS NOT NULL,
                'poll', EXISTS (SELECT 1 FROM polls p WHERE p.message_id = x.id),
@@ -104,9 +116,9 @@ router.get('/conversations', requirePerm('chat.use'), (req, res) => {
   );
   const out = rows.map((c) => {
     const people = all<any>(
-      `SELECT u.id, u.first_name, u.last_name, u.avatar_file_id, u.show_online FROM conversation_members m JOIN users u ON u.id = m.user_id
+      `SELECT u.id, u.first_name, u.last_name, u.avatar_file_id, u.show_online, CASE WHEN m.role = 'owner' THEN 'owner' WHEN m.is_admin = 1 THEN 'admin' ELSE 'member' END AS role FROM conversation_members m JOIN users u ON u.id = m.user_id
        WHERE m.conversation_id = ? AND m.left_at IS NULL`, c.id,
-    ).map((p) => ({ id: p.id, first_name: p.first_name, last_name: p.last_name, avatar_file_id: p.avatar_file_id, online: p.show_online ? isOnline(p.id) : null }));
+    ).map((p) => ({ id: p.id, first_name: p.first_name, last_name: p.last_name, avatar_file_id: p.avatar_file_id, online: p.show_online ? isOnline(p.id) : null, role: p.role }));
     const others = people.filter((p) => p.id !== uid);
     return {
       ...c,
@@ -151,18 +163,19 @@ router.get('/conversations/:id/messages', requirePerm('chat.use'), (req, res) =>
      WHERE m.conversation_id = ? AND (? IS NULL OR m.id < ?) AND (? IS NULL OR m.id > ?) AND (? IS NULL OR m.id >= ?)
      ORDER BY m.id DESC LIMIT ${from ? 1500 : 60}`,
     convId, before, before, after, after, start, start,
-  ).reverse().map(shapeMessage);
+  ).reverse().map((m) => shapeMessage(m, req.user!.id));
   const reads = all('SELECT user_id, last_read_id, last_delivered_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL', convId);
   const first = rows[0]?.id;
   const more = first ? !!get('SELECT 1 FROM messages WHERE conversation_id = ? AND id < ? LIMIT 1', convId, first) : false;
   const starred = all<{ id: number }>('SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.conversation_id = ?', req.user!.id, convId).map((s) => s.id);
-  res.json({ messages: rows, reads, more, starred, pins: loadPins(convId) });
+  const reminders = all('SELECT r.message_id, r.remind_at FROM message_reminders r JOIN messages m ON m.id = r.message_id WHERE r.user_id = ? AND m.conversation_id = ?', req.user!.id, convId);
+  res.json({ messages: rows, reads, more, starred, reminders, pins: loadPins(convId) });
 });
 
 /** Colonnes d'un message, avec la citation (réponse), le statut auquel il répond et les réactions. */
 const MSG_COLS = `m.edited_at, m.forwarded, m.mentions,
   (SELECT json_object('url', m.link_url, 'title', l.title, 'description', l.description) FROM link_previews l WHERE l.url = m.link_url AND l.title IS NOT NULL) AS preview,
-  (SELECT json_object('question', p.question, 'multiple', p.multiple, 'closed_at', p.closed_at,
+  (SELECT json_object('question', p.question, 'multiple', p.multiple, 'anonymous', p.anonymous, 'closes_at', p.closes_at, 'closed_at', p.closed_at,
           'options', json((SELECT json_group_array(json_object('id', o.id, 'label', o.label, 'voters', json((SELECT json_group_array(v.user_id) FROM poll_votes v WHERE v.option_id = o.id))))
                       FROM (SELECT * FROM poll_options WHERE message_id = p.message_id ORDER BY position) o))) FROM polls p WHERE p.message_id = m.id) AS poll,
   m.id, m.conversation_id, m.sender_id, CASE WHEN m.deleted_at IS NULL THEN m.body ELSE NULL END AS body, m.client_id, m.created_at, m.deleted_at,
@@ -174,7 +187,21 @@ const MSG_COLS = `m.edited_at, m.forwarded, m.mentions,
        CASE WHEN m.status_id IS NULL OR (SELECT s.expires_at FROM statuses s WHERE s.id = m.status_id) < strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN json('true') ELSE json('false') END) END AS status_reply,
   (SELECT json_group_array(json_object('user_id', x.user_id, 'emoji', x.emoji)) FROM message_reactions x WHERE x.message_id = m.id) AS reactions`;
 
-function shapeMessage(m: any) {
+/**
+ * Sondage tel qu'il est envoyé aux membres. Anonyme : seuls les totaux partent ; les choix de la personne (`mine`) ne figurent
+ * que dans une réponse qui lui est destinée, jamais dans ce qui est diffusé au groupe.
+ */
+function shapePoll(json: string, viewer?: number) {
+  const p = JSON.parse(json);
+  const people = new Set<number>(p.options.flatMap((o: any) => o.voters)).size;
+  const mine = viewer ? { mine: p.options.filter((o: any) => o.voters.includes(viewer)).map((o: any) => o.id) } : {};
+  return {
+    ...p, ...mine, people, anonymous: !!p.anonymous, closed_at: p.closed_at ?? (p.closes_at && p.closes_at <= now() ? p.closes_at : null),
+    options: p.options.map((o: any) => ({ id: o.id, label: o.label, count: o.voters.length, voters: p.anonymous ? [] : o.voters })),
+  };
+}
+
+function shapeMessage(m: any, viewer?: number) {
   return {
     ...m,
     reply_to: m.reply_to ? JSON.parse(m.reply_to) : null,
@@ -183,7 +210,7 @@ function shapeMessage(m: any) {
     forwarded: !!m.forwarded,
     mentions: m.deleted_at ? [] : JSON.parse(m.mentions ?? '[]'),
     preview: m.preview && !m.deleted_at ? JSON.parse(m.preview) : null,
-    poll: m.poll && !m.deleted_at ? JSON.parse(m.poll) : null,
+    poll: m.poll && !m.deleted_at ? shapePoll(m.poll, viewer) : null,
   };
 }
 
@@ -217,8 +244,8 @@ export function trackLink(id: number, body: string | null | undefined) {
   if (url) void ensurePreview(url).then((fresh) => { if (fresh) broadcastMessage(id); }).catch(() => {});
 }
 
-export function loadMessage(id: number) {
-  return shapeMessage(get<any>(`SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL WHERE m.id = ?`, id));
+export function loadMessage(id: number, viewer?: number) {
+  return shapeMessage(get<any>(`SELECT ${MSG_COLS} FROM messages m LEFT JOIN files f ON f.id = m.file_id AND m.deleted_at IS NULL WHERE m.id = ?`, id), viewer);
 }
 
 const msgSchema = z.object({
@@ -228,7 +255,7 @@ const msgSchema = z.object({
   client_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
 });
 
-interface PostInput { body: string; file_id?: number | null; reply_to_id?: number | null; client_id: string; status?: { id: number; preview: string }; forwarded?: boolean; poll?: { question: string; options: string[]; multiple: boolean } }
+interface PostInput { body: string; file_id?: number | null; reply_to_id?: number | null; client_id: string; status?: { id: number; preview: string }; forwarded?: boolean; poll?: { question: string; options: string[]; multiple: boolean; anonymous: boolean; closes_at: string | null } }
 
 /** Enregistre un message et le diffuse. Utilisé par l'envoi classique et par la réponse à un statut. */
 export function postMessage(user: AuthUser, convId: number, b: PostInput) {
@@ -253,7 +280,7 @@ export function postMessage(user: AuthUser, convId: number, b: PostInput) {
     const r = run('INSERT INTO messages(conversation_id, sender_id, body, client_id, reply_to_id, status_id, status_preview, forwarded, mentions) VALUES (?,?,?,?,?,?,?,?,?)',
       convId, uid, b.body || null, b.client_id, b.reply_to_id ?? null, b.status?.id ?? null, b.status?.preview ?? null, b.forwarded ? 1 : 0, mentions);
     if (b.poll) {
-      run('INSERT INTO polls(message_id, question, multiple) VALUES (?,?,?)', r.id, b.poll.question, b.poll.multiple ? 1 : 0);
+      run('INSERT INTO polls(message_id, question, multiple, anonymous, closes_at) VALUES (?,?,?,?,?)', r.id, b.poll.question, b.poll.multiple ? 1 : 0, b.poll.anonymous ? 1 : 0, b.poll.closes_at);
       b.poll.options.forEach((o, i) => run('INSERT INTO poll_options(message_id, position, label) VALUES (?,?,?)', r.id, i, o));
     }
     if (b.file_id) run('UPDATE messages SET file_id = ? WHERE id = ?', claimFile(b.file_id, user, 'chat', convId), r.id);
@@ -302,13 +329,16 @@ router.post('/conversations/:id/members', requirePerm('chat.use'), (req, res) =>
   const convId = Number(req.params.id);
   const { user_ids } = parse(z.object({ user_ids: z.array(z.coerce.number().int().positive()).min(1).max(50) }), req.body);
   const conv = get<any>('SELECT * FROM conversations WHERE id = ?', convId);
-  const me = get<any>('SELECT role FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, req.user!.id);
-  if (!conv || !me) throw notFound('Conversation');
-  if (conv.kind !== 'group' || me.role !== 'owner') throw forbidden('Seul le créateur du groupe gère les membres');
-  for (const id of user_ids) {
-    run(`INSERT INTO conversation_members(conversation_id, user_id) SELECT ?, id FROM users WHERE id = ? AND status = 'active'
-         ON CONFLICT(conversation_id, user_id) DO UPDATE SET left_at = NULL`, convId, id);
-  }
+  const uid = req.user!.id;
+  if (!conv || !isMember(convId, uid)) throw notFound('Conversation');
+  if (conv.kind !== 'group' || !isManager(convId, uid)) throw forbidden('Seuls les responsables du groupe gèrent les membres');
+  const cur = members(convId);
+  const fresh = [...new Set(user_ids)].filter((id) => !cur.includes(id));
+  if (cur.length + fresh.length > MAX_MEMBERS) throw badRequest(`${MAX_MEMBERS} membres au maximum dans un groupe`);
+  if (fresh.some((id) => blockedBetween(uid, id))) throw forbidden('Cette personne ne peut pas être ajoutée');
+  const added = fresh.filter((id) => run(`INSERT INTO conversation_members(conversation_id, user_id) SELECT ?, id FROM users WHERE id = ? AND status = 'active'
+         ON CONFLICT(conversation_id, user_id) DO UPDATE SET left_at = NULL, joined_at = ?, role = 'member', is_admin = 0`, convId, id, now()).changes);
+  notify(added, { category: 'message', title: `Vous avez été ajouté au groupe « ${conv.title} »`, body: `Par ${req.user!.first_name} ${req.user!.last_name}`, link: `/chat/${convId}`, dedupeKey: `group-add:${convId}:${now().slice(0, 13)}` });
   emitToUsers(members(convId), 'conversation', { id: convId });
   res.json({ ok: true });
 });
@@ -316,10 +346,19 @@ router.post('/conversations/:id/members', requirePerm('chat.use'), (req, res) =>
 router.delete('/conversations/:id/members/:userId', requirePerm('chat.use'), (req, res) => {
   const convId = Number(req.params.id);
   const target = Number(req.params.userId);
-  const me = get<any>('SELECT role FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, req.user!.id);
-  if (!me) throw notFound('Conversation');
-  if (target !== req.user!.id && me.role !== 'owner') throw forbidden();
+  if (!isMember(convId, req.user!.id)) throw notFound('Conversation');
+  const group = get<any>('SELECT kind FROM conversations WHERE id = ?', convId).kind === 'group';
+  if (target !== req.user!.id) {
+    if (!group || !isManager(convId, req.user!.id)) throw forbidden('Seuls les responsables du groupe gèrent les membres');
+    const t = get<any>('SELECT role FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL', convId, target);
+    if (!t) throw notFound('Membre');
+    if (t.role === 'owner') throw forbidden('Le créateur du groupe ne peut pas être retiré');
+  }
   run('UPDATE conversation_members SET left_at = ? WHERE conversation_id = ? AND user_id = ?', now(), convId, target);
+  if (group) {
+    run("UPDATE conversation_members SET role = 'member', is_admin = 0 WHERE conversation_id = ? AND user_id = ?", convId, target);
+    keepGroupsManaged();
+  }
   run('DELETE FROM scheduled_messages WHERE conversation_id = ? AND user_id = ?', convId, target);
   removeFromGroupCall(convId, target);
   emitToUsers([...members(convId), target], 'conversation', { id: convId });
@@ -344,6 +383,7 @@ router.delete('/messages/:id', requirePerm('chat.use'), (req, res) => {
   run('UPDATE messages SET deleted_at = ? WHERE id = ?', now(), m.id);
   run('DELETE FROM message_reactions WHERE message_id = ?', m.id);
   run('DELETE FROM message_stars WHERE message_id = ?', m.id);
+  run('DELETE FROM message_reminders WHERE message_id = ?', m.id);
   const wasPinned = run('DELETE FROM message_pins WHERE message_id = ?', m.id).changes > 0;
   emitToUsers(members(m.conversation_id), 'message_deleted', { id: m.id, conversationId: m.conversation_id });
   if (wasPinned) emitToUsers(members(m.conversation_id), 'pins', { conversationId: m.conversation_id, pins: loadPins(m.conversation_id) });

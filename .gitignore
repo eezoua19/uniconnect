@@ -1,4 +1,5 @@
 node_modules/
+web/public/ocr/
 dist/
 .env
 server/data/

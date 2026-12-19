@@ -8,16 +8,17 @@ import { openSlides, pickScreen, shareSupported, type Slides } from './imageShar
  * Appels de groupe (6 personnes au plus). Chaque participant est relié directement à chacun des autres ; le serveur ne fait que les mettre
  * en relation. L'arrivant propose la connexion à ceux qui sont déjà là : deux propositions ne peuvent pas se croiser.
  */
-export interface Peer { id: number; name: string; stream: MediaStream | null; muted: boolean; cam: boolean; share: ShareKind | null; status: 'connecting' | 'connected' | 'failed' }
+export interface Peer { id: number; name: string; stream: MediaStream | null; muted: boolean; cam: boolean; share: ShareKind | null; hand: number; status: 'connecting' | 'connected' | 'failed' }
 export interface Room { conversationId: number; id: string; video: boolean; startedAt: number; members: { id: number; name: string }[] }
 export interface Ring extends Room { title: string; from: string }
 export interface GroupCallState {
   phase: 'idle' | 'joining' | 'active'; conversationId: number | null; title: string; startedAt: number | null;
+  hand: boolean; speaking: number[]; speaker: number | null;   // qui parle en ce moment, et la dernière personne à s'être fait entendre
   muted: boolean; cam: boolean; facing: 'user' | 'environment'; minimized: boolean; error: string;
   share: ShareKind | null; shared: MediaStream | null; shareIndex: number; shareCount: number;   // ce que je montre
   local: MediaStream | null; peers: Peer[]; ring: Ring | null; rooms: Record<number, Room>;
 }
-const IDLE = { phase: 'idle' as const, conversationId: null, title: '', startedAt: null, muted: false, cam: false, facing: 'user' as const, minimized: false, share: null, shared: null, shareIndex: 0, shareCount: 0, local: null, peers: [] as Peer[] };
+const IDLE = { phase: 'idle' as const, conversationId: null, title: '', startedAt: null, hand: false, speaking: [] as number[], speaker: null, muted: false, cam: false, facing: 'user' as const, minimized: false, share: null, shared: null, shareIndex: 0, shareCount: 0, local: null, peers: [] as Peer[] };
 let state: GroupCallState = { ...IDLE, error: '', ring: null, rooms: {} };
 const subs = new Set<() => void>();
 const set = (p: Partial<GroupCallState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
@@ -38,10 +39,31 @@ const videoTrack = () => state.local?.getVideoTracks()[0] ?? null;
 /** Ce qui part vers les autres : l'écran partagé s'il y en a un, sinon la caméra. */
 const outgoing = () => state.shared?.getVideoTracks()[0] ?? videoTrack();
 const signal = (to: number, data: unknown) => getSocket()?.emit('gcall:signal', { conversationId: state.conversationId, to, data });
-const media = () => ({ muted: state.muted, cam: state.cam && !state.share, share: state.share });
-const readMedia = (m: any): Partial<Peer> => ({ muted: !!m?.muted, cam: !!m?.cam, share: m?.share === 'screen' || m?.share === 'image' ? m.share : null });
+const media = () => ({ muted: state.muted, cam: state.cam && !state.share, share: state.share, hand: state.hand });
+const readMedia = (id: number, m: any): Partial<Peer> => ({ hand: m?.hand ? state.peers.find((p) => p.id === id)?.hand || Date.now() : 0, muted: !!m?.muted, cam: !!m?.cam, share: m?.share === 'screen' || m?.share === 'image' ? m.share : null });
 const tellAll = () => { for (const id of links.keys()) signal(id, { media: media() }); };
 const patchPeer = (id: number, p: Partial<Peer>) => set({ peers: state.peers.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+
+// Qui parle : le navigateur connaît déjà le niveau sonore de chaque voix reçue, rien de plus ne circule sur le réseau
+const SPEAK = 0.02, HOLD_MS = 900;
+let levels: number | undefined;
+const heard = new Map<number, number>();
+async function readLevels() {
+  const t = Date.now(); let top = SPEAK, loudest: number | null = null;
+  const hear = (id: number, level: number) => { if (level > SPEAK) heard.set(id, t); if (level > top) { top = level; loudest = id; } };
+  for (const [id, l] of links) {
+    if (state.peers.find((p) => p.id === id)?.muted) continue;
+    const r = l.pc.getReceivers().find((x) => x.track.kind === 'audio');
+    hear(id, Math.max(0, ...(r?.getSynchronizationSources?.() ?? []).map((s) => s.audioLevel ?? 0)));
+  }
+  const mic = state.muted ? undefined : [...links.values()][0]?.pc.getSenders().find((s) => s.track?.kind === 'audio');
+  try { (await mic?.getStats())?.forEach((s: any) => { if (s.type === 'media-source' && s.kind === 'audio') hear(myId, s.audioLevel ?? 0); }); } catch { /* connexion fermée entre-temps */ }
+  if (state.phase !== 'active') return;
+  const speaking = [...heard].filter(([id, at]) => t - at < HOLD_MS && (id === myId ? !state.muted : links.has(id))).map(([id]) => id).sort((x, y) => x - y);
+  // on garde la même personne en avant tant qu'elle parle : l'affichage ne saute pas d'une vignette à l'autre
+  const speaker = state.speaker !== null && speaking.includes(state.speaker) ? state.speaker : loudest ?? state.speaker;
+  if (speaker !== state.speaker || speaking.join() !== state.speaking.join()) set({ speaking, speaker });
+}
 
 function closeLinks() { for (const l of links.values()) l.pc.close(); links.clear(); }
 function dropShare() {
@@ -49,6 +71,7 @@ function dropShare() {
   slides?.stop(); slides = null;
 }
 function cleanup(error = '') {
+  window.clearInterval(levels); levels = undefined; heard.clear();
   closeLinks(); dropShare();
   state.local?.getTracks().forEach((t) => t.stop());
   set({ ...IDLE, error });
@@ -64,7 +87,7 @@ function open(id: number, name: string, offerer: boolean): Link {
   const pc = new RTCPeerConnection({ iceServers: iceServers ?? [] });
   const l: Link = { pc, offerer, remote: new MediaStream(), ice: [], queue: Promise.resolve(), retries: 0 };
   links.set(id, l);
-  set({ peers: [...state.peers.filter((p) => p.id !== id), { id, name, stream: null, muted: false, cam: false, share: null, status: 'connecting' }] });
+  set({ peers: [...state.peers.filter((p) => p.id !== id), { id, name, stream: null, muted: false, cam: false, share: null, hand: 0, status: 'connecting' }] });
   pc.ontrack = (e) => { if (!l.remote.getTracks().includes(e.track)) l.remote.addTrack(e.track); patchPeer(id, { stream: new MediaStream(l.remote.getTracks()) }); };
   pc.onicecandidate = (e) => { if (e.candidate) signal(id, { ice: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
@@ -89,10 +112,10 @@ async function offer(id: number, l: Link) {
 
 async function onSignal(from: number, name: string, data: any) {
   let l = links.get(from);
-  if (data?.media) { if (l) patchPeer(from, readMedia(data.media)); if (state.share && data.media.share && from < myId) void stopGroupShare(); }   // deux partages au même instant : un seul reste
+  if (data?.media) { if (l) patchPeer(from, readMedia(from, data.media)); if (state.share && data.media.share && from < myId) void stopGroupShare(); }   // deux partages au même instant : un seul reste
   if (data?.sdp) {
     if (data.sdp.type === 'offer') {
-      if (!l) { l = open(from, name, false); patchPeer(from, readMedia(data.media)); }
+      if (!l) { l = open(from, name, false); patchPeer(from, readMedia(from, data.media)); }
       await l.pc.setRemoteDescription(data.sdp);
       for (const t of l.pc.getTransceivers()) {
         t.direction = 'sendrecv';
@@ -148,6 +171,7 @@ function enter() {
     if (state.phase === 'idle' || state.conversationId !== conversationId) { if (r?.ok) getSocket()?.emit('gcall:leave', { conversationId }); return; }   // raccroché entre-temps
     if (r?.error) return cleanup(r.error);
     set({ phase: 'active', startedAt: r.startedAt });
+    levels ??= window.setInterval(() => void readLevels(), 300);
     for (const p of r.peers) void offer(p.id, open(p.id, p.name, true)).catch(() => patchPeer(p.id, { status: 'failed' }));
   });
 }
@@ -173,6 +197,7 @@ export function leaveGroupCall() { if (state.conversationId) getSocket()?.emit('
 export const dismissRing = () => stopRing();
 export const dismissGroupError = () => set({ error: '' });
 export const minimizeGroupCall = (minimized: boolean) => set({ minimized });
+export function toggleGroupHand() { set({ hand: !state.hand }); tellAll(); }
 export function toggleGroupMute() { const muted = !state.muted; const t = audioTrack(); if (t) t.enabled = !muted; set({ muted }); tellAll(); }
 
 const videoSenders = () => [...links.values()].flatMap((l) => l.pc.getTransceivers().filter((t) => t.receiver.track.kind === 'video').map((t) => t.sender));

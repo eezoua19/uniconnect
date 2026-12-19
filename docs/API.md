@@ -136,6 +136,12 @@
 | POST | `/api/chat/conversations/:id/polls` | perm: `chat.use` |  |
 | PUT | `/api/chat/messages/:id/vote` | perm: `chat.use` |  |
 | POST | `/api/chat/messages/:id/poll/close` | perm: `chat.use` |  |
+| GET | `/api/chat/conversations/:id/shared` | perm: `chat.use` |  |
+| PATCH | `/api/chat/conversations/:id` | perm: `chat.use` |  |
+| PUT | `/api/chat/conversations/:id/members/:userId/admin` | perm: `chat.use` |  |
+| PUT | `/api/chat/messages/:id/reminder` | perm: `chat.use` |  |
+| DELETE | `/api/chat/messages/:id/reminder` | perm: `chat.use` |  |
+| GET | `/api/chat/reminders` | perm: `chat.use` |  |
 | GET | `/api/chat/conversations/:id/scheduled` | perm: `chat.use` |  |
 | POST | `/api/chat/conversations/:id/scheduled` | perm: `chat.use` |  |
 | DELETE | `/api/chat/scheduled/:id` | perm: `chat.use` |  |
@@ -148,6 +154,7 @@
 | GET | `/api/planning/exams` | perm: `planning.read` |  |
 | GET | `/api/planning/refs` | perm: `planning.manage` |  |
 | POST | `/api/planning/import` | perm: `planning.manage` |  |
+| POST | `/api/planning/subjects` | perm: `planning.manage` |  |
 | POST | `/api/planning/check` | perm: `planning.manage` |  |
 | POST | `/api/planning` | perm: `planning.manage` |  |
 | PATCH | `/api/planning/:id` | perm: `planning.manage` |  |
@@ -475,4 +482,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**298 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**305 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

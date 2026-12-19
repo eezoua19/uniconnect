@@ -8,7 +8,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '.e2e-data/**', '.e2e-data-prod/**', '.demo-public/**', 'test-results/**', 'playwright-report/**', 'web/public/sw.js'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '.e2e-data/**', '.e2e-data-prod/**', '.demo-public/**', 'test-results/**', 'playwright-report/**', 'web/public/sw.js', 'web/public/ocr/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

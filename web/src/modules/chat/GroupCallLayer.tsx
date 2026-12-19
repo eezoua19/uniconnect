@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../lib/auth';
-import { dismissGroupError, dismissRing, flipGroupCamera, joinGroupCall, leaveGroupCall, minimizeGroupCall, setGroupCallUser, startGroupImages, startGroupShare, stepGroupImage, stopGroupShare, toggleGroupCamera, toggleGroupMute, useGroupCall, type Peer } from '../../lib/groupCall';
+import { dismissGroupError, dismissRing, flipGroupCamera, joinGroupCall, leaveGroupCall, minimizeGroupCall, setGroupCallUser, startGroupImages, startGroupShare, stepGroupImage, stopGroupShare, toggleGroupCamera, toggleGroupHand, toggleGroupMute, useGroupCall, type Peer } from '../../lib/groupCall';
 import { imageShareSupported, shareSupported } from '../../lib/imageShare';
 import { I } from '../../components/icons';
 import { RemoteAudio, Stream, useClock, useDraggable, useFullscreen, useRingtone, useZoom } from './CallLayer';
 
 const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-function Tile({ p }: { p: Peer }) {
+function Tile({ p, speaking, first }: { p: Peer; speaking: boolean; first: boolean }) {
   return (
-    <div className="gcall-tile" data-testid="gcall-peer" data-status={p.status}>
+    <div className={`gcall-tile ${speaking ? 'is-speaking' : ''} ${first ? 'is-first' : ''}`} data-testid="gcall-peer" data-status={p.status}>
       {p.cam && p.stream ? <Stream stream={p.stream} muted className="gcall-video" label={`Vidéo de ${p.name}`} /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(p.name)}</span>}
       <RemoteAudio stream={p.stream} />
       <span className="gcall-name">{p.muted && <I.micOff size={13} />}{p.name}{p.status === 'connecting' ? ' · connexion…' : p.status === 'failed' ? ' · injoignable' : ''}</span>
+      {p.hand > 0 && <span className="gcall-hand" role="img" aria-label={`${p.name} lève la main`}>✋</span>}
     </div>
   );
 }
@@ -39,7 +40,10 @@ export function GroupCallLayer() {
   const shareText = g.share === 'image' ? `Vous montrez une image${g.shareCount > 1 ? ` (${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Vous partagez votre écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'montre une image' : 'partage son écran'}` : '';
   useEffect(() => { if (!shown) { setTurn(0); setClean(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); } }, [shown?.id]);
   const people = g.peers.length + 1;
-  const status = g.phase === 'joining' ? 'Connexion…' : g.peers.length ? `${people} participants · ${clock}` : 'En attente des autres…';
+  // mains levées, dans l'ordre où elles l'ont été : on sait à qui donner la parole
+  const hands = g.peers.filter((p) => p.hand).sort((a, b) => a.hand - b.hand).map((p) => p.name.split(' ')[0]);
+  const talking = g.speaking.includes(g.speaker ?? 0) ? g.peers.find((p) => p.id === g.speaker)?.name.split(' ')[0] : null;
+  const status = g.phase === 'joining' ? 'Connexion…' : g.peers.length ? `${g.minimized && talking ? `${talking} parle` : `${people} participants`} · ${clock}` : 'En attente des autres…';
 
   return (
     <>
@@ -56,18 +60,21 @@ export function GroupCallLayer() {
         <section ref={mini.ref} {...(g.minimized ? mini.handlers : {})} className={`gcall ${g.minimized ? 'is-mini' : ''} ${shown ? 'has-stage' : ''} ${bare ? 'is-bare' : ''}`} role="dialog" aria-label={`Appel de groupe ${g.title}`}>
           <div className="gcall-head"><strong>{g.title}</strong><span role="status" aria-live="polite">{status}</span></div>
           {shareText && <div className="gcall-share" role="status">{shareText}</div>}
+          {hands.length > 0 && <div className="gcall-share is-hand" role="status">✋ {hands.join(', ')} {hands.length > 1 ? 'lèvent' : 'lève'} la main</div>}
           {shown && <div className="gcall-stage"><div ref={zoom.ref} className="call-stage" {...zoom.handlers}><div className="call-zoom" style={zoom.style}><Stream stream={shown.stream} muted className={`call-remote is-screen${turn ? ` rot-${turn}` : ''}`} label={shown.share === 'image' ? `Image montrée par ${shown.name}` : `Écran partagé par ${shown.name}`} /></div></div></div>}
           <div className="gcall-grid" data-count={people}>
-            {g.peers.map((p) => <Tile key={p.id} p={p} />)}
-            <div className="gcall-tile is-me">
+            {g.peers.map((p) => <Tile key={p.id} p={p} speaking={g.speaking.includes(p.id)} first={p.id === g.speaker} />)}
+            <div className={`gcall-tile is-me ${g.speaking.includes(me!.user.id) ? 'is-speaking' : ''}`}>
               {g.share === 'image' ? <Stream stream={g.shared} muted className="gcall-video is-fit" label="Image que vous montrez" /> : g.cam && g.local ? <Stream stream={g.local} muted className={`gcall-video ${g.facing === 'user' ? 'is-mirror' : ''}`} label="Votre caméra" /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(`${me!.user.first_name} ${me!.user.last_name}`)}</span>}
               <span className="gcall-name">{g.muted && <I.micOff size={13} />}Vous</span>
+              {g.hand && <span className="gcall-hand" aria-hidden="true">✋</span>}
             </div>
           </div>
           <input ref={pick} type="file" accept="image/*" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="gcall-images" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void startGroupImages(f); }} />
           <div className="gcall-controls">
             <button className={`call-btn ${g.muted ? 'is-on' : ''}`} onClick={toggleGroupMute} aria-pressed={g.muted} aria-label={g.muted ? 'Réactiver le micro' : 'Couper le micro'}>{g.muted ? <I.micOff size={20} /> : <I.mic size={20} />}</button>
             <button className={`call-btn ${g.cam ? '' : 'is-on'}`} onClick={() => void toggleGroupCamera()} aria-pressed={!g.cam} aria-label={g.cam ? 'Couper la caméra' : 'Allumer la caméra'}>{g.cam ? <I.video size={20} /> : <I.videoOff size={20} />}</button>
+            {g.phase === 'active' && <button className={`call-btn gcall-hand-btn ${g.hand ? 'is-on' : ''}`} onClick={toggleGroupHand} aria-pressed={g.hand} aria-label={g.hand ? 'Baisser la main' : 'Lever la main'}><span aria-hidden="true">✋</span></button>}
             {g.cam && /Android|iPhone|iPad/.test(navigator.userAgent) && <button className="call-btn gcall-flip" onClick={() => void flipGroupCamera()} aria-label="Changer de caméra (avant ou arrière)"><I.refresh size={20} /></button>}
             {g.shareCount > 1 && !g.minimized && <>
               <button className="call-btn" onClick={() => void stepGroupImage(-1)} disabled={g.shareIndex === 0} aria-label="Image précédente"><I.prev size={20} /></button>

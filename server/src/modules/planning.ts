@@ -77,7 +77,7 @@ router.get('/refs', requirePerm('planning.manage'), (req, res) => {
     subjects: all('SELECT s.*, p.code AS program_code, l.code AS level_code FROM subjects s JOIN programs p ON p.id = s.program_id JOIN levels l ON l.id = s.level_id WHERE (? IS NULL OR p.department_id = ?) ORDER BY s.name', dep, dep),
     groups: all(`SELECT g.*, p.code AS program_code, l.code AS level_code FROM class_groups g JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id
                  JOIN academic_years ay ON ay.id = g.academic_year_id WHERE ay.is_current = 1 AND (? IS NULL OR p.department_id = ?) ORDER BY p.code, l.ord, g.name`, dep, dep),
-    teachers: all(`SELECT u.id, u.first_name, u.last_name FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+    teachers: all(`SELECT u.id, u.first_name, u.last_name, u.email FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
                    WHERE r.code = 'teacher' AND u.status = 'active' ORDER BY u.last_name`),
   });
 });
@@ -94,14 +94,15 @@ const entrySchema = z.object({
 });
 
 /** Conflits : même salle, même enseignant ou même groupe sur un créneau qui se chevauche. */
-export function findConflicts(e: { room_id: number; teacher_id: number; group_id: number; starts_at: string; ends_at: string }, excludeId?: number) {
+export function findConflicts(e: { room_id: number; teacher_id: number; group_id: number; starts_at: string; ends_at: string }, excludeId?: number | number[]) {
+  const ignored = [excludeId ?? -1].flat();
   return all<any>(
     `SELECT ${SELECT},
        CASE WHEN t.room_id = ? THEN 'salle' WHEN t.teacher_id = ? THEN 'enseignant' ELSE 'groupe' END AS conflict_on
      FROM timetable_entries t ${JOINS}
-     WHERE t.status != 'cancelled' AND t.id != ? AND t.starts_at < ? AND t.ends_at > ?
+     WHERE t.status != 'cancelled' AND t.id NOT IN (${ignored.map(() => '?').join(',')}) AND t.starts_at < ? AND t.ends_at > ?
        AND (t.room_id = ? OR t.teacher_id = ? OR t.group_id = ?)`,
-    e.room_id, e.teacher_id, excludeId ?? -1, e.ends_at, e.starts_at, e.room_id, e.teacher_id, e.group_id,
+    e.room_id, e.teacher_id, ...ignored, e.ends_at, e.starts_at, e.room_id, e.teacher_id, e.group_id,
   );
 }
 
@@ -143,7 +144,9 @@ function parseTime(v: string): string | null {
   return h > 23 || mi > 59 ? null : `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-function analyseImport(csv: string, dep: number | null = null) {
+type Replace = { group_id: number; from: string; to: string };
+
+function analyseImport(csv: string, dep: number | null = null, replace?: Replace) {
   const table = parseCsv(csv);
   if (table.length < 2) throw badRequest('Le fichier doit contenir une ligne d’en-tête et au moins un créneau');
   if (table.length - 1 > 1000) throw badRequest('Un import est limité à 1 000 créneaux : découpez le fichier');
@@ -164,6 +167,11 @@ function analyseImport(csv: string, dep: number | null = null) {
   const warnings: { line: number; message: string }[] = [];
   const creatable: any[] = [];
   let skippedExisting = 0;
+  // créneaux déjà publiés pour ce groupe sur la période : ils seront annulés, sauf ceux que le fichier reprend à l'identique
+  const replaceable = replace
+    ? all<any>("SELECT id FROM timetable_entries WHERE group_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?", replace.group_id, `${replace.from}T00:00:00.000Z`, `${replace.to}T00:00:00.000Z`).map((r) => r.id as number)
+    : [];
+  const kept = new Set<number>();
 
   table.slice(1).forEach((r, i) => {
     const line = i + 2; // numéro de ligne dans le fichier (en-tête = ligne 1)
@@ -209,36 +217,65 @@ function analyseImport(csv: string, dep: number | null = null) {
     }
     if (msgs.length || !group || !subject || !teacher || !room) { errors.push({ line, messages: msgs }); return; }
     const e = { subject_id: subject.id, teacher_id: teacher.id, room_id: room.id, group_id: group.id, kind, starts_at: starts, ends_at: ends, note: cell('note') || null };
-    if (get('SELECT 1 FROM timetable_entries WHERE subject_id = ? AND group_id = ? AND room_id = ? AND teacher_id = ? AND starts_at = ? AND ends_at = ? AND status != ?', e.subject_id, e.group_id, e.room_id, e.teacher_id, starts, ends, 'cancelled')) { skippedExisting++; return; }
-    const db = findConflicts(e).map((c) => `conflit (${c.conflict_on}) avec « ${c.kind} ${c.subject_name} » du groupe ${c.group_name}`);
+    const same = get<any>('SELECT id FROM timetable_entries WHERE subject_id = ? AND group_id = ? AND room_id = ? AND teacher_id = ? AND starts_at = ? AND ends_at = ? AND status != ?', e.subject_id, e.group_id, e.room_id, e.teacher_id, starts, ends, 'cancelled');
+    if (same) { skippedExisting++; kept.add(same.id); return; }
+    const db = findConflicts(e, replaceable.filter((id) => !kept.has(id))).map((c) => `conflit (${c.conflict_on}) avec « ${c.kind} ${c.subject_name} » du groupe ${c.group_name}`);
     const inFile = creatable.filter((o) => o.starts_at < ends && o.ends_at > starts && (o.room_id === e.room_id || o.teacher_id === e.teacher_id || o.group_id === e.group_id));
     for (const o of inFile) db.push(`conflit avec la ligne ${o.line} du même fichier (${o.room_id === e.room_id ? 'salle' : o.teacher_id === e.teacher_id ? 'enseignant' : 'groupe'})`);
     if (db.length) { errors.push({ line, messages: db }); return; }
     if (sizeOf(group.id) > room.capacity) warnings.push({ line, message: `effectif du groupe (${sizeOf(group.id)}) supérieur à la capacité de la salle (${room.capacity})` });
     creatable.push({ ...e, line, label: `${kind} ${subject.name}`, groupName: group.name, roomCode: room.code });
   });
-  return { total: table.length - 1, creatable, skippedExisting, errors, warnings };
+  if (replace && creatable.some((c) => c.group_id !== replace.group_id)) errors.push({ line: 1, messages: ['le remplacement ne concerne qu’un seul groupe : le fichier contient d’autres groupes'] });
+  return { total: table.length - 1, creatable, skippedExisting, errors, warnings, toCancel: replaceable.filter((id) => !kept.has(id)) };
 }
 
 router.post('/import', requirePerm('planning.manage'), (req, res) => {
-  const b = parse(z.object({ csv: z.string().min(10).max(300_000), dry_run: z.boolean().default(true) }), req.body);
-  const a = analyseImport(b.csv, managedDepartment(req.user!));
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const b = parse(z.object({ csv: z.string().min(10).max(300_000), dry_run: z.boolean().default(true), replace: z.object({ group_id: z.coerce.number().int().positive(), from: day, to: day }).optional() }), req.body);
+  if (b.replace) assertGroupManaged(req.user!, b.replace.group_id);
+  const a = analyseImport(b.csv, managedDepartment(req.user!), b.replace);
   const summary = {
-    total: a.total, creatable: a.creatable.length, skippedExisting: a.skippedExisting, errors: a.errors, warnings: a.warnings,
+    total: a.total, creatable: a.creatable.length, skippedExisting: a.skippedExisting, errors: a.errors, warnings: a.warnings, toCancel: a.toCancel.length,
     preview: a.creatable.slice(0, 25).map((c) => ({ line: c.line, label: c.label, group: c.groupName, room: c.roomCode, starts_at: c.starts_at, ends_at: c.ends_at })),
   };
   if (b.dry_run) return res.json({ ...summary, written: 0, dry_run: true });
   if (a.errors.length) return res.status(422).json({ error: { code: 'import_invalid', message: `Aucun créneau n’a été importé : ${a.errors.length} ligne(s) à corriger.` }, ...summary, written: 0, dry_run: false });
-  const ids = tx(() => a.creatable.map((c) => run(
-    'INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
-    c.subject_id, c.teacher_id, c.room_id, c.group_id, c.kind, c.starts_at, c.ends_at, c.note, req.user!.id,
-  ).id));
-  audit(req, 'planning.imported', 'timetable_entry', null, { rows: ids.length, ignoredExisting: a.skippedExisting }, 'warning');
+  const ids = tx(() => {
+    for (const id of a.toCancel) {
+      run("UPDATE timetable_entries SET status = 'cancelled', note = ?, updated_at = ? WHERE id = ?", 'Remplacé par un nouvel emploi du temps', now(), id);
+      run('INSERT INTO timetable_changes(entry_id, actor_id, change) VALUES (?,?,?)', id, req.user!.id, JSON.stringify({ status: { from: 'scheduled', to: 'cancelled' }, reason: 'Remplacé par un nouvel emploi du temps' }));
+    }
+    return a.creatable.map((c) => run(
+      'INSERT INTO timetable_entries(subject_id, teacher_id, room_id, group_id, kind, starts_at, ends_at, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+      c.subject_id, c.teacher_id, c.room_id, c.group_id, c.kind, c.starts_at, c.ends_at, c.note, req.user!.id,
+    ).id);
+  });
+  audit(req, 'planning.imported', 'timetable_entry', null, { rows: ids.length, ignoredExisting: a.skippedExisting, cancelled: a.toCancel.length }, 'warning');
   // une seule notification par groupe (pas une par créneau)
   const byGroup = new Map<number, { n: number; entryId: number; teacherId: number }>();
   a.creatable.forEach((c, i) => { const g = byGroup.get(c.group_id) ?? { n: 0, entryId: ids[i], teacherId: c.teacher_id }; g.n++; byGroup.set(c.group_id, g); });
-  for (const [groupId, g] of byGroup) publish('planning.entry_changed', { entryId: g.entryId, groupId, teacherId: g.teacherId, kind: 'created', summary: `${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''} à votre emploi du temps` });
+  for (const [groupId, g] of byGroup) publish('planning.entry_changed', { entryId: g.entryId, groupId, teacherId: g.teacherId, kind: 'created', summary: a.toCancel.length ? `Emploi du temps de la semaine mis à jour : ${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''}, ${a.toCancel.length} remplacé${a.toCancel.length > 1 ? 's' : ''}` : `${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''} à votre emploi du temps` });
   res.status(201).json({ ...summary, written: ids.length, dry_run: false });
+});
+
+// Matières manquantes d'un groupe, créées à partir du fichier déposé (code déduit de l'intitulé ; une matière du même nom n'est jamais dupliquée)
+router.post('/subjects', requirePerm('planning.manage'), (req, res) => {
+  const b = parse(z.object({ group_id: z.coerce.number().int().positive(), names: z.array(text(2, 120)).min(1).max(40) }), req.body);
+  assertGroupManaged(req.user!, b.group_id);
+  const g = get<any>('SELECT g.program_id, g.level_id, p.code AS pcode, l.code AS lcode FROM class_groups g JOIN programs p ON p.id = g.program_id JOIN levels l ON l.id = g.level_id WHERE g.id = ?', b.group_id);
+  if (!g) throw notFound('Groupe');
+  const out = tx(() => b.names.map((name) => {
+    const found = all<any>('SELECT id, code, name FROM subjects WHERE program_id = ? AND level_id = ?', g.program_id, g.level_id).find((s) => norm(s.name) === norm(name));
+    if (found) return { ...found, created: false };
+    const base = (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter((w) => w.length > 2).map((w) => w[0]).join('').toUpperCase() || 'MAT').slice(0, 6);
+    let code = `${base}-${g.pcode}${g.lcode}`, n = 1;
+    while (get('SELECT 1 FROM subjects WHERE code = ?', code)) code = `${base}${++n}-${g.pcode}${g.lcode}`;
+    const id = run('INSERT INTO subjects(code, name, program_id, level_id, semester) VALUES (?,?,?,?,?)', code, name, g.program_id, g.level_id, 'Semestre 1').id;
+    return { id, code, name, created: true };
+  }));
+  audit(req, 'planning.subjects_created', 'subject', null, { names: out.filter((s) => s.created).map((s) => s.name) });
+  res.status(201).json({ subjects: out });
 });
 
 router.post('/check', requirePerm('planning.manage'), (req, res) => {

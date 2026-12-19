@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), { name: 'ocr-assets', async buildStart() { await import('./scripts/copy-ocr.mjs'); } }],
   server: {
     port: 5173,
     proxy: {

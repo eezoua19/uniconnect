@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import fs from 'node:fs';
+import { pipeline } from 'node:stream';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.ts';
 import { parse, badRequest } from '../lib/http.ts';
@@ -60,11 +61,11 @@ async function send(req: any, res: any, disposition: 'inline' | 'attachment') {
     res.status(206);
     res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
     res.setHeader('Content-Length', end - start + 1);
-    fs.createReadStream(full, { start, end }).pipe(res);
+    pipeline(fs.createReadStream(full, { start, end }), res, () => {});   // fichier disparu en cours d'envoi : on coupe la réponse, le serveur ne s'arrête pas
     return;
   }
   res.setHeader('Content-Length', size);
-  fs.createReadStream(full).pipe(res);
+  pipeline(fs.createReadStream(full), res, () => {});
 }
 
 // Aperçu inline (PDF et images affichables dans le navigateur)

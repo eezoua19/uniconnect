@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import QRCode from 'qrcode';
 import { z } from 'zod';
@@ -69,7 +70,7 @@ router.post('/sessions', requirePerm('attendance.manage'), (req, res) => {
   if (!title) title = get<any>('SELECT name FROM subjects WHERE id = ?', subjectId)?.name ?? 'Séance';
   const opens = now();
   const closes = new Date(Date.now() + b.duration_minutes * 60_000).toISOString();
-  const pin = b.require_pin ? String(Math.floor(1000 + Math.random() * 9000)) : null;
+  const pin = b.require_pin ? String(crypto.randomInt(1000, 10000)) : null;
   const r = run(
     'INSERT INTO attendance_sessions(timetable_entry_id, subject_id, group_id, teacher_id, title, secret, rotation_seconds, require_pin, pin, opens_at, closes_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     b.timetable_entry_id, subjectId, groupId, req.user!.id, title, randomToken(32), b.rotation_seconds, b.require_pin ? 1 : 0, pin, opens, closes,

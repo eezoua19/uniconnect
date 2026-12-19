@@ -65,6 +65,14 @@ server.listen(config.port, () => {
   console.log(`  ▸ E-mails : ${({ brevo: 'Brevo (API)', smtp: 'SMTP configuré', json: 'transport factice (aucun envoi)', none: 'file locale (mode dev)' } as const)[mailProvider()]}\n`);
 });
 
+// Filet de sécurité : une promesse oubliée ne doit pas arrêter tout le service ; une exception non rattrapée laisse un état incertain :
+// on la consigne puis on redémarre proprement (l'hébergeur relance le processus).
+process.on('unhandledRejection', (e: any) => console.error('[erreur] promesse non gérée :', e?.stack ?? e));
+process.on('uncaughtException', (e) => {
+  console.error('[erreur] exception non rattrapée :', e?.stack ?? e);
+  try { closeDb(); } finally { process.exit(1); }
+});
+
 // Arrêt propre (Ctrl+C, docker stop) : plus de tâches planifiées, connexions temps réel fermées, base refermée (WAL vidé).
 // Avec le stockage distant, dernière copie de la base avant de la refermer.
 // Au-delà de 10 s (25 s avec stockage distant), on sort quand même.

@@ -102,6 +102,49 @@ export function richParts(text: string, names: string[]) {
   return out;
 }
 
+const WEEK = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+
+/**
+ * Moment annoncé dans un message (« Salle C3 demain à 15h », « examen lundi 8h30 », « dans 2 h »), compris par rapport au jour où il a été écrit.
+ * Sert seulement à proposer une heure de rappel, que la personne voit et peut changer. Rien de clair, ou déjà passé : null.
+ */
+export function findWhen(text: string | null | undefined, sentIso: string, now = new Date()): Date | null {
+  const t = (text ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/’/g, "'");
+  const sent = new Date(sentIso);
+  const ok = (d: Date) => (!Number.isNaN(d.getTime()) && d > now ? d : null);
+  const rel = /\bdans (\d{1,3}) ?(h|heures?|min|minutes?)\b/.exec(t);
+  if (rel) return ok(new Date(sent.getTime() + Number(rel[1]) * (rel[2].startsWith('h') ? 3600_000 : 60_000)));
+
+  let time: [number, number] | null = null;
+  for (const m of t.matchAll(/(?<![\d:/.,])(?:(\d{1,2}) ?h(?: ?([0-5]\d))?|(\d{1,2}):([0-5]\d))(?![\p{L}\d:])/gu)) {
+    const h = Number(m[1] ?? m[3]), lead = t.slice(0, m.index);
+    // « 2h de cours », « pendant 8h » : une durée, pas une heure
+    if (h > 23 || /\b(pendant|duree|duree de|en) $/.test(lead) || (h < 6 && !/\b(a|vers|des|pour) $/.test(lead))) continue;
+    time = [h, Number(m[2] ?? m[4] ?? 0)]; break;
+  }
+  if (!time && /\bmidi\b/.test(t) && !/apres-midi/.test(t)) time = [12, 0];
+
+  const day = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate());
+  const at = (offset: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset, ...(time ?? [8, 0]));
+  const num = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/])/.exec(t);
+  const named = new RegExp(`(?<!\\d)(\\d{1,2})(?:er)? (${MONTHS.join('|')})\\b(?: (\\d{4}))?`).exec(t);
+  const date = num ? { d: Number(num[1]), m: Number(num[2]) - 1, y: num[3] } : named ? { d: Number(named[1]), m: MONTHS.indexOf(named[2]), y: named[3] } : null;
+  if (date && date.m >= 0 && date.m < 12 && date.d >= 1 && date.d <= 31) {
+    const make = (y: number) => new Date(y, date.m, date.d, ...(time ?? [8, 0]));
+    const given = date.y ? Number(date.y.length === 2 ? `20${date.y}` : date.y) : null;
+    const r = make(given ?? day.getFullYear());
+    if (r.getMonth() !== date.m) return null;   // 31 février
+    return ok(!given && r < day ? make(day.getFullYear() + 1) : r);
+  }
+  if (/\bapres[- ]demain\b/.test(t)) return ok(at(2));
+  if (/\bdemain\b/.test(t)) return ok(at(1));
+  const wd = new RegExp(`\\b(${WEEK.join('|')})\\b`).exec(t);
+  if (wd) { const r = at((WEEK.indexOf(wd[1]) - day.getDay() + 7) % 7); return ok(r <= sent ? at((WEEK.indexOf(wd[1]) - day.getDay() + 7) % 7 + 7) : r); }
+  if (!time) return null;
+  return ok(/\b(aujourd'hui|ce soir|ce matin)\b/.test(t) || at(0) > sent ? at(0) : at(1));
+}
+
 /** Citation en cours de frappe juste avant le curseur : « @aw » → { start, query }. */
 export function mentionQuery(text: string, caret: number) {
   const m = /(?:^|[\s(])@([\p{L}'’-]*(?: [\p{L}'’-]*)?)$/u.exec(text.slice(0, caret));

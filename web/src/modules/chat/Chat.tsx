@@ -13,7 +13,8 @@ import { REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactio
 import { EmojiPicker } from '../../components/EmojiPicker';
 import { VoicePlayer, useVoiceRecorder, voiceSupported } from './Voice';
 import { StatusRail } from './Status';
-import { ForwardModal, LinkCard, PollCard, PollModal, RichText, ScheduleModal, SearchPanel, StarredModal, shortBody, type LinkPreview, type Pin, type PollData } from './ChatExtras';
+import { ForwardModal, LinkCard, PollCard, PollModal, ReminderModal, RichText, ScheduleModal, SearchPanel, StarredModal, shortBody, type LinkPreview, type Pin, type PollData } from './ChatExtras';
+import { ConversationInfo, GroupAvatar } from './ChatInfo';
 
 interface Reaction { user_id: number; emoji: string }
 interface Msg {
@@ -65,7 +66,7 @@ export function ChatPage() {
   // La liste suit le temps réel : nouveaux messages, accusés de réception et de lecture
   useEffect(() => {
     const refresh = () => qc.invalidateQueries({ queryKey: ['conversations'] });
-    const offs = [onSocket('message', refresh), onSocket('delivered', refresh), onSocket('read', refresh), onSocket('message_deleted', refresh),
+    const offs = [onSocket('message', refresh), onSocket('delivered', refresh), onSocket('read', refresh), onSocket('message_deleted', refresh), onSocket('conversation', refresh),
       // dernier message modifié : l'aperçu de la liste change (un vote ne recharge rien)
       onSocket('message_updated', (m: Msg) => { const l = qc.getQueryData<any[]>(['conversations'])?.find((c) => c.id === m.conversation_id)?.last_message; if (l?.id === m.id && l.body !== m.body) refresh(); })];
     return () => offs.forEach((o) => o());
@@ -83,7 +84,7 @@ export function ChatPage() {
           <h2>Discussions</h2>
           <div className="row" style={{ gap: 8 }}>
             <button className="chat-round" aria-label="Rechercher dans les messages" aria-pressed={searching} onClick={() => { setSearching(!searching); setSearch(''); }}><I.search size={17} /></button>
-            <button className="chat-round" aria-label="Messages favoris" onClick={() => setStarred(true)}><I.star size={17} /></button>
+            <button className="chat-round" aria-label="Messages favoris et rappels" onClick={() => setStarred(true)}><I.star size={17} /></button>
             <button className="chat-round primary" data-uni="chat-new" aria-label="Nouvelle discussion" onClick={() => setCreating(true)}><I.plus size={18} /></button>
           </div>
         </div>
@@ -149,7 +150,7 @@ export function Ticks({ state }: { state: Tick }) {
 function ConvAvatar({ conv, size, open }: { conv: any; size?: 'sm'; open?: boolean }) {
   const { me } = useAuth();
   const others = conv.members.filter((m: any) => m.id !== me!.user.id);
-  if (conv.kind === 'group') return <span className={`avatar chat-av group ${size ?? ''}`}><I.users size={18} /></span>;
+  if (conv.kind === 'group') return <GroupAvatar conv={conv} size={size} />;
   const o = others[0];
   return <div className="chat-av-wrap">{open && o ? <PersonAvatar person={o} /> : <Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />}{o?.online && <span className="chat-online" title="En ligne" />}</div>;
 }
@@ -182,6 +183,8 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   const [pins, setPins] = useState<Pin[]>([]);
   const [pinAt, setPinAt] = useState(0);
   const [stars, setStars] = useState<Set<number>>(new Set());
+  const [reminders, setReminders] = useState<Record<number, string>>({});
+  const [reminding, setReminding] = useState<Msg | null>(null);
   const [older, setOlder] = useState(false);          // il reste des messages plus anciens à charger
   const [flash, setFlash] = useState<number | null>(null);
   const [cite, setCite] = useState<{ start: number; query: string; at: number } | null>(null);
@@ -206,11 +209,12 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       return [...old, ...server, ...cur.filter((m) => (m.pending || m.failed) && !known.has(m.client_id))];
     });
     setPins(load.data.pins ?? []); setStars(new Set(load.data.starred ?? []));
+    setReminders(Object.fromEntries((load.data.reminders ?? []).map((r: any) => [r.message_id, r.remind_at])));
     setReads(Object.fromEntries(load.data.reads.map((r: any) => [r.user_id, r.last_read_id])));
     setDelivered(Object.fromEntries(load.data.reads.map((r: any) => [r.user_id, r.last_delivered_id ?? r.last_read_id])));
   }, [load.data]);
 
-  const replace = (m: Msg) => setMsgs((cur) => cur.map((x) => (x.id === m.id ? m : x)));
+  const replace = (m: Msg) => setMsgs((cur) => cur.map((x) => (x.id !== m.id ? x : m.poll && !m.poll.mine ? { ...m, poll: { ...m.poll, mine: x.poll?.mine } } : m)));   // vote anonyme : la diffusion ne contient pas mon choix
 
   const reveal = (id: number) => {
     boxRef.current?.querySelector(`[data-mid="${id}"]`)?.scrollIntoView({ block: 'center' });
@@ -254,6 +258,8 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
         if (m.sender_id !== myId) markRead(Number(m.id));
       }),
       onSocket('message_updated', (m: Msg) => { if (m.conversation_id === conv.id) replace(m); }),
+      // connexion (re)prise : ce qui est arrivé pendant la coupure, ou juste avant que la page soit prête, est rechargé
+      onSocket('connect', () => { void load.refetch(); }),
       onSocket('pins', (r: any) => { if (r.conversationId === conv.id) { setPins(r.pins); setPinAt(0); } }),
       onSocket('read', (r: any) => { if (r.conversationId === conv.id) { setReads((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastReadId) })); setDelivered((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastReadId) })); } }),
       onSocket('delivered', (r: any) => { if (r.conversationId === conv.id) setDelivered((cur) => ({ ...cur, [r.userId]: Math.max(cur[r.userId] ?? 0, r.lastDeliveredId) })); }),
@@ -358,6 +364,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   });
   const report = useMutation({ mutationFn: (r: { m: Msg; reason: string }) => api.post(`/chat/messages/${r.m.id}/report`, { reason: r.reason }), onSuccess: () => { toast('Message signalé aux modérateurs', 'success'); setReporting(null); } });
 
+  const remindAt = (id: number | string) => { const at = reminders[id as number]; return at && Date.parse(at) > Date.now() ? at : undefined; };
   const busy = call.phase !== 'idle' || gcall.phase !== 'idle';
   const room = gcall.rooms[conv.id];
   const shownPin = pins[pinAt % Math.max(1, pins.length)];
@@ -423,7 +430,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
                     {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /> : <a href={fileUrl(m.file_id)} className="bubble-file"><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
                     {m.poll && numeric ? <PollCard id={m.id as number} poll={m.poll} mine={mine} nameOf={nameOf} disabled={conv.blocked} onChange={replace} /> : m.body && <RichText text={m.body} names={names} />}
                     {m.preview && <LinkCard p={m.preview} />}</>}
-                  <span className="bubble-meta">{numeric && stars.has(m.id as number) && !m.deleted_at && <span role="img" aria-label="Favori"><I.star size={12} /></span>}{m.edited_at && !m.deleted_at && 'modifié · '}{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
+                  <span className="bubble-meta">{numeric && stars.has(m.id as number) && !m.deleted_at && <span role="img" aria-label="Favori"><I.star size={12} /></span>}{remindAt(m.id) && !m.deleted_at && <span role="img" aria-label="Rappel prévu"><I.bell size={12} /></span>}{m.edited_at && !m.deleted_at && 'modifié · '}{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
                   {reactions.length > 0 && <span className="bubble-reactions">{reactions.map((r) => <button key={r.emoji} className={r.mine ? 'mine' : ''} aria-label={`${r.emoji} ${r.count}${r.mine ? ', dont vous' : ''}`} onClick={() => numeric && react.mutate({ id: m.id as number, emoji: r.emoji })}>{r.emoji}{r.count > 1 && ` ${r.count}`}</button>)}</span>}
                 </div>
                 {m.failed && <div className="small msg-failed">Non envoyé · <button className="link-btn" onClick={() => send(m.body ?? '', m.file_id, m.client_id, true)}>Réessayer</button></div>}
@@ -441,6 +448,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
                     {!m.poll && !m.client_id.startsWith('call-') && <button onClick={() => { setMenu(null); setForwarding(m.id as number); }}><I.forward size={15} /> Transférer</button>}
                     {!conv.blocked && <button onClick={() => pin.mutate({ id: m.id as number, pinned: !pins.some((p) => p.id === m.id) })}><I.thumbtack size={15} /> {pins.some((p) => p.id === m.id) ? 'Désépingler' : 'Épingler'}</button>}
                     <button onClick={() => star.mutate({ id: m.id as number, starred: !stars.has(m.id as number) })}><I.star size={15} /> {stars.has(m.id as number) ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
+                    {!m.client_id.startsWith('call-') && <button onClick={() => { setMenu(null); setReminding(m); }}><I.bell size={15} /> {remindAt(m.id) ? 'Modifier le rappel' : 'Me le rappeler'}</button>}
                   </div>)}
                 {picker === m.id && (
                   <div className="reaction-picker" role="group" aria-label="Choisir une réaction">
@@ -489,7 +497,8 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       {forwarding && <ForwardModal messageId={forwarding} onClose={() => setForwarding(null)} />}
       {panel === 'poll' && <PollModal convId={conv.id} onClose={() => setPanel(null)} />}
       {panel === 'schedule' && <ScheduleModal convId={conv.id} text={editing ? '' : text} onClose={() => setPanel(null)} onDone={() => { if (!editing) setText(''); }} />}
-      {info && <ConversationInfo conv={conv} onClose={() => setInfo(false)} />}
+      {reminding && <ReminderModal message={reminding as Msg & { id: number }} current={remindAt(reminding.id)} onClose={() => setReminding(null)} onSaved={(at) => { const id = reminding.id as number; setReminders((cur) => { const n = { ...cur }; if (at) n[id] = at; else delete n[id]; return n; }); setReminding(null); }} />}
+      {info && <ConversationInfo conv={conv} nameOf={nameOf} onJump={(id) => { setInfo(false); void jump(id); }} onClose={() => setInfo(false)} />}
       {reporting && <ReportModal onClose={() => setReporting(null)} onSubmit={(reason) => report.mutate({ m: reporting, reason })} busy={report.isPending} />}
     </>
   );
@@ -501,25 +510,6 @@ function ReportModal({ onClose, onSubmit, busy }: { onClose: () => void; onSubmi
     <Modal title="Signaler ce message" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={() => onSubmit(reason)}>Signaler</Button></>}>
       <p className="muted small" style={{ marginBottom: 12 }}>Seul ce message sera transmis aux modérateurs ; le reste de la conversation reste privé.</p>
       <Field label="Motif">{(id) => <textarea id={id} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
-    </Modal>
-  );
-}
-
-function ConversationInfo({ conv, onClose }: { conv: any; onClose: () => void }) {
-  const { me } = useAuth();
-  const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate();
-  const owner = conv.kind === 'group';
-  const other = conv.kind === 'direct' ? conv.members.find((m: any) => m.id !== me!.user.id) : null;
-  const block = useMutation({ mutationFn: (blocked: boolean) => api.put(`/chat/blocks/${other.id}`, { blocked }), onSuccess: () => { toast(conv.blocked ? 'Utilisateur débloqué' : 'Utilisateur bloqué', 'success'); qc.invalidateQueries({ queryKey: ['conversations'] }); onClose(); } });
-  const leave = useMutation({ mutationFn: () => api.del(`/chat/conversations/${conv.id}/members/${me!.user.id}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['conversations'] }); nav('/chat'); } });
-  return (
-    <Modal title={conv.kind === 'group' ? conv.title : 'Conversation privée'} onClose={onClose}>
-      <div className="stack">
-        {conv.members.map((m: any) => <div key={m.id} className="row"><PersonAvatar person={m} /><span className="grow">{m.first_name} {m.last_name}{m.id === me!.user.id && ' (vous)'}</span>{m.online && <Badge kind="success" dot>En ligne</Badge>}</div>)}
-        <hr style={{ margin: '4px 0' }} />
-        {other && <Button variant={conv.blocked ? 'secondary' : 'danger'} onClick={() => block.mutate(!conv.blocked)}>{conv.blocked ? 'Débloquer' : `Bloquer ${other.first_name}`}</Button>}
-        {owner && <Button onClick={() => confirm('Quitter ce groupe ?') && leave.mutate()}>Quitter le groupe</Button>}
-      </div>
     </Modal>
   );
 }

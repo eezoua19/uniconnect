@@ -1,4 +1,5 @@
 import { ImportPlanning } from './ImportPlanning';
+import { ImportFile } from './ImportFile';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ export function PlanningPage() {
   const [cursor, setCursor] = useState(() => { const p = params.get('date'); return p ? new Date(p + 'T12:00:00') : new Date(); });
   const [editing, setEditing] = useState<any | null | 'new'>(null);
   const [importing, setImporting] = useState(false);
+  const [depositing, setDepositing] = useState(false);
   const [selected, setSelected] = useState<any>(null);
 
   const range = useMemo(() => {
@@ -41,7 +43,7 @@ export function PlanningPage() {
   return (
     <div className="stack" style={{ ['--gap' as any]: '18px' }}>
       <PageHead eyebrow="UniPlanning" title="Emploi du temps" subtitle={me!.user.group_name ?? undefined}
-        actions={<><a className="btn btn-secondary" data-uni="planning-actions" href="/api/planning/export.ics"><I.download /> Exporter (.ics)</a><Button onClick={() => window.print()}><I.file /> PDF</Button>{can('planning.manage') && <Button onClick={() => setImporting(true)}><I.upload /> Importer (CSV)</Button>}{can('planning.manage') && <Button variant="primary" onClick={() => setEditing('new')}><I.plus /> Créer un créneau</Button>}</>} />
+        actions={<><a className="btn btn-secondary" data-uni="planning-actions" href="/api/planning/export.ics"><I.download /> Exporter (.ics)</a><Button onClick={() => window.print()}><I.file /> PDF</Button>{can('planning.manage') && <Button variant="primary" onClick={() => setDepositing(true)}><I.upload /> Déposer un fichier</Button>}{can('planning.manage') && <Button onClick={() => setImporting(true)}><I.upload /> Importer (CSV)</Button>}{can('planning.manage') && <Button onClick={() => setEditing('new')}><I.plus /> Créer un créneau</Button>}</>} />
       <div className="row wrap spread tt-bar">
         <div className="row wrap" style={{ flex: '1 1 auto' }}>
           {view !== 'list' && <><Button icon variant="secondary" onClick={() => move(-1)} aria-label="Précédent"><I.chevL /></Button><Button variant="secondary" onClick={() => setCursor(new Date())}>Aujourd’hui</Button><Button icon variant="secondary" onClick={() => move(1)} aria-label="Suivant"><I.chevR /></Button></>}
@@ -51,7 +53,7 @@ export function PlanningPage() {
       </div>
       {data.isLoading ? <ListSkeleton rows={6} /> : data.error ? <OfflineTimetable error={data.error} retry={() => data.refetch()} onSelect={setSelected} /> : (
         <>
-          {view === 'week' && <WeekGrid days={7} start={range.from} entries={data.data.entries} onSelect={setSelected} />}
+          {view === 'week' && <ModelWeek start={range.from} entries={data.data.entries} groupLabel={groupLabel(data.data.entries, me!.user.group_name)} onSelect={setSelected} />}
           {view === 'day' && <WeekGrid days={1} start={range.from} entries={data.data.entries} onSelect={setSelected} />}
           {view === 'month' && <MonthGrid start={range.from} month={cursor.getMonth()} entries={data.data.entries} onPick={(d) => { setCursor(d); setView('day'); }} />}
           {view === 'list' && <ListView entries={data.data.entries} onSelect={setSelected} />}
@@ -60,8 +62,15 @@ export function PlanningPage() {
       {selected && <EntryDetail entry={selected} onClose={() => setSelected(null)} onEdit={() => { setEditing(selected); setSelected(null); }} />}
       {editing && <EntryForm entry={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {importing && <ImportPlanning onClose={() => setImporting(false)} />}
+      {depositing && <ImportFile onClose={() => setDepositing(false)} />}
     </div>
   );
+}
+
+/** Intitulé du groupe affiché en tête du tableau, comme « L 3 SIL » : celui des séances s'il n'y en a qu'un, sinon celui de l'étudiant. */
+function groupLabel(entries: any[], own: string | null | undefined) {
+  const labels = [...new Set(entries.map((e) => [e.program_code, e.level_code, e.group_name].filter(Boolean).join(' ')))].filter(Boolean);
+  return labels.length === 1 ? labels[0] : own ?? (labels.length > 1 ? 'Plusieurs groupes' : 'Emploi du temps');
 }
 
 function layout(entries: any[]) {
@@ -109,6 +118,98 @@ function WeekGrid({ days, start, entries, onSelect }: { days: number; start: Dat
               })}
             </div>);
         })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Modèle de l'université : tableau de la semaine, créneaux fixes, pauses, du lundi au samedi ── */
+type Seg = { from: number; to: number; h: number; pause?: string };
+const PX_MIN = 1.2;   // hauteur d'une minute de cours
+const MODEL_SEGS: Seg[] = [
+  { from: 480, to: 590, h: 110 * PX_MIN }, { from: 590, to: 620, h: 30, pause: 'Pause' },
+  { from: 620, to: 730, h: 110 * PX_MIN }, { from: 730, to: 840, h: 34, pause: 'P A U S E' },
+  { from: 840, to: 1020, h: 180 * PX_MIN },
+];
+// Numérotation des semaines : la semaine 1 commence le lundi 21 septembre (repère à confirmer avec la scolarité).
+const weekNumber = (monday: Date) => {
+  const y = monday.getMonth() >= 8 ? monday.getFullYear() : monday.getFullYear() - 1;
+  const first = mondayOf(new Date(y, 8, 21));
+  return Math.round((monday.getTime() - first.getTime()) / (7 * 86400_000)) + 1;
+};
+const minutesOf = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+/** Famille d'activité (couleur du modèle) : déduite du type et de l'intitulé du créneau. */
+function activity(e: any): 'exam' | 'work' | 'internship' | 'project' | 'lang' | 'td' | 'course' {
+  const n = String(e.subject_name ?? '').toLowerCase();
+  if (e.kind === 'EXAMEN') return 'exam';
+  if (/devoirs|travaux de groupe/.test(n)) return 'work';
+  if (/atelier de stage|^stage/.test(n)) return 'internship';
+  if (/projet tuteur/.test(n)) return 'project';
+  if (/langue|extra-acad/.test(n)) return 'lang';
+  return e.kind === 'CM' ? 'course' : 'td';
+}
+const ACTIVITY_LABEL: Record<string, string> = { course: 'Cours magistral', td: 'TD / TP', exam: 'Examen', work: 'Devoirs et travaux de groupe', internship: 'Atelier de stage', project: 'Projet tuteuré', lang: 'Langue et activités extra-académiques' };
+
+function ModelWeek({ start, entries, groupLabel, onSelect }: { start: Date; entries: any[]; groupLabel: string; onSelect: (e: any) => void }) {
+  const sunday = entries.some((e) => ymd(new Date(e.starts_at)) === ymd(addDays(start, 6)));
+  const days = sunday ? 7 : 6;
+  const segs = useMemo(() => {
+    const s: (Seg & { y?: number })[] = MODEL_SEGS.map((x) => ({ ...x }));
+    const mins = entries.map((e) => minutesOf(e.starts_at)), ends = entries.map((e) => minutesOf(e.ends_at) || 1440);
+    const lo = Math.min(480, ...mins), hi = Math.max(1020, ...ends);
+    const lo60 = Math.floor(lo / 60) * 60, hi60 = Math.min(1440, Math.ceil(hi / 60) * 60);
+    if (lo < 480) s.unshift({ from: lo60, to: 480, h: (480 - lo60) * PX_MIN });
+    if (hi > 1020) s.push({ from: 1020, to: hi60, h: (hi60 - 1020) * PX_MIN });
+    let y = 0;
+    return s.map((x) => { const o = { ...x, y }; y += x.h; return o; });
+  }, [entries]);
+  const total = segs.reduce((m, x) => m + x.h, 0);
+  const yOf = (min: number) => {
+    for (const s of segs) if (min <= s.to) return s.y + (Math.max(min, s.from) - s.from) / (s.to - s.from) * s.h;
+    return total;
+  };
+  const ticks = segs.filter((s) => !s.pause).flatMap((s) => { const out: number[] = []; for (let t = s.from; t < s.to; t += 30) out.push(t); return out; });
+  const today = ymd(new Date());
+  const end = addDays(start, 5);
+  const short = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const month = start.toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase();
+  return (
+    <div className="tt-model card" style={{ padding: 0 }}>
+      <div className="tt-model-top">
+        <strong className="tt-model-group">{groupLabel}</strong>
+        <span className="tt-model-weeks">Semaine du <strong>{short(start)}</strong> au <strong>{short(end)}</strong></span>
+      </div>
+      <div className="tt-wrap" tabIndex={0} role="region" aria-label="Emploi du temps de la semaine (défilable au clavier avec les flèches)">
+        <div className="tt-model-grid" style={{ gridTemplateColumns: `28px 70px repeat(${days}, minmax(104px, 1fr))` }}>
+          <div className="tt-m-month" aria-hidden="true" style={{ gridRow: '1 / span 2' }}><span>{month}</span></div>
+          <div className="tt-m-weeknum">Semaine {weekNumber(start)}</div>
+          {Array.from({ length: days }, (_, i) => { const d = addDays(start, i); return <div key={i} className={`tt-m-day ${ymd(d) === today ? 'today' : ''}`}><strong>{d.toLocaleDateString('fr-FR', { weekday: 'long' })}</strong><span>{d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span></div>; })}
+          <div className="tt-m-hours" style={{ height: total }}>
+            {ticks.map((t) => <span key={t} style={{ top: yOf(t) }}>{hm(t)}</span>)}
+          </div>
+          <div className="tt-m-body" style={{ gridColumn: `3 / span ${days}`, gridTemplateColumns: `repeat(${days}, minmax(104px, 1fr))`, height: total }}>
+            {ticks.map((t) => <i key={t} className="tt-m-line" style={{ top: yOf(t) }} />)}
+            {segs.filter((s) => s.pause).map((s) => <div key={s.from} className="tt-m-pause" style={{ top: s.y, height: s.h }}>{s.pause}</div>)}
+            {Array.from({ length: days }, (_, i) => {
+              const d = addDays(start, i), key = ymd(d);
+              const day = entries.filter((e) => ymd(new Date(e.starts_at)) === key);
+              const pos = layout(day);
+              return (
+                <div key={i} className={`tt-m-col ${key === today ? 'today' : ''}`} style={{ gridColumn: i + 1 }}>
+                  {day.map((e) => {
+                    const top = yOf(minutesOf(e.starts_at)), h = Math.max(yOf(minutesOf(e.ends_at) || 1440) - top - 2, 26);
+                    const p = pos.get(e.id)!, a = activity(e);
+                    return (
+                      <button key={e.id} className={`tt-event tt-ev ev-${a} ${e.status}`} onClick={() => onSelect(e)} style={{ top, height: h, left: `${(p.col / p.of) * 100}%`, width: `calc(${100 / p.of}% - 2px)` }} title={`${ACTIVITY_LABEL[a]} · ${fmtTime(e.starts_at)} – ${fmtTime(e.ends_at)}`}>
+                        <span className="sr-only">{ACTIVITY_LABEL[a]} : </span><strong>{e.subject_name}</strong>
+                        {e.teacher_name && <span>{e.teacher_name}</span>}<span>{fmtTime(e.starts_at)} · {e.room_code}</span>{e.status === 'cancelled' && <em>Annulé</em>}
+                      </button>);
+                  })}
+                </div>);
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

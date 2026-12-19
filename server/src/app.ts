@@ -65,7 +65,7 @@ export function createApp() {
   app.use(helmet({
     contentSecurityPolicy: config.isProd
       ? { directives: {
-          defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'"], scriptSrc: ["'self'"],
+          defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], connectSrc: ["'self'"], scriptSrc: ["'self'", "'wasm-unsafe-eval'"],   // 'wasm-unsafe-eval' : lecture du texte des images (WebAssembly, fichiers hébergés ici) ; aucun script en ligne ni externe
           styleSrc: ["'self'", "'unsafe-inline'"], fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameAncestors: ["'none'"],
           baseUri: ["'self'"], formAction: ["'self'"], manifestSrc: ["'self'"], workerSrc: ["'self'"],
           frameSrc: ['https://www.google.com', 'https://maps.google.com'],   // carte du campus (Google Maps intégré)

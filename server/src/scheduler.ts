@@ -9,7 +9,7 @@ import { createBackup } from './lib/backup.ts';
 import { purgeOrphanFiles } from './lib/files.ts';
 import { maybeSyncExternalOffers } from './lib/opportunitySync.ts';
 import { purgeStatuses } from './modules/status.ts';
-import { sendScheduled } from './modules/chatPlus.ts';
+import { closeDuePolls, sendReminders, sendScheduled } from './modules/chatPlus.ts';
 import { purgePreviews } from './lib/linkPreview.ts';
 
 let timer: NodeJS.Timeout | undefined;
@@ -37,7 +37,10 @@ export function purgeExpired(nowMs = Date.now()) {
 export function tick() {
   const t = now();
 
-  sendScheduled(t);   // messages programmés dans la messagerie
+  // messagerie : messages programmés, rappels, sondages arrivés à leur terme
+  sendScheduled(t);
+  sendReminders(t);
+  closeDuePolls(t);
 
   // Annonces programmées arrivées à échéance
   for (const a of all<any>('SELECT id FROM announcements WHERE notified_at IS NULL AND publish_at <= ? AND archived = 0', t)) {
