@@ -86,7 +86,9 @@ async function openDeposit(page: Page, file: { name: string; mimeType: string; b
   await page.getByRole('button', { name: 'Déposer un fichier' }).click();
   const dialog = page.getByRole('dialog', { name: /Déposer un emploi du temps/ });
   await dialog.locator('input[type=file]').setInputFiles(file);
-  await expect(dialog.getByRole('table', { name: 'Créneaux lus dans le fichier' })).toBeVisible({ timeout: 150_000 });
+  const logs: string[] = []; page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text().slice(0, 200)); }); page.on('requestfailed', (r) => logs.push(`échec réseau ${r.url()}`));
+  try { await expect(dialog.getByRole('table', { name: 'Créneaux lus dans le fichier' })).toBeVisible({ timeout: 150_000 }); }
+  catch (e) { throw new Error(`Aucun tableau lu. Fenêtre : « ${(await dialog.innerText()).replace(/\s+/g, ' ').slice(0, 400)} » ; console : ${logs.slice(0, 6).join(' | ')}`); }
   return dialog;
 }
 /** `ocr` : la lecture d'une image dépend des polices de la machine : on exige une lecture utile (au moins 3 créneaux), pas un résultat exact. */
