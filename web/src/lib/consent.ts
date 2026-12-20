@@ -13,9 +13,9 @@ const MONTHS = 6;
 export interface Consent { v: 1; audience: boolean; at: string }
 
 const listeners = new Set<() => void>();
-let snapshot: string | null = null;
+
 function read(): string | null { try { return localStorage.getItem(KEY); } catch { return null; } }
-function emit() { snapshot = read(); listeners.forEach((l) => l()); }
+function emit() { listeners.forEach((l) => l()); }
 
 export function parseConsent(raw: string | null, now = Date.now()): Consent | null {
   if (!raw) return null;
@@ -38,7 +38,7 @@ export function setConsent(audience: boolean) {
 export function useConsent(): { consent: Consent | null; decided: boolean } {
   const raw = useSyncExternalStore(
     (cb) => { listeners.add(cb); window.addEventListener('storage', cb); return () => { listeners.delete(cb); window.removeEventListener('storage', cb); }; },
-    () => (snapshot = read()),
+    () => read(),
     () => null,
   );
   const consent = parseConsent(raw);

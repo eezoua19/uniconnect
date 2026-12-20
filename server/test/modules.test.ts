@@ -13,15 +13,12 @@ before(async () => {
 after(() => w.close());
 
 describe('UniID — carte étudiante', () => {
-  let token1: string;
   test('la carte est émise pour l’année courante et le QR ne contient aucune donnée personnelle', async () => {
     const r = await s1.get('/api/id/card');
     assert.equal(r.status, 200); assert.equal(r.json.card.status, 'active');
     assert.equal(r.json.card.token_hash, undefined, 'le hash du jeton ne doit pas sortir');
     assert.ok(!r.text.includes('stu1@test.ci'));
     assert.match(r.json.qrSvg, /<svg/);
-    // Le jeton n'apparaît pas en clair en base
-    token1 = '';
     assert.ok(db.get<any>('SELECT token_hash FROM student_cards WHERE user_id = ?', w.ids.stu1).token_hash.length === 64);
   });
   test('chaque affichage émet un nouveau jeton qui invalide le précédent', async () => {

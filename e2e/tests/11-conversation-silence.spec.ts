@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACCOUNTS, apiLogin, trackErrors } from './helpers';
+import { ACCOUNTS, apiLogin } from './helpers';
 
 // Conversation mains libres, micro SILENCIEUX. VRAI dans ce test : le vrai Chrome, un faux micro qui diffuse un fichier WAV (une « phrase » de 1,6 s
 // puis du silence), l'enregistrement réel (MediaRecorder), la détection de silence, la conversion WAV, la synthèse vocale du navigateur,

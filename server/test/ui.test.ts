@@ -56,13 +56,13 @@ describe('Couleur principale : API', () => {
 
 describe('Cartes de cours : progression réelle', () => {
   let teacher: Client, s1: Client, s2: Client;
-  let course: number, a1: number, a2: number;
+  let course: number, a1: number;
   test('devoirs rendus et prochaine échéance sont calculés pour CHAQUE étudiant, sur ses propres dépôts', async () => {
     teacher = await as(w, 'teacher'); s1 = await as(w, 'stu1'); s2 = await as(w, 'stu2');
     course = (await teacher.post('/api/learn/courses', { subject_id: w.ids.subjA, title: 'Réseaux — progression', status: 'published' })).json.id;
     const due1 = iso(24 * H), due2 = iso(72 * H);
     a1 = (await teacher.post(`/api/learn/courses/${course}/assignments`, { title: 'Devoir A', due_at: due1, max_points: 20 })).json.id;
-    a2 = (await teacher.post(`/api/learn/courses/${course}/assignments`, { title: 'Devoir B', due_at: due2, max_points: 20 })).json.id;
+    await teacher.post(`/api/learn/courses/${course}/assignments`, { title: 'Devoir B', due_at: due2, max_points: 20 });
     const row = async (c: Client) => (await c.get('/api/learn/courses')).json.find((x: any) => x.id === course);
     let r = await row(s1);
     assert.equal(r.assignment_count, 2); assert.equal(r.submitted_count, 0); assert.equal(r.next_due_at, due1);

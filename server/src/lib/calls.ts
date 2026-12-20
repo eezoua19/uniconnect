@@ -53,7 +53,6 @@ const fmt = (ms: number) => { const s = Math.round(ms / 1000); return s >= 60 ? 
 export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: number) => boolean) {
   const uid: number = socket.data.user.id;
   const room = (id: number) => `user:${id}`;
-  const other = (c: Call) => (c.caller === uid ? c.callee : c.caller);
   const find = (id: unknown) => { const c = typeof id === 'string' ? calls.get(id) : undefined; return c && (c.caller === uid || c.callee === uid) ? c : undefined; };
 
   function logMessage(c: Call, outcome: 'ended' | 'missed' | 'declined' | 'cancelled' | 'dropped') {

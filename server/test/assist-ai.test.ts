@@ -3,7 +3,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { boot, as, db, iso, H, type World, type Client } from './helpers.ts';
+import { boot, as, db, type World, type Client } from './helpers.ts';
 import { config } from '../src/config.ts';
 
 let w: World;

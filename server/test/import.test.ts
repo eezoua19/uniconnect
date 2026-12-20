@@ -98,7 +98,7 @@ ${day(5)};08:00;10:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`)).status, 403, 'permis
     assert.equal((await imp(admin, 'date;debut\n2030-01-01;08:00')).status, 400);
     assert.equal((await imp(admin, 'date;debut;fin;type;matiere;enseignant;salle;groupe')).status, 400);
     assert.equal((await imp(admin, 'x'.repeat(300_001))).status, 422);
-    const rows = Array.from({ length: 1001 }, (_, i) => `${day(20)};08:00;09:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`);
+    const rows = Array.from({ length: 1001 }, () => `${day(20)};08:00;09:00;CM;ALGO;teacher@test.ci;R1;GL-L2 A`);
     assert.equal((await imp(admin, [HEAD, ...rows].join('\n'))).status, 400);
   });
 });

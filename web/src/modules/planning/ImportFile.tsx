@@ -146,7 +146,7 @@ export function ImportFile({ onClose }: { onClose: () => void }) {
 
             <div className="table-wrap"><table className="table" aria-label="Créneaux lus dans le fichier">
               <thead><tr><th><span className="sr-only">Publier</span></th><th>Jour</th><th>De</th><th>À</th><th>Matière</th><th>Enseignant</th><th>Type</th></tr></thead>
-              <tbody>{matched.map((r, idx) => {
+              <tbody>{matched.map((r) => {
                 const line = chosen.indexOf(r) + 2, msgs = r.include ? errByLine.get(line) : undefined, label = `${DAYS[r.day]} ${r.start}, ${r.subjectText}`;
                 return (
                   <tr key={r.key} style={{ opacity: r.include ? 1 : 0.5 }}>

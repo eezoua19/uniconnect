@@ -153,7 +153,7 @@ function TaskCalendar({ tasks, onPick }: { tasks: any[]; onPick: (t: any) => voi
   );
 }
 
-function TaskModal({ groupId, members, projects, task, onClose }: { groupId: number; members: any[]; projects: any[]; task: any; onClose: () => void }) {
+function TaskModal({ members, projects, task, onClose }: { groupId: number; members: any[]; projects: any[]; task: any; onClose: () => void }) {
   const qc = useQueryClient(); const toast = useToast();
   const isNew = !task.id;
   const [f, setF] = useState({ title: task.title ?? '', description: task.description ?? '', status: task.status ?? 'todo', assignee_id: task.assignee_id ?? '', due_on: task.due_on ?? '', project_id: task.project_id ?? projects[0]?.id });

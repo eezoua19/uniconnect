@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
 import { requirePerm, can } from '../lib/auth.ts';
-import { parse, notFound, forbidden, badRequest, text, optText, isoDate, optId, HttpError } from '../lib/http.ts';
+import { parse, notFound, forbidden, badRequest, text, isoDate, optId, HttpError } from '../lib/http.ts';
 import { claimFile, registerFileScope } from '../lib/files.ts';
 import { publish } from '../lib/bus.ts';
 import { audit } from '../lib/audit.ts';

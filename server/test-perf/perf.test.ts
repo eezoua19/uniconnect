@@ -1,11 +1,11 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, as, db, iso, type World, type Client } from '../test/helpers.ts';
+import { boot, as, db, type World, type Client } from '../test/helpers.ts';
 import { getDb } from '../src/db.ts';
 
 let w: World;
-let s1: Client, teacher: Client;
-before(async () => { w = await boot(); s1 = await as(w, 'stu1'); teacher = await as(w, 'teacher'); });
+let s1: Client;
+before(async () => { w = await boot(); s1 = await as(w, 'stu1'); });
 after(() => w.close());
 
 const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))];

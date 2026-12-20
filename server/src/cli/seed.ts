@@ -1,6 +1,6 @@
 // Jeu de démonstration cohérent pour UniConnect (comptes temporaires, données réalistes).
 // Réexécutable : repart d'une base propre de contenu de démo mais conserve le schéma.
-import { openDb, migrate, all, get, run, tx, now } from '../db.ts';
+import { openDb, migrate, get, run, tx, now } from '../db.ts';
 import { hashPassword } from '../lib/security.ts';
 import { openDirectConversation } from '../modules/chat.ts';
 import { syncRbac } from './seed-helpers.ts';
@@ -128,7 +128,7 @@ const rooms = [
 ].map(([code, name, kind, cap]) => run('INSERT INTO rooms(code, name, kind, capacity) VALUES (?,?,?,?)', code, name, kind, cap).id);
 
 console.log('Comptes de démonstration…');
-const superadmin = user('super.admin@demo.uniconnect.ci', 'Awa', 'Koné', ['superadmin']);
+user('super.admin@demo.uniconnect.ci', 'Awa', 'Koné', ['superadmin']);
 const admin = user('admin@demo.uniconnect.ci', 'Serge', 'Brou', ['admin']);
 const officer = user('scolarite@demo.uniconnect.ci', 'Mariam', 'Touré', ['officer'], { department_id: dep });
 const support = user('support@demo.uniconnect.ci', 'Yao', 'Kouassi', ['officer'], { department_id: dep });
@@ -183,8 +183,8 @@ run("INSERT INTO assignments(course_id, title, instructions, due_at, max_points,
 const asgPast = run("INSERT INTO assignments(course_id, title, instructions, due_at, max_points, allow_late, created_by) VALUES (?,?,?,?,?,1,?)",
   courseMap[subjects[2]], 'Modélisation entité-association', 'Concevoir le schéma d’une bibliothèque.', daysFromNow(-5, 23, 59), 20, teacher1).id;
 for (const sid of students.slice(0, 5)) {
-  const sub = run("INSERT INTO submissions(assignment_id, student_id, comment, status, grade, feedback, graded_by, graded_at) VALUES (?,?,?,'graded',?,?,?,?)",
-    asgPast, sid, 'Travail remis.', 12 + Math.floor(Math.random() * 7), 'Bon travail, attention à la normalisation.', teacher1, daysFromNow(-2)).id;
+  run("INSERT INTO submissions(assignment_id, student_id, comment, status, grade, feedback, graded_by, graded_at) VALUES (?,?,?,'graded',?,?,?,?)",
+    asgPast, sid, 'Travail remis.', 12 + Math.floor(Math.random() * 7), 'Bon travail, attention à la normalisation.', teacher1, daysFromNow(-2));
 }
 run("INSERT INTO official_results(student_id, subject_id, semester_id, grade, published_by) VALUES (?,?,?,?,?)", alice, subjects[2], sem1, 14.5, officer);
 

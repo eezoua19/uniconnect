@@ -4,12 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fmtDateTime, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { roleLabel } from '../../app/Shell';
-import { Avatar, Badge, Button, ErrorBox, Field, FilePicker, ListSkeleton, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
+import { Avatar, Badge, Button, Field, FilePicker, ListSkeleton, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 import { PublicProfileEditor } from '../community/Community';
 import { setTheme, setDisplay, useDisplay, type Theme } from '../../lib/display';
 import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
-import { flushQueue, getBundle, getQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
+import { flushQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
 import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '../../lib/passkey';
 import { useSensitive } from '../admin/Admin';
 import { MAX_CUSTOM_MB, PRESETS, playRingtone, removeCustomFile, ringtoneLabel, setRingtone, toneName, adoptCustomFile, useRingtone } from '../../lib/ringtone';
@@ -67,7 +67,7 @@ function MatriculeCard() {
 }
 
 function ProfileTab() {
-  const { me, refresh, can } = useAuth(); const toast = useToast(); const nav = useNavigate();
+  const { me, refresh, can } = useAuth(); const toast = useToast();
   const u = me!.user;
   const [f, setF] = useState({ first_name: u.first_name, last_name: u.last_name, bio: u.bio ?? '', phone: u.phone ?? '', show_online: !!u.show_online });
   const [photo, setPhoto] = useState<File | null>(null);
@@ -108,7 +108,7 @@ function ProfileTab() {
 }
 
 function SecurityTab() {
-  const { me, refresh } = useAuth(); const toast = useToast(); const qc = useQueryClient(); const nav = useNavigate();
+  const { me } = useAuth(); const toast = useToast(); const qc = useQueryClient();
   const [pw, setPw] = useState({ current: '', next: '' }); const [err, setErr] = useState('');
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => api.get('/auth/sessions') });
   const history = useQuery({ queryKey: ['login-history'], queryFn: () => api.get('/auth/history') });

@@ -341,7 +341,7 @@ function GlobalSearch({ onClose }: { onClose: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const go = (h: any) => { onClose(); nav(h.link); };
   return (
-    <div className="search-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="search-overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="search-panel" role="dialog" aria-modal="true" aria-label="Recherche globale">
         <input autoFocus placeholder="Rechercher dans tout UniConnect…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Terme recherché"
           onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); } else if (e.key === 'Enter' && hits[active]) go(hits[active]); }} />

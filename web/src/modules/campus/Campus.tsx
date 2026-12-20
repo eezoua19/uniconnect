@@ -43,7 +43,7 @@ function News({ scheduled }: { scheduled?: boolean }) {
       </div>
       {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucune publication" icon={<I.megaphone size={36} />}>Aucune publication ne correspond à ces critères.</Empty> : (
         <div className="stack">
-          {list.data.map((a: any, i: number) => (
+          {list.data.map((a: any) => (
             <Link key={a.id} to={`/campus/${a.id}`} className="card interactive" style={{ color: 'inherit', textDecoration: 'none', borderLeft: a.is_official ? '3px solid var(--navy-900)' : undefined }}>
               <div className="row wrap" style={{ marginBottom: 6 }}>
                 {a.is_official ? <Badge kind="official">✓ Officiel</Badge> : <Badge>{CATEGORIES[a.category]}</Badge>}
@@ -63,7 +63,6 @@ function News({ scheduled }: { scheduled?: boolean }) {
 
 export function AnnouncementDetail() {
   const { id } = useParams();
-  const { can } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['announcement', id], queryFn: () => api.get(`/campus/announcements/${id}`) });

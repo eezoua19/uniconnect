@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fmtDate, fmtDateTime } from '../../lib/api';
-import { Badge, Button, Empty, ErrorBox, ListSkeleton, PageHead, Progress, TextField, errMsg, useToast } from '../../components/ui';
+import { Badge, Button, ErrorBox, ListSkeleton, PageHead, Progress, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
-import { enqueue, flushQueue, useOnline } from '../../lib/offline';
+import { enqueue, useOnline } from '../../lib/offline';
 
 export function ProgressPage() {
   const qc = useQueryClient(); const toast = useToast();

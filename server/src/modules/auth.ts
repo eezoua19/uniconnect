@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
 import { config } from '../config.ts';
 import {
-  hashPassword, verifyPassword, DUMMY_HASH, passwordIssues, randomToken, sha256,
+  hashPassword, verifyPassword, DUMMY_HASH, passwordIssues, sha256,
   newTotpSecret, verifyTotp, otpauthUrl, sealSecret, openSecret, isSealed,
 } from '../lib/security.ts';
 import {
@@ -14,7 +14,7 @@ import {
 } from '../lib/auth.ts';
 import { HttpError, parse, badRequest, text, optId, optText } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
-import { notify, queueMail, NOTIFICATION_CATEGORIES } from '../lib/notify.ts';
+import { queueMail, NOTIFICATION_CATEGORIES } from '../lib/notify.ts';
 import { publish } from '../lib/bus.ts';
 import { issueCode, checkCode, CODE_TTL_MIN } from '../lib/codes.ts';
 import { flushMailSoon, mailProvider } from '../lib/mailer.ts';

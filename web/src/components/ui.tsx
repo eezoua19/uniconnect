@@ -119,7 +119,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = openModals.length ? 'hidden' : ''; prev?.focus(); };
   }, [titleId]);
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={ref}>
         <div className="modal-head"><h3 id={titleId}>{title}</h3><Button variant="ghost" size="sm" icon onClick={onClose} aria-label="Fermer"><I.x /></Button></div>
         <div className="modal-body">{children}</div>

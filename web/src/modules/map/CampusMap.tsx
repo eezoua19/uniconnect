@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -80,7 +80,7 @@ function ReportModal({ b, onClose }: { b: any; onClose: () => void }) {
   return <Modal title={`Signaler une erreur — ${b.name}`} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={m.isPending} disabled={reason.trim().length < 5} onClick={() => m.mutate()}>Envoyer</Button></>}><Field label="Qu’est-ce qui est incorrect ?">{(id) => <textarea id={id} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field></Modal>;
 }
 
-function BuildingForm({ b, plan, onClose }: { b: any | null; plan: any; onClose: () => void }) {
+function BuildingForm({ b, onClose }: { b: any | null; plan: any; onClose: () => void }) {
   const qc = useQueryClient(); const toast = useToast();
   const [f, setF] = useState({ code: b?.code ?? '', name: b?.name ?? '', kind: b?.kind ?? 'academique', description: b?.description ?? '', x: b?.x ?? 100, y: b?.y ?? 100, w: b?.w ?? 140, h: b?.h ?? 100, lat: b?.lat ?? '', lng: b?.lng ?? '', verified: !!b?.verified });
   const m = useMutation({

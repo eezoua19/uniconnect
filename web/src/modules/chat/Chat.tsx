@@ -6,15 +6,16 @@ import { useAuth } from '../../lib/auth';
 import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { joinGroupCall, useGroupCall } from '../../lib/groupCall';
-import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, TextField, errMsg, useToast } from '../../components/ui';
+import { Badge, Button, Empty, ErrorBox, ListSkeleton, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
-import { PersonAvatar, openPerson } from '../../components/Person';
-import { REACTIONS, SWIPE_REPLY_PX, TICK_LABEL, dayLabel, fmtClock, groupReactions, isVoice, listStamp, mentionQuery, previewText, tickFor, type Tick } from './chatUtils';
+import { openPerson } from '../../components/Person';
+import { REACTIONS, SWIPE_REPLY_PX, dayLabel, fmtClock, groupReactions, isVoice, listStamp, mentionQuery, tickFor } from './chatUtils';
 import { EmojiPicker } from '../../components/EmojiPicker';
 import { VoicePlayer, useVoiceRecorder, voiceSupported } from './Voice';
 import { StatusRail } from './Status';
 import { ForwardModal, LinkCard, PollCard, PollModal, ReminderModal, RichText, ScheduleModal, SearchPanel, StarredModal, shortBody, type LinkPreview, type Pin, type PollData } from './ChatExtras';
-import { ConversationInfo, GroupAvatar } from './ChatInfo';
+import { ConversationInfo } from './ChatInfo';
+import { ConvItem, ConvAvatar, Ticks, ReportModal, NewConversation, nameColor } from './ChatParts';
 
 interface Reaction { user_id: number; emoji: string }
 interface Msg {
@@ -116,46 +117,6 @@ export function ChatPage() {
   );
 }
 
-function ConvItem({ conv: c, active, typingUser, myId, onOpen }: { conv: any; active: boolean; typingUser?: number; myId: number; onOpen: () => void }) {
-  const last = c.last_message;
-  const mine = last && last.sender_id === myId;
-  const sender = last && !mine && c.kind === 'group' ? c.members.find((m: any) => m.id === last.sender_id) : null;
-  const typist = typingUser ? c.members.find((m: any) => m.id === typingUser) : null;
-  const other = c.kind === 'direct' ? c.members.find((m: any) => m.id !== myId) : null;
-  return (
-    <div className="chat-item-wrap"><button className={`chat-item ${active ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}`} onClick={onOpen}>
-      <ConvAvatar conv={c} />
-      <div className="grow" style={{ minWidth: 0 }}>
-        <div className="chat-item-top"><strong>{c.display_title}</strong><span className={`chat-stamp ${c.unread > 0 ? 'hot' : ''}`}>{listStamp(last?.created_at ?? c.created_at)}</span></div>
-        <div className="chat-item-bottom">
-          {typist ? <span className="chat-preview typing">{c.kind === 'group' ? `${typist.first_name} écrit…` : 'écrit…'}</span> : (
-            <span className="chat-preview">
-              {mine && <Ticks state={tickFor(last, c.others_delivered_id ?? 0, c.others_read_id ?? 0)} />}
-              {sender && `${sender.first_name} : `}{previewText(last)}
-            </span>)}
-          {c.unread > 0 && <span className="chat-unread" aria-label={`${c.unread} non lu${c.unread > 1 ? 's' : ''}`}>{c.unread > 99 ? '99+' : c.unread}</span>}
-        </div>
-      </div>
-    </button>{other && <PersonAvatar person={other} className="chat-item-photo"><span /></PersonAvatar>}</div>
-  );
-}
-
-export function Ticks({ state }: { state: Tick }) {
-  const label = TICK_LABEL[state];
-  if (state === 'pending') return <span className="ticks" role="img" title={label} aria-label={label}><I.clock size={13} /></span>;
-  if (state === 'failed') return <span className="ticks failed" role="img" title={label} aria-label={label}><I.alert size={13} /></span>;
-  return <span className={`ticks ${state}`} role="img" title={label} aria-label={label}>{state === 'sent' ? <I.check size={15} /> : <I.checks size={16} />}</span>;
-}
-
-function ConvAvatar({ conv, size, open }: { conv: any; size?: 'sm'; open?: boolean }) {
-  const { me } = useAuth();
-  const others = conv.members.filter((m: any) => m.id !== me!.user.id);
-  if (conv.kind === 'group') return <GroupAvatar conv={conv} size={size} />;
-  const o = others[0];
-  return <div className="chat-av-wrap">{open && o ? <PersonAvatar person={o} /> : <Avatar first={o?.first_name} last={o?.last_name} fileId={o?.avatar_file_id} />}{o?.online && <span className="chat-online" title="En ligne" />}</div>;
-}
-
-const nameColor = (id: number) => ['#1F5FD1', '#C8791E', '#2E9E6E', '#7A3FC2', '#C53A2E', '#12408F'][id % 6];
 
 function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; onBack: () => void }) {
   const call = useCall();
@@ -407,7 +368,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       {finding && <SearchPanel convId={conv.id} nameOf={nameOf} onJump={(id) => { if (matchMedia('(max-width: 800px)').matches) setFinding(false); void jump(id); }} onClose={() => setFinding(false)} />}
       {room && gcall.conversationId !== conv.id && <div className="chat-bar is-call" role="status"><I.phone size={16} /><span className="grow">Appel en cours · {room.members.map((m) => m.name.split(' ')[0]).join(', ')}</span><Button variant="primary" size="sm" disabled={busy} onClick={() => void joinGroupCall(conv.id, conv.display_title, room.video)}>Rejoindre</Button></div>}
       {shownPin && <button className="chat-bar" aria-label={`Message épinglé : ${shortBody(shownPin)}`} onClick={() => { void jump(shownPin.id); setPinAt((n) => (n + 1) % pins.length); }}><I.thumbtack size={16} /><span className="grow"><b>Épinglé{pins.length > 1 ? ` ${(pinAt % pins.length) + 1} sur ${pins.length}` : ''}</b> {shortBody(shownPin)}</span></button>}
-      <div ref={boxRef} className="chat-messages chat-wall" onClick={() => picker !== null && setPicker(null)}>
+      <div ref={boxRef} className="chat-messages chat-wall" role="presentation" onClick={() => picker !== null && setPicker(null)}>
         {older && <div className="day-sep"><button className="btn btn-secondary btn-sm" onClick={() => void loadOlder()}>Voir les messages plus anciens</button></div>}
         {load.isLoading && <ListSkeleton rows={4} />}
         {load.error && <ErrorBox error={load.error} retry={() => load.refetch()} />}
@@ -501,46 +462,5 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       {info && <ConversationInfo conv={conv} nameOf={nameOf} onJump={(id) => { setInfo(false); void jump(id); }} onClose={() => setInfo(false)} />}
       {reporting && <ReportModal onClose={() => setReporting(null)} onSubmit={(reason) => report.mutate({ m: reporting, reason })} busy={report.isPending} />}
     </>
-  );
-}
-
-function ReportModal({ onClose, onSubmit, busy }: { onClose: () => void; onSubmit: (r: string) => void; busy: boolean }) {
-  const [reason, setReason] = useState('');
-  return (
-    <Modal title="Signaler ce message" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={() => onSubmit(reason)}>Signaler</Button></>}>
-      <p className="muted small" style={{ marginBottom: 12 }}>Seul ce message sera transmis aux modérateurs ; le reste de la conversation reste privé.</p>
-      <Field label="Motif">{(id) => <textarea id={id} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
-    </Modal>
-  );
-}
-
-function NewConversation({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
-  const toast = useToast();
-  const [mode, setMode] = useState<'direct' | 'group'>('direct');
-  const [q, setQ] = useState('');
-  const [title, setTitle] = useState('');
-  const [picked, setPicked] = useState<any[]>([]);
-  const users = useQuery({ queryKey: ['chat-users', q], queryFn: () => api.get(`/chat/users?q=${encodeURIComponent(q)}`), enabled: q.trim().length >= 2 });
-  const create = useMutation({
-    mutationFn: (body: any) => api.post('/chat/conversations', body),
-    onSuccess: (r) => onCreated(r.id), onError: (e) => toast(errMsg(e), 'error'),
-  });
-  return (
-    <Modal title="Nouvelle conversation" onClose={onClose} footer={mode === 'group' ? <><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={create.isPending} disabled={title.trim().length < 2 || !picked.length} onClick={() => create.mutate({ kind: 'group', title, member_ids: picked.map((p) => p.id) })}>Créer le groupe</Button></> : undefined}>
-      <div className="stack">
-        <div className="segmented" role="group" style={{ alignSelf: 'flex-start' }}><button aria-pressed={mode === 'direct'} onClick={() => setMode('direct')}>Privée</button><button aria-pressed={mode === 'group'} onClick={() => setMode('group')}>Groupe</button></div>
-        {mode === 'group' && <TextField label="Nom du groupe" value={title} onChange={(e) => setTitle(e.target.value)} />}
-        {mode === 'group' && picked.length > 0 && <div className="row wrap">{picked.map((p) => <span key={p.id} className="badge accent">{p.first_name} {p.last_name}<button className="link-btn" onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} aria-label="Retirer">×</button></span>)}</div>}
-        <TextField label="Rechercher une personne" placeholder="Nom ou prénom (2 lettres minimum)" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <div className="stack" style={{ ['--gap' as any]: 0 }}>
-          {users.data?.map((u: any) => (
-            <button key={u.id} className="list-row clickable" style={{ background: 'none', border: 0, textAlign: 'left', width: 'calc(100% + 24px)', color: 'inherit' }}
-              onClick={() => mode === 'direct' ? create.mutate({ kind: 'direct', user_id: u.id }) : !picked.some((p) => p.id === u.id) && setPicked([...picked, u])}>
-              <Avatar first={u.first_name} last={u.last_name} /><div className="grow"><strong>{u.first_name} {u.last_name}</strong><div className="small muted">{u.role_name}{u.program_code ? ` · ${u.program_code} ${u.level_code}` : ''}</div></div>
-            </button>))}
-          {q.trim().length >= 2 && users.data?.length === 0 && <p className="muted small">Personne ne correspond.</p>}
-        </div>
-      </div>
-    </Modal>
   );
 }

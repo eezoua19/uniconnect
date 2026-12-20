@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
 import { config } from '../config.ts';
 import { requirePerm, requireRecentReauth, loadPermissions } from '../lib/auth.ts';
-import { parse, notFound, forbidden, badRequest, conflict, text, optText, isoDate } from '../lib/http.ts';
+import { parse, notFound, forbidden, badRequest, conflict, text, isoDate } from '../lib/http.ts';
 import { audit, verifyAuditChain } from '../lib/audit.ts';
 import { publish } from '../lib/bus.ts';
 import { PERMISSIONS, ROLES } from '../lib/rbac.ts';
@@ -116,7 +116,6 @@ router.get('/security/alerts', requirePerm('security.read'), (_req, res) => {
 });
 
 // ── Paramètres généraux ──
-const PUBLIC_SETTINGS = ['institution.name', 'institution.short', 'institution.logo_file_id', 'map.width', 'map.height', 'map.configured', 'map.metres_per_unit', 'support.enabled'];
 
 router.get('/settings', requirePerm('settings.manage'), (_req, res) => {
   res.json({

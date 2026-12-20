@@ -33,7 +33,7 @@ function Block({ title, to, children, empty, emptyText, emptyAction }: {
 const dayLabel = (iso: string) => fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
 export function Dashboard() {
-  const { me, can } = useAuth();
+  const { me } = useAuth();
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get('/dashboard') });
   if (q.isLoading) return <div className="stack" style={{ ['--gap' as any]: '28px' }} aria-busy="true" aria-label="Chargement du tableau de bord"><Skeleton h={64} w="46%" /><div className="grid cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={96} />)}</div><div className="grid cols-2"><Skeleton h={230} /><Skeleton h={230} /></div></div>;
   if (q.error) return <ErrorBox error={q.error} retry={() => q.refetch()} />;

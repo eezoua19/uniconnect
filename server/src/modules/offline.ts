@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { all, get, run, tx, now } from '../db.ts';
+import { all, get, run, now } from '../db.ts';
 import { requireAuth, can } from '../lib/auth.ts';
 import { parse, badRequest } from '../lib/http.ts';
 import { courseVisibility } from './learn.ts';

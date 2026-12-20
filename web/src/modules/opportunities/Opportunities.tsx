@@ -10,7 +10,7 @@ const KINDS: Record<string, string> = { stage: 'Stage', bourse: 'Bourse', concou
 
 export function OpportunitiesHome() {
   const { can } = useAuth();
-  const qc = useQueryClient(); const toast = useToast();
+  const qc = useQueryClient();
   const [tab, setTab] = useState<'open' | 'mine' | 'pending' | 'fav'>('open');
   const [q, setQ] = useState(''); const [kind, setKind] = useState('');
   const [adding, setAdding] = useState(false); const [alerts, setAlerts] = useState(false); const [importing, setImporting] = useState(false);

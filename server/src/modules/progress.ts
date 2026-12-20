@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, get, run, now } from '../db.ts';
-import { requirePerm, can } from '../lib/auth.ts';
+import { requirePerm } from '../lib/auth.ts';
 import { parse, notFound, text, isoDate } from '../lib/http.ts';
 import { courseVisibility } from './learn.ts';
 import { audit } from '../lib/audit.ts';
