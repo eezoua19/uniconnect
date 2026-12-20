@@ -35,7 +35,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <aside className="auth-aside">
         <div className="brand"><BrandMark />UniConnect</div>
         <div>
-          <h1>Toute l’université, <em>au même endroit.</em></h1>
+          <h1>Toute l’université, au même endroit.</h1>
           <p>Cours, messagerie, emplois du temps, présences, démarches : une plateforme unique, sécurisée et pensée pour la vie universitaire.</p>
           <ul className="auth-benefits">{BENEFITS.map((b) => <li key={b}><I.check size={16} />{b}</li>)}</ul>
         </div>
@@ -198,9 +198,8 @@ export function LoginPage() {
 
   return (
     <AuthShell>
-      <span className="auth-eyebrow">Bienvenue</span>
       <h2>Connexion</h2>
-      <p className="muted" style={{ marginBottom: 24 }}>Accédez à votre espace UniConnect.</p>
+      <p className="muted" style={{ marginBottom: 24 }}>Retrouvez vos cours, vos messages et votre emploi du temps.</p>
       <form className="stack" onSubmit={submit} noValidate>
         {error && <div className="alert error" role="alert">{error}</div>}
         {unverified && <div className="row wrap small"><Link className="btn btn-primary btn-sm" to={`/confirmer-email?email=${encodeURIComponent(email)}`}>Saisir mon code de confirmation</Link><Button type="button" size="sm" onClick={resend}>Renvoyer le code</Button>{resent && <span className="muted" role="status">{resent}</span>}</div>}

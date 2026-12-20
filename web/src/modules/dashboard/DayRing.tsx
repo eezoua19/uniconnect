@@ -66,7 +66,7 @@ export function StreakCard() {
           <p className="small muted" style={{ margin: 0 }}>{current > 0 ? (best > current ? `Ton record : ${best} jours. Continue !` : 'C’est ton meilleur moment. Continue !') : 'Pointe ta présence à ta prochaine séance pour lancer ta série.'}</p>
         </div>
       </div>
-      <p className="small faint" style={{ margin: 0 }}>Compte les séances pointées en cours. Une absence justifiée par l’administration ne casse pas ta série. <Link to="/presence">Voir mes présences</Link></p>
+      <p className="small faint" style={{ margin: 0 }}>Chaque séance pointée prolonge ta série. Une absence justifiée ne la casse pas. <Link to="/presence">Voir mes présences</Link></p>
     </section>
   );
 }

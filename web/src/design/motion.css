@@ -217,8 +217,8 @@ html[data-contrast='high'] .card, html[data-contrast='high'] .input, html[data-c
 }
 .auth-aside h1 { letter-spacing: -0.02em; line-height: 1.05; }
 .auth-aside .brand { font-size: 1.15rem; }
-.auth-benefits li { padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); backdrop-filter: blur(6px); }
-.auth-benefits svg { margin-top: 2px; padding: 3px; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--accent-500) 22%, transparent); }
+.auth-benefits li { padding: 0; }   /* liste simple : les trois avantages ne sont plus trois cartes identiques */
+.auth-benefits svg { margin-top: 3px; width: 16px; height: 16px; }
 .hero-card { background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03)); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(10px); }
 
 .auth-main { position: relative; overflow: hidden; background: radial-gradient(70% 60% at 100% 0%, color-mix(in srgb, var(--accent-500) 10%, var(--bg)), var(--bg) 70%); }
