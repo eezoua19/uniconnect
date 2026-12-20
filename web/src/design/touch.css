@@ -1,0 +1,23 @@
+/* ───────── Téléphone et écrans tactiles ─────────
+ * 1. Champs à 16 px : en dessous, Safari sur iPhone agrandit la page dès qu'on touche un champ (et ne la remet pas à l'échelle).
+ * 2. Boutons : le texte long passe à la ligne au lieu de faire déborder la page.
+ * 3. Zones tactiles : au moins 40 px de haut pour les boutons et filtres, 44 px pour les liens de bas de page, cases à cocher faciles à viser. */
+@media (max-width: 700px) {
+  .input, .select, .textarea, input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), select, textarea { font-size: 16px; }
+  .btn { height: auto; min-height: 40px; max-width: 100%; white-space: normal; text-align: center; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
+  .btn-lg { min-height: 48px; }
+  /* la mascotte reste visible mais ne masque plus autant le contenu */
+  .mascot { transform-origin: bottom left; scale: 0.8; }
+}
+
+@media (pointer: coarse) {
+  .btn-sm { min-height: 40px; }
+  .chip-filter, .seg button, .tabs button, [role='tab'] { min-height: 40px; }
+  .legal-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
+  .check { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  .skill-chip button { min-width: 28px; min-height: 28px; justify-content: center; align-items: center; }
+  .status-add { width: 28px; height: 28px; }
+  a.btn, button.btn { min-height: 40px; }
+  .page-head a, .card > a:not(.btn), .list-row > a:not(.btn) { display: inline-flex; align-items: center; min-height: 36px; }
+}

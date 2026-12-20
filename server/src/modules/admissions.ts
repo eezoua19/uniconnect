@@ -20,8 +20,8 @@ const limit = (windowMs: number, max: number) => rateLimit({
   windowMs, limit: isTest ? 100000 : max, standardHeaders: 'draft-8', legacyHeaders: false,
   message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez plus tard.' } },
 });
-const applyLimiter = limit(60 * 60_000, 5);
-const lookupLimiter = limit(15 * 60_000, 15);
+const applyLimiter = limit(60 * 60_000, 20);     // un réseau d'établissement ou un cybercafé partage une seule adresse IP
+const lookupLimiter = limit(15 * 60_000, 40);   // le code (≈ 39 bits) + l'e-mail rendent toute devinette impraticable à ce rythme
 
 const setting = (k: string, d = '') => get<{ value: string }>('SELECT value FROM settings WHERE key = ?', k)?.value ?? d;
 const putSetting = (k: string, v: string, by: number) =>
