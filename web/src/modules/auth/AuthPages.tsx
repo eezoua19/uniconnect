@@ -29,7 +29,7 @@ function HeroShowcase() {
   );
 }
 
-function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
       <aside className="auth-aside">
@@ -71,12 +71,12 @@ export function validateRegistration(f: { first_name: string; last_name: string;
   return e;
 }
 /** Place le focus sur le premier champ en erreur (lecteurs d'écran et clavier). */
-function focusFirstError() {
+export function focusFirstError() {
   window.setTimeout(() => (document.querySelector('.field.has-error input, .field.has-error select') as HTMLElement | null)?.focus(), 0);
 }
 
 /** Champ piège invisible (les robots le remplissent, pas les personnes) : voir server/src/lib/antispam.ts. */
-function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return <div className="hp-field" aria-hidden="true"><label>Ne pas remplir ce champ<input type="text" name="hp_check" tabIndex={-1} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} /></label></div>;
 }
 
@@ -211,6 +211,7 @@ export function LoginPage() {
         <div className="small"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></div>
       </form>
       <div className="auth-cta"><span className="muted small">Première visite ?</span><Link className="btn btn-secondary btn-lg" to="/inscription">Créer un compte étudiant</Link></div>
+      <p className="small muted" style={{ marginTop: 12 }}>Pas encore étudiant ? <Link to="/pre-inscription">Déposer une pré-inscription</Link></p>
     </AuthShell>
   );
 }

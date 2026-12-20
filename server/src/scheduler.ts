@@ -11,6 +11,7 @@ import { maybeSyncExternalOffers } from './lib/opportunitySync.ts';
 import { purgeStatuses } from './modules/status.ts';
 import { closeDuePolls, sendReminders, sendScheduled } from './modules/chatPlus.ts';
 import { purgePreviews } from './lib/linkPreview.ts';
+import { purgeOldPreregistrations } from './modules/admissions.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -20,6 +21,7 @@ export function purgeExpired(nowMs = Date.now()) {
   const before = (days: number) => new Date(nowMs - days * 86400_000).toISOString();
   const r = config.retention;
   return {
+    preregistrations: purgeOldPreregistrations(nowMs),
     sessions: run('DELETE FROM sessions WHERE (expires_at < ? OR revoked_at IS NOT NULL) AND COALESCE(revoked_at, expires_at) < ?', new Date(nowMs).toISOString(), before(r.sessions)).changes,
     passwordResets: run('DELETE FROM password_resets WHERE expires_at < ?', before(1)).changes,
     emailVerifications: run('DELETE FROM email_verifications WHERE expires_at < ?', before(1)).changes,

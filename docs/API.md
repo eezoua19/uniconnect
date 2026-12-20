@@ -469,6 +469,19 @@
 | POST | `/api/market/listings/:id/contact` | perm: `market.use` |  |
 | POST | `/api/market/listings/:id/report` | perm: `market.use` |  |
 
+## admissions
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/admissions/info` | public |  |
+| POST | `/api/admissions/apply` | public |  |
+| POST | `/api/admissions/status` | public |  |
+| GET | `/api/admissions/config` | perm: `admissions.manage` |  |
+| PUT | `/api/admissions/config` | perm: `admissions.manage` | Réauth |
+| GET | `/api/admissions` | perm: `admissions.manage` |  |
+| PATCH | `/api/admissions/:id` | perm: `admissions.manage` |  |
+| DELETE | `/api/admissions/:id` | perm: `admissions.manage` | Réauth |
+
 ## status
 
 | Méthode | Chemin | Accès | Remarques |
@@ -490,4 +503,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**313 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**321 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

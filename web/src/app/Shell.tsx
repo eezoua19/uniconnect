@@ -55,6 +55,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
   { title: 'Administration', items: [
     { to: '/admin', label: 'Administration', icon: 'shield', perm: 'users.read' },
     { to: '/admin/gestion', label: 'Gestion des services', icon: 'cog', perm: 'support.handle' },
+    { to: '/admin/pre-inscriptions', label: 'Pré-inscriptions', icon: 'users', perm: 'admissions.manage' },
     { to: '/admin/automatisations', label: 'Automatisations', icon: 'sparkle', perm: 'automation.manage' },
     { to: '/super', label: 'Super administration', icon: 'lock', perm: 'roles.manage' },
   ] },

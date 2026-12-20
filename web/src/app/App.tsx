@@ -6,6 +6,9 @@ const L = (load: () => Promise<any>, name: string) => lazy(() => load().then((m)
 // Coquille et tableau de bord : chargés seulement une fois connecté, pour alléger la page de connexion (première page vue par un visiteur)
 const Shell = L(() => import('./Shell'), 'Shell');
 const Dashboard = L(() => import('../modules/dashboard/Dashboard'), 'Dashboard');
+const PreRegisterPage = L(() => import('../modules/admissions/Admissions'), 'PreRegisterPage');
+const PreRegisterStatusPage = L(() => import('../modules/admissions/Admissions'), 'PreRegisterStatusPage');
+const AdmissionsAdminPage = L(() => import('../modules/admissions/Admissions'), 'AdmissionsAdminPage');
 const LearnHome = L(() => import('../modules/learn/Learn'), 'LearnHome');
 const CourseDetail = L(() => import('../modules/learn/Learn'), 'CourseDetail');
 const AssignmentDetail = L(() => import('../modules/learn/Learn'), 'AssignmentDetail');
@@ -110,6 +113,8 @@ export function App() {
       <Route path="/connexion" element={<Public><LoginPage /></Public>} />
       <Route path="/inscription" element={<Public><RegisterPage /></Public>} />
       <Route path="/confirmer-email" element={<ConfirmEmailPage />} />
+      <Route path="/pre-inscription" element={<PreRegisterPage />} />
+      <Route path="/pre-inscription/suivi" element={<PreRegisterStatusPage />} />
       <Route path="/mot-de-passe-oublie" element={<Public><ForgotPage /></Public>} />
       <Route path="/reinitialiser" element={<ResetPage />} />
       <Route path="/mfa" element={loading ? <Splash /> : me ? <MfaPage /> : <Navigate to="/connexion" replace />} />
@@ -162,6 +167,7 @@ export function App() {
         <Route path="hors-ligne" element={<OfflinePage />} />
         <Route path="admin" element={<Guard perm="users.read"><AdminHome /></Guard>} />
         <Route path="admin/gestion" element={<Guard perm="support.handle"><SupportHome staff /></Guard>} />
+        <Route path="admin/pre-inscriptions" element={<Guard perm="admissions.manage"><AdmissionsAdminPage /></Guard>} />
         <Route path="admin/automatisations" element={<Guard perm="automation.manage"><AutomationPage /></Guard>} />
         <Route path="super" element={<Guard perm="roles.manage"><SuperAdminHome /></Guard>} />
       </Route>
