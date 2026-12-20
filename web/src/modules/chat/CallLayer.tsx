@@ -3,11 +3,15 @@ import { acceptCall, declineCall, dismissCallNotice, flipCamera, hangup, rotateV
 import { imageShareSupported, shareSupported } from '../../lib/imageShare';
 import { LaserPad } from './LaserPad';
 import { I } from '../../components/icons';
-import { playRingtone } from '../../lib/ringtone';
+import { playRingback, playRingtone } from '../../lib/ringtone';
 
 /** Sonnerie choisie par la personne (voir Profil › Notifications), tant qu'un appel entrant attend une réponse. Silencieuse si le navigateur refuse l'audio avant tout geste. */
 export function useRingtone(on: boolean) {
   useEffect(() => { if (!on) return; return playRingtone(); }, [on]);
+}
+/** Tonalité entendue par celui qui appelle, tant que l'autre n'a pas répondu. */
+export function useRingback(on: boolean) {
+  useEffect(() => { if (!on) return; return playRingback(); }, [on]);
 }
 
 export function useClock(since: number | null) {
@@ -155,6 +159,7 @@ export function CallLayer() {
   const c = useCall();
   const clock = useClock(c.phase === 'active' ? c.startedAt : null);
   useRingtone(c.phase === 'ringing');
+  useRingback(c.phase === 'calling');
   useEffect(() => { if (!c.error) return; const t = window.setTimeout(dismissCallNotice, 7000); return () => window.clearTimeout(t); }, [c.error]);
   const initials = c.peerName.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const notice = c.error || c.ended;

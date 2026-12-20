@@ -87,7 +87,7 @@ export interface Note { f: number; at: number; len: number }
 export interface Plan { wave: OscillatorType; gain: number; bell: boolean; notes: Note[]; period: number }
 /** Mélodie d'un numéro de sonnerie (pure : même numéro, même mélodie). */
 export function plan(seed: number): Plan {
-  if (seed === 0) return { wave: 'sine', gain: 0.12, bell: false, notes: [{ f: 440, at: 0, len: 0.24 }, { f: 520, at: 0.28, len: 0.24 }], period: 2.2 };
+  if (seed === 0) return { wave: 'sine', gain: 0.4, bell: true, notes: [{ f: 660, at: 0, len: 0.2 }, { f: 880, at: 0.24, len: 0.2 }, { f: 660, at: 0.6, len: 0.2 }, { f: 880, at: 0.84, len: 0.34 }], period: 2 };
   const r = rng(seed);
   const scale = SCALES[Math.floor(r() * SCALES.length)];
   const root = 196 * Math.pow(2, Math.floor(r() * 12) / 12);
@@ -103,7 +103,7 @@ export function plan(seed: number): Plan {
     notes.push({ f: root * Math.pow(2, semi / 12), at, len: len * 0.9 });
     at += len;
   }
-  return { wave, gain: wave === 'square' || wave === 'sawtooth' ? 0.045 : 0.11, bell: r() > 0.5, notes, period: at + 0.9 + r() * 0.8 };
+  return { wave, gain: wave === 'square' || wave === 'sawtooth' ? 0.15 : 0.38, bell: r() > 0.5, notes, period: at + 0.9 + r() * 0.8 };
 }
 
 let unlockCtx: AudioContext | null = null;
@@ -115,6 +115,41 @@ export function primeAudio() {
   window.addEventListener('keydown', go, { once: true });
 }
 primeAudio();
+
+/** Sortie « forte » : gain général puis compresseur (évite la distorsion quand plusieurs notes se superposent). */
+function loud(ctx: AudioContext): AudioNode {
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 6;
+  const master = ctx.createGain(); master.gain.value = 1.8;
+  master.connect(comp).connect(ctx.destination);
+  return master;
+}
+
+/**
+ * Tonalité d'attente quand on appelle quelqu'un : un « tiiiin » franc (deux fréquences, comme un téléphone), un court silence, et on recommence.
+ * Un premier « tin » part tout de suite pour confirmer que l'appel est lancé.
+ */
+export function playRingback(): () => void {
+  let stopped = false, timer = 0, ctx: AudioContext | null = null;
+  const stop = () => { stopped = true; window.clearInterval(timer); if (ctx && ctx !== unlockCtx) ctx.close().catch(() => {}); };
+  try {
+    ctx = unlockCtx ?? new AudioContext();
+    ctx.resume().catch(() => {});
+    const out = loud(ctx);
+    const beep = () => {
+      if (!ctx || stopped) return;
+      const t0 = ctx.currentTime + 0.02, len = 1.3;
+      for (const f of [440, 480]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.04);
+        g.gain.setValueAtTime(0.32, t0 + len - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        o.connect(g).connect(out); o.start(t0); o.stop(t0 + len + 0.05);
+      }
+    };
+    beep(); timer = window.setInterval(beep, 3200);
+  } catch { /* pas de son : l'écran d'appel reste visible */ }
+  return stop;
+}
 
 /** Joue une sonnerie en boucle ; retourne la fonction qui l'arrête. */
 export function playRingtone(r: Ringtone = getRingtone()): () => void {
@@ -136,6 +171,7 @@ export function playRingtone(r: Ringtone = getRingtone()): () => void {
       ctx = unlockCtx ?? new AudioContext();
       ctx.resume().catch(() => {});   // refusé si la sonnerie est arrêtée aussitôt
       const p = plan(seed);
+      const out = loud(ctx);   // un compresseur et un gain général : la sonnerie est forte sans saturer
       const bell = () => {
         if (!ctx || stopped) return;
         const t0 = ctx.currentTime + 0.02;
@@ -146,7 +182,7 @@ export function playRingtone(r: Ringtone = getRingtone()): () => void {
             g.gain.setValueAtTime(0.0001, t0 + n.at);
             g.gain.exponentialRampToValueAtTime(p.gain * vol, t0 + n.at + 0.03);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.len);
-            o.connect(g).connect(ctx.destination); o.start(t0 + n.at); o.stop(t0 + n.at + n.len + 0.05);
+            o.connect(g).connect(out); o.start(t0 + n.at); o.stop(t0 + n.at + n.len + 0.05);
           }
         }
         navigator.vibrate?.([200, 100, 200]);
