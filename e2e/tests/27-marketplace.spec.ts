@@ -64,7 +64,7 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
 
   await root.reload();
   root.once('dialog', (d) => d.accept());
-  await root.getByRole('button', { name: 'Activer' }).click();
+  await root.getByRole('button', { name: 'Activer', exact: true }).click();
   await expect(root.getByText('Décision enregistrée')).toBeVisible();
 
   await seller.reload();
