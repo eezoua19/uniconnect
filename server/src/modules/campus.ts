@@ -6,6 +6,7 @@ import { parse, notFound, forbidden, text, optText, optId, isoDate, like, pagePa
 import { claimFile, registerFileScope } from '../lib/files.ts';
 import { publish } from '../lib/bus.ts';
 import { audit } from '../lib/audit.ts';
+import { audienceStudents, notify } from '../lib/notify.ts';
 
 export const router = Router();
 
@@ -46,12 +47,76 @@ router.get('/announcements', requirePerm('campus.read'), (req, res) => {
   res.json(rows);
 });
 
+/** Étudiants visés par une publication (filière / niveau / groupe ; vide = tous les étudiants actifs). */
+function audienceOf(a: { target_program_id: number | null; target_level_id: number | null; target_group_id: number | null }) {
+  return audienceStudents({ program_id: a.target_program_id, level_id: a.target_level_id, group_id: a.target_group_id });
+}
+
+// Combien d'étudiants une cible touche-t-elle ? (aperçu avant de publier)
+router.get('/announcements/audience', requirePerm('campus.publish'), (req, res) => {
+  const n = (k: string) => (req.query[k] ? Number(req.query[k]) || null : null);
+  res.json({ count: audienceStudents({ program_id: n('program_id'), level_id: n('level_id'), group_id: n('group_id') }).length });
+});
+
+// Mur d'annonces du tableau de bord : épinglées d'abord, puis officielles, puis les plus récentes ; avec l'état de lecture de l'utilisateur
+router.get('/wall', requirePerm('campus.read'), (req, res) => {
+  const u = req.user!;
+  const v = announcementVisibility(u);
+  res.json(all(
+    `SELECT a.id, a.title, a.summary, a.category, a.is_official, a.pinned, a.requires_ack, a.publish_at, r.read_at
+     FROM announcements a LEFT JOIN announcement_reads r ON r.announcement_id = a.id AND r.user_id = ?
+     WHERE ${v.sql} AND a.archived = 0 AND a.publish_at <= ? AND (a.expires_at IS NULL OR a.expires_at > ?)
+     ORDER BY a.pinned DESC, a.is_official DESC, a.publish_at DESC LIMIT 8`,
+    u.id, ...v.params, now(), now(),
+  ));
+});
+
 router.get('/announcements/:id', requirePerm('campus.read'), (req, res) => {
-  const v = announcementVisibility(req.user!);
+  const u = req.user!;
+  const v = announcementVisibility(u);
   const a = get<any>(`SELECT ${SELECT} FROM announcements a ${JOINS} WHERE a.id = ? AND ${v.sql}`, Number(req.params.id), ...v.params);
   if (!a) throw notFound('Publication');
   run('UPDATE announcements SET views = views + 1 WHERE id = ?', a.id);
-  res.json({ ...a, canEdit: can(req.user!, 'campus.publish') });
+  const canEdit = can(u, 'campus.publish');
+  // Une publication ordinaire est « lue » dès qu'on l'ouvre ; une publication à confirmer attend le bouton « J'ai lu »
+  if (!canEdit && !a.requires_ack) run('INSERT OR IGNORE INTO announcement_reads(announcement_id, user_id, read_at) VALUES (?,?,?)', a.id, u.id, now());
+  const mine = get<any>('SELECT read_at FROM announcement_reads WHERE announcement_id = ? AND user_id = ?', a.id, u.id);
+  res.json({ ...a, canEdit, read_at: mine?.read_at ?? null });
+});
+
+// « J'ai lu » : confirmation nominative de lecture (idempotente), qui solde aussi la notification liée
+router.post('/announcements/:id/read', requirePerm('campus.read'), (req, res) => {
+  const u = req.user!;
+  const v = announcementVisibility(u);
+  const a = get<any>(`SELECT a.id FROM announcements a WHERE a.id = ? AND ${v.sql}`, Number(req.params.id), ...v.params);
+  if (!a) throw notFound('Publication');
+  run('INSERT OR IGNORE INTO announcement_reads(announcement_id, user_id, read_at) VALUES (?,?,?)', a.id, u.id, now());
+  run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND dedupe_key = ? AND read_at IS NULL', now(), u.id, `ann:${a.id}`);
+  res.json({ ok: true, read_at: get<any>('SELECT read_at FROM announcement_reads WHERE announcement_id = ? AND user_id = ?', a.id, u.id).read_at });
+});
+
+// Suivi des lectures (personnel qui publie) : lus / total et étudiants qui n'ont pas encore lu
+router.get('/announcements/:id/reads', requirePerm('campus.publish'), (req, res) => {
+  const a = get<any>('SELECT id, requires_ack, target_program_id, target_level_id, target_group_id FROM announcements WHERE id = ?', Number(req.params.id));
+  if (!a) throw notFound('Publication');
+  const ids = audienceOf(a);
+  const readSet = new Set(all<{ user_id: number }>('SELECT user_id FROM announcement_reads WHERE announcement_id = ?', a.id).map((r) => r.user_id));
+  const pendingIds = ids.filter((id) => !readSet.has(id));
+  const pending = pendingIds.length ? all<any>(
+    `SELECT u.id, u.first_name || ' ' || u.last_name AS name, g.name AS group_name FROM users u LEFT JOIN class_groups g ON g.id = u.group_id
+     WHERE u.id IN (${pendingIds.slice(0, 200).map(() => '?').join(',')}) ORDER BY u.last_name, u.first_name`, ...pendingIds.slice(0, 200)) : [];
+  res.json({ requires_ack: !!a.requires_ack, total: ids.length, read: ids.length - pendingIds.length, pending, truncated: pendingIds.length > 200 });
+});
+
+// Relance : une notification de rappel par jour aux étudiants qui n'ont pas encore lu
+router.post('/announcements/:id/remind', requirePerm('campus.publish'), (req, res) => {
+  const a = get<any>('SELECT id, title, target_program_id, target_level_id, target_group_id, archived FROM announcements WHERE id = ?', Number(req.params.id));
+  if (!a || a.archived) throw notFound('Publication');
+  const readSet = new Set(all<{ user_id: number }>('SELECT user_id FROM announcement_reads WHERE announcement_id = ?', a.id).map((r) => r.user_id));
+  const pending = audienceOf(a).filter((id) => !readSet.has(id));
+  notify(pending, { category: 'campus', title: `Rappel : ${a.title}`, body: 'Merci de lire cette publication et de confirmer votre lecture.', link: `/campus/${a.id}`, priority: 'high', dedupeKey: `annr:${a.id}:${now().slice(0, 10)}` });
+  audit(req, 'campus.reminded', 'announcement', a.id, { recipients: pending.length });
+  res.json({ reminded: pending.length });
 });
 
 const annSchema = z.object({
@@ -68,6 +133,7 @@ const annSchema = z.object({
   target_program_id: optId,
   target_level_id: optId,
   target_group_id: optId,
+  requires_ack: bool.default(false),
 });
 
 router.post('/announcements', requirePerm('campus.publish'), (req, res) => {
@@ -75,10 +141,10 @@ router.post('/announcements', requirePerm('campus.publish'), (req, res) => {
   if (b.is_official && !can(req.user!, 'campus.official')) throw forbidden('Vous ne pouvez pas publier de communication officielle');
   const publishAt = b.publish_at ? new Date(b.publish_at).toISOString() : now();
   const r = run(
-    `INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, service_id, publish_at, expires_at, target_program_id, target_level_id, target_group_id)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, service_id, publish_at, expires_at, target_program_id, target_level_id, target_group_id, requires_ack)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     b.title, b.summary ?? null, b.body, b.category, b.is_official ? 1 : 0, b.pinned ? 1 : 0, req.user!.id, b.service_id, publishAt,
-    b.expires_at ? new Date(b.expires_at).toISOString() : null, b.target_program_id, b.target_level_id, b.target_group_id,
+    b.expires_at ? new Date(b.expires_at).toISOString() : null, b.target_program_id, b.target_level_id, b.target_group_id, b.requires_ack ? 1 : 0,
   );
   if (b.image_file_id) run('UPDATE announcements SET image_file_id = ? WHERE id = ?', claimFile(b.image_file_id, req.user!, 'campus', r.id), r.id);
   audit(req, 'campus.published', 'announcement', r.id, { official: b.is_official, scheduled: publishAt > now() });
@@ -87,10 +153,15 @@ router.post('/announcements', requirePerm('campus.publish'), (req, res) => {
   res.status(201).json(get('SELECT * FROM announcements WHERE id = ?', r.id));
 });
 
+// Indicateur facultatif d'une modification : absent = inchangé (le schéma de création, lui, les met à faux par défaut)
+const optFlag = z.preprocess((v) => (v === undefined ? undefined : v === true || v === 'true' || v === 1 || v === '1' || v === 'on'), z.boolean().optional());
+const patchSchema = annSchema.omit({ is_official: true, pinned: true, requires_ack: true }).partial()
+  .extend({ is_official: optFlag, pinned: optFlag, requires_ack: optFlag, archived: z.boolean().optional() });
+
 router.patch('/announcements/:id', requirePerm('campus.publish'), (req, res) => {
   const a = get<any>('SELECT * FROM announcements WHERE id = ?', Number(req.params.id));
   if (!a) throw notFound('Publication');
-  const b = parse(annSchema.partial().extend({ archived: z.boolean().optional() }), req.body);
+  const b = parse(patchSchema, req.body);
   if ((b.is_official || a.is_official) && !can(req.user!, 'campus.official')) throw forbidden('Seuls les responsables habilités modifient une communication officielle');
   const fields = Object.entries(b).filter(([k, v]) => v !== undefined && k !== 'image_file_id');
   if (fields.length) {

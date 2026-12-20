@@ -94,7 +94,12 @@
 | Méthode | Chemin | Accès | Remarques |
 |---|---|---|---|
 | GET | `/api/campus/announcements` | perm: `campus.read` |  |
+| GET | `/api/campus/announcements/audience` | perm: `campus.publish` |  |
+| GET | `/api/campus/wall` | perm: `campus.read` |  |
 | GET | `/api/campus/announcements/:id` | perm: `campus.read` |  |
+| POST | `/api/campus/announcements/:id/read` | perm: `campus.read` |  |
+| GET | `/api/campus/announcements/:id/reads` | perm: `campus.publish` |  |
+| POST | `/api/campus/announcements/:id/remind` | perm: `campus.publish` |  |
 | POST | `/api/campus/announcements` | perm: `campus.publish` |  |
 | PATCH | `/api/campus/announcements/:id` | perm: `campus.publish` |  |
 | GET | `/api/campus/stats` | perm: `campus.publish` |  |
@@ -482,4 +487,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**305 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**310 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

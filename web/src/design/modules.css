@@ -536,3 +536,16 @@ button.bubble-author { display: block; padding: 0; border: 0; background: none; 
 .tt-ev.ev-exam { --bg-ev: #fff; color: #B3261E; border-color: #B3261E; } .tt-ev.ev-exam strong, .tt-ev.ev-exam span { color: #B3261E; }
 .tt-ev.cancelled { opacity: 0.6; }
 @media print { .tt-model-grid { min-width: 0; } .tt-m-pause, .tt-ev, .tt-m-weeknum { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* Mur d'annonces du tableau de bord */
+.wall-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-md, 10px); color: inherit; text-decoration: none; background: transparent; border: 1px solid var(--border, rgba(0,0,0,.08)); }
+.wall-item:hover, .wall-item:focus-visible { border-color: var(--accent-500, #2f6fed); }
+.wall-item.is-featured { border-left: 4px solid var(--accent-500, #2f6fed); }
+.wall-title { line-height: 1.35; }
+.wall-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wall-stage { min-height: 84px; overflow: hidden; }
+.wall-slide { animation: wall-in .45s ease both; }
+@keyframes wall-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.wall-ctrl { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .wall-slide { animation: none; } }
+html[data-motion="reduce"] .wall-slide { animation: none; }

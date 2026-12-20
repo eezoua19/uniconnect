@@ -4,6 +4,7 @@ import { api, fmtDate, fmtDateTime, fmtTime, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, CountUp, Empty, ErrorBox, Skeleton, PageHead } from '../../components/ui';
 import { I } from '../../components/icons';
+import { AnnouncementWall } from './AnnouncementWall';
 import { roleLabel } from '../../app/Shell';
 import { ExamList, Hello, NowCard, WeekChart } from './StudentHome';
 
@@ -63,13 +64,7 @@ export function Dashboard() {
                   {a.status ? <Badge kind="success" dot>Déposé</Badge> : <Badge kind="warning" dot>À faire</Badge>}
                 </Link>))}</div>
             </Block>
-            <Block title="Annonces" to="/campus" empty={!d.announcements.length} emptyText="Aucune annonce récente sur le campus." emptyAction={{ label: 'Voir le campus', to: '/campus' }}>
-              <div className="divider-list">{d.announcements.map((a: any) => (
-                <Link key={a.id} to={`/campus/${a.id}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
-                  <div className="grow"><strong>{a.title}</strong><div className="small faint">{relative(a.publish_at)}</div></div>
-                  {a.is_official ? <Badge kind="official">Officiel</Badge> : null}
-                </Link>))}</div>
-            </Block>
+            <AnnouncementWall />
             <Block title="Documents récents" to="/learn" empty={!d.recentResources.length} emptyText="Aucun nouveau document publié par tes enseignants." emptyAction={{ label: 'Parcourir les cours', to: '/learn' }}>
               <div className="divider-list">{d.recentResources.map((r: any) => (
                 <Link key={r.id} to={`/learn/cours/${r.course_id}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>

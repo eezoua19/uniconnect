@@ -78,8 +78,35 @@ export function AnnouncementDetail() {
       <div className="muted small">Publié le {fmtDateTime(a.publish_at)} par {a.author_name}{a.service_name ? ` — ${a.service_name}` : ''}</div>
       {a.summary && <p style={{ fontSize: '1.1rem' }}>{a.summary}</p>}
       <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, maxWidth: '68ch' }}>{a.body}</div>
+      {!a.canEdit && a.requires_ack ? <ConfirmRead id={a.id} readAt={a.read_at} /> : null}
+      {a.canEdit && <ReadsPanel id={a.id} />}
       {a.canEdit && <div className="row"><Button onClick={() => archive.mutate(!a.archived)}>{a.archived ? 'Désarchiver' : 'Archiver'}</Button><span className="small faint">{a.views} consultation{a.views > 1 ? 's' : ''}</span></div>}
     </article>
+  );
+}
+
+function ConfirmRead({ id, readAt }: { id: number; readAt: string | null }) {
+  const qc = useQueryClient(); const toast = useToast();
+  const m = useMutation({ mutationFn: () => api.post(`/campus/announcements/${id}/read`, {}), onSuccess: () => { toast('Lecture confirmée, merci', 'success'); qc.invalidateQueries({ queryKey: ['announcement', String(id)] }); qc.invalidateQueries({ queryKey: ['wall'] }); }, onError: (e) => toast(errMsg(e), 'error') });
+  if (readAt) return <div className="alert success" role="status">Vous avez confirmé votre lecture le {fmtDateTime(readAt)}.</div>;
+  return <div className="alert warning"><strong>Cette publication demande une confirmation de lecture.</strong> <Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>J’ai lu</Button></div>;
+}
+
+/** Suivi nominatif des lectures, visible seulement du personnel qui publie. */
+function ReadsPanel({ id }: { id: number }) {
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['announcement-reads', id], queryFn: () => api.get(`/campus/announcements/${id}/reads`) });
+  const remind = useMutation({ mutationFn: () => api.post(`/campus/announcements/${id}/remind`, {}), onSuccess: (r: any) => toast(`Rappel envoyé à ${r.reminded} étudiant${r.reminded > 1 ? 's' : ''}`, 'success'), onError: (e) => toast(errMsg(e), 'error') });
+  if (q.isLoading) return <ListSkeleton rows={1} />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const r = q.data;
+  const pct = r.total ? Math.round((r.read / r.total) * 100) : 0;
+  return (
+    <section className="card stack" aria-label="Suivi des lectures">
+      <div className="row spread wrap"><strong>Lectures : {r.read} sur {r.total} étudiant{r.total > 1 ? 's' : ''} ({pct} %)</strong>{r.pending.length > 0 && <Button size="sm" loading={remind.isPending} onClick={() => remind.mutate()}>Relancer ceux qui n’ont pas lu</Button>}</div>
+      <progress value={r.read} max={Math.max(r.total, 1)} aria-label="Part des étudiants qui ont lu" style={{ width: '100%' }} />
+      {r.pending.length > 0 && <details><summary className="small">Pas encore lu ({r.truncated ? '200 premiers' : r.pending.length})</summary><ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>{r.pending.map((p: any) => <li key={p.id}>{p.name}{p.group_name ? ` — ${p.group_name}` : ''}</li>)}</ul></details>}
+    </section>
   );
 }
 
@@ -153,10 +180,15 @@ function PublishForm({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient(); const toast = useToast();
   const dir = useQuery({ queryKey: ['directory'], queryFn: () => api.get('/campus/directory') });
   const levels = useQuery({ queryKey: ['public-refs'], queryFn: () => api.get('/auth/public-refs') });
-  const [f, setF] = useState({ title: '', summary: '', body: '', category: 'annonce', is_official: false, pinned: false, publish_at: '', target_program_id: '', target_level_id: '' });
+  const [f, setF] = useState({ title: '', summary: '', body: '', category: 'annonce', is_official: false, pinned: false, publish_at: '', target_program_id: '', target_level_id: '', target_group_id: '', requires_ack: false });
+  const groups = (levels.data?.groups ?? []).filter((g: any) => (!f.target_program_id || String(g.program_id) === f.target_program_id) && (!f.target_level_id || String(g.level_id) === f.target_level_id));
+  const audience = useQuery({
+    queryKey: ['announcement-audience', f.target_program_id, f.target_level_id, f.target_group_id],
+    queryFn: () => api.get(`/campus/announcements/audience${qs({ program_id: f.target_program_id, level_id: f.target_level_id, group_id: f.target_group_id })}`),
+  });
   const [err, setErr] = useState<Record<string, string>>({});
   const m = useMutation({
-    mutationFn: () => api.post('/campus/announcements', { ...f, publish_at: f.publish_at ? new Date(f.publish_at).toISOString() : null, target_program_id: f.target_program_id || null, target_level_id: f.target_level_id || null }),
+    mutationFn: () => api.post('/campus/announcements', { ...f, publish_at: f.publish_at ? new Date(f.publish_at).toISOString() : null, target_program_id: f.target_program_id || null, target_level_id: f.target_level_id || null, target_group_id: f.target_group_id || null }),
     onSuccess: () => { toast(f.publish_at ? 'Publication programmée' : 'Publié — les destinataires sont notifiés', 'success'); qc.invalidateQueries({ queryKey: ['announcements'] }); onClose(); },
     onError: (e: any) => { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); },
   });
@@ -173,6 +205,9 @@ function PublishForm({ onClose }: { onClose: () => void }) {
           <Field label="Cibler un niveau">{(id) => <select id={id} className="select" value={f.target_level_id} onChange={(e) => setF({ ...f, target_level_id: e.target.value })}><option value="">Tous</option>{levels.data?.levels.map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}</Field>
         </div>
         <div className="row wrap">
+          <label className="check">Groupe <select className="select" style={{ width: 170 }} aria-label="Cibler un groupe" value={f.target_group_id} onChange={(e) => setF({ ...f, target_group_id: e.target.value })}><option value="">Tous</option>{groups.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+          <span className="small muted" role="status">{audience.data ? `≈ ${audience.data.count} étudiant${audience.data.count > 1 ? 's' : ''} destinataire${audience.data.count > 1 ? 's' : ''}` : '…'}</span>
+          <label className="check"><input type="checkbox" checked={f.requires_ack} onChange={(e) => setF({ ...f, requires_ack: e.target.checked })} /> Demander une confirmation de lecture</label>
           {can('campus.official') && <label className="check"><input type="checkbox" checked={f.is_official} onChange={(e) => setF({ ...f, is_official: e.target.checked })} /> Communication officielle</label>}
           <label className="check"><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /> Épingler</label>
         </div>
