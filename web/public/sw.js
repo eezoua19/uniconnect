@@ -61,9 +61,62 @@ self.addEventListener('push', (event) => {
       tag: d.tag ? String(d.tag).slice(0, 40) : undefined, renotify: !!d.tag,
       // appel entrant : la notification reste affichée jusqu'à un geste et fait vibrer
       requireInteraction: ring, ...(ring ? { vibrate: [400, 200, 400, 200, 400] } : d.urgent === true ? { silent: true } : {}),
+      ...(ring ? { actions: [{ action: 'open', title: 'Répondre' }] } : {}),
       data: { link: safeLink(d.link) },
     });
   }));
+});
+
+// ───── Renvoi des devoirs en arrière-plan (Background Sync : Chrome et Edge sur Android) ─────
+// Un travail validé sans réseau attend dans IndexedDB (voir web/src/lib/offlineSubmit.ts). Quand le réseau revient, le navigateur
+// réveille ce code même si l'application est fermée. Un verrou (Web Locks) évite d'envoyer deux fois si la page le fait au même moment.
+const SUB_DB = 'uc-offline-submissions', SUB_STORE = 'pending';
+const idbOpen = () => new Promise((res, rej) => { const r = indexedDB.open(SUB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(SUB_STORE, { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDo = (db, mode, fn) => new Promise((res, rej) => { const q = fn(db.transaction(SUB_STORE, mode).objectStore(SUB_STORE)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+
+async function flushSubmissions() {
+  const db = await idbOpen();
+  const titles = [];
+  try {
+    const items = (await idbDo(db, 'readonly', (s) => s.getAll())).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    for (const p of items) {
+      if (p.error) continue;   // refusé auparavant : à revoir dans l'application, on ne le renvoie pas en boucle
+      let res;
+      try {
+        const fd = new FormData(); fd.append('scope', 'submission'); fd.append('file', p.file, p.file.name);
+        const up = await fetch('/api/files', { method: 'POST', body: fd, credentials: 'same-origin' });
+        if (up.ok) {
+          const f = await up.json();
+          res = await fetch('/api/learn/assignments/' + encodeURIComponent(p.assignmentId) + '/submit', {
+            method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ file_id: f.id, comment: p.comment || undefined, offline_at: p.at }),
+          });
+        } else res = up;
+      } catch { throw new Error('réseau indisponible'); }   // le navigateur réessaiera plus tard
+      if (res.ok) { await idbDo(db, 'readwrite', (s) => s.delete(p.id)); titles.push(String(p.title || 'Devoir')); continue; }
+      const body = await res.json().catch(() => null);
+      const msg = res.status === 401 ? 'Reconnectez-vous pour envoyer ce travail.' : (body && body.error && body.error.message) || 'Envoi refusé';
+      await idbDo(db, 'readwrite', (s) => s.put({ ...p, error: msg }));
+    }
+  } finally { db.close(); }
+  if (titles.length) {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    wins.forEach((c) => c.postMessage({ type: 'uc:submitted' }));
+    if (!wins.some((c) => c.visibilityState === 'visible')) {
+      await self.registration.showNotification(titles.length === 1 ? 'Devoir envoyé' : titles.length + ' devoirs envoyés', {
+        body: titles.join(', ').slice(0, 200), icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'submitted', data: { link: '/learn/devoirs' },
+      });
+    }
+  }
+}
+
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'uc-flush-submissions') return;
+  event.waitUntil(
+    self.navigator.locks
+      ? self.navigator.locks.request('uc-flush', { ifAvailable: true }, (lock) => (lock ? flushSubmissions() : undefined))
+      : flushSubmissions(),
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

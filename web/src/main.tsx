@@ -21,7 +21,8 @@ import { CursorFx } from './components/CursorFx';
 applyDisplay();   // thème, taille du texte, contraste et animations choisis par la personne : appliqués avant le premier affichage
 
 const qc = new QueryClient({
-  defaultOptions: { queries: { staleTime: 20_000, refetchOnWindowFocus: false, retry: (n, e: any) => e?.status >= 500 && n < 2 } },
+  // networkMode « offlineFirst » : sans réseau, une page jamais chargée affiche son message d'erreur au lieu de rester « en pause » (données absentes, écran « Cette page a rencontré un problème »)
+  defaultOptions: { queries: { networkMode: 'offlineFirst', staleTime: 20_000, refetchOnWindowFocus: false, retry: (n, e: any) => e?.status >= 500 && n < 2 } },
 });
 
 createRoot(document.getElementById('root')!).render(

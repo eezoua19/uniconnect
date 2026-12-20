@@ -46,14 +46,32 @@ export async function queueSubmission(assignmentId: number, title: string, file:
   const item: PendingSubmission = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, assignmentId, title, file, comment, at: new Date().toISOString() };
   try { await tx('readwrite', (s) => s.put(item)); } catch { return 'Le stockage de l’appareil est plein ou refusé : le travail n’a pas pu être gardé.'; }
   await loadPending();
+  askBackgroundSync();
   return null;
 }
 
 export async function removePending(id: string) { try { await tx('readwrite', (s) => s.delete(id)); } catch { /* déjà supprimé */ } await loadPending(); }
 
+/** Demande au navigateur de renvoyer le travail dès que le réseau revient, même application fermée (Chrome/Edge Android ; sinon, au prochain passage dans l'application). */
+function askBackgroundSync() {
+  try {
+    if ('serviceWorker' in navigator) void navigator.serviceWorker.ready.then((r) => (r as any).sync?.register('uc-flush-submissions')).catch(() => { /* non pris en charge */ });
+  } catch { /* non pris en charge */ }
+}
+
 let flushing = false;
 /** Envoie ce qui attend. S'arrête au premier problème de réseau ; garde (avec la raison) ce que le serveur refuse. */
 export async function flushPending(): Promise<{ sent: number; kept: number }> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks) {
+    const r = await locks.request('uc-flush', { ifAvailable: true }, (lock) => (lock ? flushNow() : null));   // l'arrière-plan envoie déjà : on n'envoie pas deux fois
+    if (r) return r;
+    await loadPending();
+    return { sent: 0, kept: cache.length };
+  }
+  return flushNow();
+}
+async function flushNow(): Promise<{ sent: number; kept: number }> {
   if (flushing || !supported() || (typeof navigator !== 'undefined' && !navigator.onLine)) return { sent: 0, kept: cache.length };
   flushing = true;
   let sent = 0;
@@ -85,6 +103,8 @@ export async function clearPending() {
 }
 
 if (typeof window !== 'undefined') {
+  // le service worker a envoyé des travaux pendant que l'application était fermée ou en arrière-plan
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'uc:submitted') { void loadPending(); window.dispatchEvent(new CustomEvent('uc:submitted')); } });
   window.addEventListener('online', () => { void flushPending(); });
   void loadPending().then(() => { if (cache.length && navigator.onLine) void flushPending(); });
 }

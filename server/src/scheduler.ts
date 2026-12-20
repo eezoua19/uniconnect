@@ -12,6 +12,7 @@ import { purgeStatuses } from './modules/status.ts';
 import { closeDuePolls, sendReminders, sendScheduled } from './modules/chatPlus.ts';
 import { purgePreviews } from './lib/linkPreview.ts';
 import { purgeOldPreregistrations } from './modules/admissions.ts';
+import { remindClassesAndDeadlines } from './lib/reminders.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -49,6 +50,9 @@ export function tick() {
     run('UPDATE announcements SET notified_at = ? WHERE id = ?', t, a.id);
     publish('campus.announcement_published', { announcementId: a.id });
   }
+
+  // Rappels de dernière minute : cours dans 15 minutes, devoir à rendre dans moins de 2 heures
+  remindClassesAndDeadlines();
 
   // Rappel 24 h avant l'échéance d'un devoir (une seule fois)
   const soon = new Date(Date.now() + 24 * 3600_000).toISOString();
