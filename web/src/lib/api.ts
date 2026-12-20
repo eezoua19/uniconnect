@@ -31,17 +31,40 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T;
 }
 
+export interface UploadOptions { onProgress?: (fraction: number) => void; signal?: AbortSignal }
+
+/** Envoi avec progression et annulation : `fetch` ne sait pas suivre un envoi, `XMLHttpRequest` oui. */
+function xhrUpload(fd: FormData, o: UploadOptions): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if (o.signal?.aborted) return reject(new ApiError(0, 'aborted', 'Envoi annulé'));
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/files'); x.withCredentials = true;
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total) o.onProgress?.(e.loaded / e.total); };
+    x.onload = () => {
+      let data: any = null; try { data = x.responseText ? JSON.parse(x.responseText) : null; } catch { /* réponse non JSON */ }
+      if (x.status >= 200 && x.status < 300) { o.onProgress?.(1); return resolve(data); }
+      const e = data?.error ?? {};
+      if (x.status === 401 && e.code === 'unauthenticated') window.dispatchEvent(new Event('uc:unauthenticated'));
+      reject(new ApiError(x.status, e.code ?? 'error', e.message ?? 'Une erreur est survenue'));
+    };
+    x.onerror = () => reject(new ApiError(0, 'network', 'Connexion impossible : vérifiez votre réseau et réessayez.'));
+    x.onabort = () => reject(new ApiError(0, 'aborted', 'Envoi annulé'));
+    o.signal?.addEventListener('abort', () => x.abort(), { once: true });
+    x.send(fd);
+  });
+}
+
 export const api = {
   get: <T = any>(url: string) => request<T>('GET', url),
   post: <T = any>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
   put: <T = any>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),
   patch: <T = any>(url: string, body?: unknown) => request<T>('PATCH', url, body ?? {}),
   del: <T = any>(url: string) => request<T>('DELETE', url),
-  upload: async (file: File, scope: string): Promise<{ id: number; name: string; size: number; mime: string }> => {
+  upload: async (file: File, scope: string, opts?: UploadOptions): Promise<{ id: number; name: string; size: number; mime: string }> => {
     const fd = new FormData();
     fd.append('scope', scope);
     fd.append('file', scope === 'avatar' ? await shrinkImage(file) : file);   // photo de profil : réduite avant l'envoi
-    return request('POST', '/files', fd);
+    return opts ? xhrUpload(fd, opts) : request('POST', '/files', fd);
   },
 };
 

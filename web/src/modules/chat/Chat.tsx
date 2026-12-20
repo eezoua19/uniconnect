@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fileUrl, fmtSize, fmtTime } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { viewClick } from '../../components/fileStore';
+import { MAX_OUT, useOutbox } from './useOutbox';
+import { Outbox } from './Outbox';
 import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { joinGroupCall, useGroupCall } from '../../lib/groupCall';
@@ -277,8 +279,16 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   async function attach(file: File) {
     try { const up = await api.upload(file, 'chat'); const r = replyTo; setReplyTo(null); await send('', up.id, uid(), false, r); } catch (e) { toast(errMsg(e), 'error'); }
   }
-  /** Plusieurs fichiers choisis d'un coup : un message par fichier, dans l'ordre ; un refus n'arrête pas les suivants. */
-  async function attachMany(files: File[]) { for (const f of files) await attach(f); }
+  /** Trombone : les fichiers attendent dans un aperçu ; à l'envoi, un message par fichier, dans l'ordre, avec progression. Un refus n'arrête pas les suivants. */
+  const outbox = useOutbox(async (file, onProgress, signal, first) => {
+    const up = await api.upload(file, 'chat', { onProgress, signal });
+    const r = first ? replyTo : null; if (first) setReplyTo(null);
+    await send('', up.id, uid(), false, r);
+  });
+  function pickFiles(files: File[]) {
+    const r = outbox.add(files);
+    if (r.skipped) toast(`${MAX_OUT} fichiers au plus à la fois : ${r.skipped} non ajouté${r.skipped > 1 ? 's' : ''}.`, 'error');
+  }
   const voice = useVoiceRecorder(attach, (m) => toast(m, 'error'));
 
   // Glisser un message vers la droite (doigt ou souris) = y répondre
@@ -441,10 +451,12 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
               <button type="button" className="chat-send" aria-label="Envoyer le message vocal" onClick={() => voice.stop(true)}><I.send size={18} /></button>
             </div>
           ) : (
+          <>
+          <Outbox items={outbox.items} busy={outbox.busy} onRemove={outbox.remove} onClear={outbox.clear} onSend={() => void outbox.sendAll()} />
           <form className="chat-compose" onSubmit={submit}>
             <button type="button" className="chat-round ghost" aria-label="Plus d’options" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}><I.plus size={19} /></button>
             <button type="button" className="chat-round ghost" aria-label="Émojis" aria-pressed={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><I.smile size={19} /></button>
-            <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" multiple hidden data-testid="chat-attach" onChange={(e) => { const fs = [...(e.target.files ?? [])].slice(0, 10); e.target.value = ''; void attachMany(fs); }} /></label>
+            <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" multiple hidden data-testid="chat-attach" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; pickFiles(fs); }} /></label>
             {voiceSupported() && <button type="button" className="chat-round ghost" aria-label="Enregistrer un message vocal" title="Message vocal" onClick={() => voice.start()}><I.mic size={19} /></button>}
             <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => {
               if (choices.length && cite) {
@@ -456,7 +468,8 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
               if (e.key === 'Escape') { setReplyTo(null); if (editing) stopEdit(); }
             }} />
             <button type="submit" className="chat-send" aria-label={editing ? 'Enregistrer la modification' : 'Envoyer'} disabled={!text.trim() || edit.isPending}><I.send size={18} /></button>
-          </form>)}
+          </form>
+          </>)}
         </div>)}
       {forwarding && <ForwardModal messageId={forwarding} onClose={() => setForwarding(null)} />}
       {panel === 'poll' && <PollModal convId={conv.id} onClose={() => setPanel(null)} />}

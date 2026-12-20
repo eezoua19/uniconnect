@@ -76,8 +76,8 @@ test('groupe : photo, nom, responsable, ajouter et retirer un membre ; fichiers 
 
   // photo, document, lien : chacun dans son onglet
   const file = a.locator('.chat-compose input[type=file]');
-  await file.setInputFiles({ name: 'tableau.png', mimeType: 'image/png', buffer: PNG }); await expect(a.locator('.bubble-img')).toBeVisible();
-  await file.setInputFiles({ name: 'plan.txt', mimeType: 'text/plain', buffer: Buffer.from('plan') }); await expect(a.locator('.bubble-file')).toBeVisible();
+  await file.setInputFiles({ name: 'tableau.png', mimeType: 'image/png', buffer: PNG }); await a.getByRole('group', { name: /Fichiers à envoyer/ }).getByRole('button', { name: /^Envoyer/ }).click(); await expect(a.locator('.bubble-img')).toBeVisible();
+  await file.setInputFiles({ name: 'plan.txt', mimeType: 'text/plain', buffer: Buffer.from('plan') }); await a.getByRole('group', { name: /Fichiers à envoyer/ }).getByRole('button', { name: /^Envoyer/ }).click(); await expect(a.locator('.bubble-file')).toBeVisible();
   await write(a, 'À lire https://exemple.ci/droit avant jeudi');
   await info(b);
   await b.getByRole('tab', { name: 'Photos' }).click();

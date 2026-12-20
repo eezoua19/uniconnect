@@ -46,7 +46,15 @@ test('trombone : plusieurs fichiers d’un coup, puis chacun s’ouvre dans l’
     { name: 'notes.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx() },
     { name: 'cours.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: pptx() },
   ]);
-  for (const n of ['cours.pdf', 'notes.txt', 'liste.csv', 'rapport.docx', 'notes.xlsx', 'cours.pptx']) await expect(a.locator('.bubble-file', { hasText: n })).toBeVisible({ timeout: 20_000 });
+  // l'aperçu liste les fichiers choisis avant l'envoi ; on en retire un, puis on envoie
+  const tray = a.getByRole('group', { name: /Fichiers à envoyer/ });
+  await expect(tray.locator('.outbox-item')).toHaveCount(7);
+  await expect(a.locator('.bubble-file')).toHaveCount(0);
+  await a.getByRole('button', { name: 'Retirer liste.csv' }).click();
+  await expect(tray.locator('.outbox-item')).toHaveCount(6);
+  await shot(a, 'apercu-avant-envoi');
+  await tray.getByRole('button', { name: /^Envoyer/ }).click();
+  for (const n of ['cours.pdf', 'notes.txt', 'rapport.docx', 'notes.xlsx', 'cours.pptx']) await expect(a.locator('.bubble-file', { hasText: n })).toBeVisible({ timeout: 20_000 });
   await expect(a.locator('.bubble-file', { hasText: 'dangereux.exe' })).toHaveCount(0);
   const dlg = a.getByRole('dialog');
   const open = async (n: string) => { await a.locator('.bubble-file', { hasText: n }).click(); await expect(dlg).toBeVisible(); };
@@ -56,11 +64,43 @@ test('trombone : plusieurs fichiers d’un coup, puis chacun s’ouvre dans l’
   await expect.poll(() => dlg.locator('.viewer-page canvas').first().evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) dark++; return dark; }), { timeout: 20_000 }).toBeGreaterThan(50);   // le texte est vraiment dessiné
   await shot(a, 'visionneuse-pdf'); await close();
   await open('notes.txt'); await expect(dlg).toContainText('les jointures'); await close();
-  await open('liste.csv'); await expect(dlg.locator('th').first()).toHaveText('Nom'); await expect(dlg.locator('td').nth(1)).toHaveText('15'); await shot(a, 'visionneuse-csv'); await close();
   await open('rapport.docx'); await expect(dlg.getByRole('heading', { name: 'Titre du rapport' })).toBeVisible(); await expect(dlg).toContainText('Premier paragraphe du rapport'); await shot(a, 'visionneuse-word'); await close();
   await open('notes.xlsx'); await expect(dlg.locator('th').first()).toHaveText('Matière'); await expect(dlg).toContainText('Algorithmique'); await expect(dlg).toContainText('16'); await close();
   await open('cours.pptx'); await expect(dlg).toContainText('Introduction aux bases de données'); await expect(dlg).toContainText('Diapositive 1'); await shot(a, 'visionneuse-powerpoint');
   await expect(dlg.getByRole('link', { name: /Télécharger/ })).toBeVisible();
   await close();
   expect(errors.filter((e) => !/Type de fichier non autorisé|403|400/.test(e))).toEqual([]);
+});
+
+test('envoi d’un gros fichier : la progression avance, on peut annuler, les autres fichiers partent quand même', async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const a = await ctx.newPage();
+  await a.addInitScript(() => localStorage.setItem('uc-consent', JSON.stringify({ v: 1, audience: false, at: new Date().toISOString() })));
+  await apiLogin(a, ACCOUNTS.student);
+  const o = db<{ id: number }>('SELECT id FROM users WHERE email = ?', OTHER)[0];
+  const conv = (await (await a.request.post('/api/chat/conversations', { data: { kind: 'direct', user_id: o.id }, headers })).json()).id;
+  await a.goto(`/chat/${conv}`);
+  const cdp = await ctx.newCDPSession(a);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 50, downloadThroughput: -1, uploadThroughput: 400 * 1024 });   // 400 Ko/s : 3 Mo prennent ~8 s
+  await a.getByTestId('chat-attach').setInputFiles([
+    { name: 'gros.txt', mimeType: 'text/plain', buffer: Buffer.alloc(3 * 1024 * 1024, 'a') },
+    { name: 'petit.txt', mimeType: 'text/plain', buffer: Buffer.from('petit fichier') },
+  ]);
+  const tray = a.getByRole('group', { name: /Fichiers à envoyer/ });
+  await expect(tray.locator('.outbox-item')).toHaveCount(2);
+  await tray.getByRole('button', { name: /^Envoyer/ }).click();
+  const bar = tray.getByRole('progressbar', { name: 'Envoi de gros.txt' });
+  await expect(bar).toBeVisible();
+  const val = () => bar.getAttribute('aria-valuenow').then(Number);
+  await expect.poll(val, { timeout: 15_000 }).toBeGreaterThan(5);   // la barre avance vraiment
+  expect(await val()).toBeLessThan(100);
+  await shot(a, 'envoi-progression');
+  await a.getByRole('button', { name: 'Annuler l’envoi de gros.txt' }).click();
+  await expect(tray.getByText('gros.txt')).toHaveCount(0);
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await expect(a.locator('.bubble-file', { hasText: 'petit.txt' })).toBeVisible({ timeout: 20_000 });   // le suivant est parti
+  await expect(a.locator('.bubble-file', { hasText: 'gros.txt' })).toHaveCount(0);
+  await expect(tray).toHaveCount(0);
+  expect(db("SELECT 1 FROM files WHERE original_name = 'gros.txt' AND deleted_at IS NULL")).toHaveLength(0);   // rien n'est resté sur le serveur
 });

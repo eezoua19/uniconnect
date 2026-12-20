@@ -54,6 +54,8 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
   }
+  // envoi annulé par l'utilisateur en cours de route (le fichier partiel est effacé par multer) : rien à signaler
+  if (err?.message === 'Request aborted') return res.headersSent ? undefined : res.status(499).end();
   if (err?.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ error: { code: 'file_too_large', message: 'Fichier trop volumineux' } });
   }
