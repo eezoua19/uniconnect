@@ -77,3 +77,25 @@ describe('Publications : confirmation de lecture, relance, mur', () => {
     assert.ok(!(await s3.get('/api/campus/wall')).json.some((a: any) => a.id === hidden.json.id));
   });
 });
+
+describe('Rapport de diffusion', () => {
+  test('programmée puis envoyée : le rapport suit l’état, les appareils abonnés et les ouvertures', async () => {
+    const comm = comms;
+    const future = new Date(Date.now() + 3 * 3600_000).toISOString();
+    const a = await comm.post('/api/campus/announcements', { title: 'Bonne rentrée', body: 'Bienvenue à toutes et à tous.', category: 'annonce', publish_at: future });
+    assert.equal(a.status, 201);
+    const sched = (await comm.get(`/api/campus/announcements/${a.json.id}/delivery`)).json;
+    assert.equal(sched.state, 'scheduled'); assert.equal(sched.notified, 0); assert.ok(sched.audience >= 3);
+    // modification avant l'envoi, puis avancée à maintenant : la publication part
+    assert.equal((await comm.patch(`/api/campus/announcements/${a.json.id}`, { title: 'Bonne rentrée à tous', publish_at: new Date(Date.now() - 1000).toISOString() })).status, 200);
+    db.run("INSERT INTO push_subscriptions(user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/x', 'k', 'a')", w.ids.stu1);
+    const sent = (await comm.get(`/api/campus/announcements/${a.json.id}/delivery`)).json;
+    assert.equal(sent.state, 'sent'); assert.equal(sent.with_device, 1);
+    // un étudiant ouvre : la notification est soldée (ouverte)
+    db.run("INSERT OR IGNORE INTO notifications(user_id, category, title, dedupe_key) VALUES (?, 'campus', 'Bonne rentrée', ?)", w.ids.stu1, `ann:${a.json.id}`);
+    await s1.get(`/api/campus/announcements/${a.json.id}`);
+    const after = (await comm.get(`/api/campus/announcements/${a.json.id}/delivery`)).json;
+    assert.equal(after.notified, 1); assert.equal(after.opened, 1);
+    assert.equal((await s1.get(`/api/campus/announcements/${a.json.id}/delivery`)).status, 403, 'réservé aux publieurs');
+  });
+});

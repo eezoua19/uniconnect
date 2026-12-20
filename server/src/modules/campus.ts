@@ -108,6 +108,24 @@ router.get('/announcements/:id/reads', requirePerm('campus.publish'), (req, res)
   res.json({ requires_ack: !!a.requires_ack, total: ids.length, read: ids.length - pendingIds.length, pending, truncated: pendingIds.length > 200 });
 });
 
+// Rapport de diffusion : ce qui est réellement parti. « Appareils » = destinataires ayant au moins un appareil abonné aux notifications ; les autres
+// reçoivent la publication dans l'application (et par e-mail s'ils l'ont choisi), jamais en notification d'appareil.
+router.get('/announcements/:id/delivery', requirePerm('campus.publish'), (req, res) => {
+  const a = get<any>('SELECT id, publish_at, notified_at, archived, target_program_id, target_level_id, target_group_id FROM announcements WHERE id = ?', Number(req.params.id));
+  if (!a) throw notFound('Publication');
+  const ids = audienceOf(a);
+  const sent = !a.archived && a.publish_at <= now();
+  const n = get<any>(
+    `SELECT COUNT(*) AS created, SUM(pushed_at IS NOT NULL) AS pushed, SUM(emailed_at IS NOT NULL) AS emailed FROM notifications WHERE dedupe_key = ?`, `ann:${a.id}`,
+  );
+  const devices = ids.length ? get<any>(`SELECT COUNT(DISTINCT user_id) AS n FROM push_subscriptions WHERE user_id IN (${ids.map(() => '?').join(',')})`, ...ids).n : 0;
+  res.json({
+    state: a.archived ? 'archived' : sent ? 'sent' : 'scheduled', publish_at: a.publish_at, audience: ids.length,
+    notified: n.created ?? 0, pushed: n.pushed ?? 0, emailed: n.emailed ?? 0, with_device: devices,
+    opened: get<any>('SELECT COUNT(*) AS n FROM announcement_reads WHERE announcement_id = ?', a.id).n,   // étudiants qui ont réellement ouvert la publication
+  });
+});
+
 // Relance : une notification de rappel par jour aux étudiants qui n'ont pas encore lu
 router.post('/announcements/:id/remind', requirePerm('campus.publish'), (req, res) => {
   const a = get<any>('SELECT id, title, target_program_id, target_level_id, target_group_id, archived FROM announcements WHERE id = ?', Number(req.params.id));
