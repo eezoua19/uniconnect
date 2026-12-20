@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { dismissGroupError, dismissRing, flipGroupCamera, joinGroupCall, leaveGroupCall, minimizeGroupCall, setGroupCallUser, startGroupImages, startGroupShare, stepGroupImage, stopGroupShare, toggleGroupCamera, toggleGroupHand, toggleGroupMute, useGroupCall, type Peer } from '../../lib/groupCall';
 import { imageShareSupported, shareSupported } from '../../lib/imageShare';
 import { I } from '../../components/icons';
+import { captionsSupported, pauseCaptionsForMute, setSendCaptions, setShowCaptions, useCaptions } from '../../lib/captions';
 import { RemoteAudio, Stream, useClock, useDraggable, useFullscreen, useRingtone, useZoom } from './CallLayer';
 
 const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -39,6 +40,8 @@ export function GroupCallLayer() {
   const bare = clean && !!shown && !g.minimized;
   const shareText = g.share === 'image' ? `Vous montrez une image${g.shareCount > 1 ? ` (${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Vous partagez votre écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'montre une image' : 'partage son écran'}` : '';
   useEffect(() => { if (!shown) { setTurn(0); setClean(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); } }, [shown?.id]);
+  const cap = useCaptions();
+  useEffect(() => { pauseCaptionsForMute(g.muted); }, [g.muted]);
   const people = g.peers.length + 1;
   // mains levées, dans l'ordre où elles l'ont été : on sait à qui donner la parole
   const hands = g.peers.filter((p) => p.hand).sort((a, b) => a.hand - b.hand).map((p) => p.name.split(' ')[0]);
@@ -58,8 +61,23 @@ export function GroupCallLayer() {
       )}
       {g.phase !== 'idle' && (
         <section ref={mini.ref} {...(g.minimized ? mini.handlers : {})} className={`gcall ${g.minimized ? 'is-mini' : ''} ${shown ? 'has-stage' : ''} ${bare ? 'is-bare' : ''}`} role="dialog" aria-label={`Appel de groupe ${g.title}`}>
-          <div className="gcall-head"><strong>{g.title}</strong><span role="status" aria-live="polite">{status}</span></div>
+          <div className="gcall-head"><strong>{g.title}</strong><span role="status" aria-live="polite">{status}</span>
+            {g.phase === 'active' && captionsSupported() && !g.minimized && <button type="button" className={`btn btn-sm gcall-cc ${cap.show ? 'is-on' : ''}`} onClick={() => setShowCaptions(!cap.show)} aria-pressed={cap.show} aria-label={cap.show ? 'Masquer les sous-titres' : 'Afficher les sous-titres'}><I.captions size={16} /> Sous-titres</button>}
+          </div>
           {shareText && <div className="gcall-share" role="status">{shareText}</div>}
+          {g.phase === 'active' && cap.show && (
+            <div className="gcall-captions" role="log" aria-live="polite" aria-label="Sous-titres de l’appel" data-testid="gcall-captions">
+              {cap.lines.length === 0 && <span className="faint">Les sous-titres apparaîtront ici quand quelqu’un activera la transcription de sa voix.</span>}
+              {cap.lines.map((l) => <p key={l.userId}><strong>{l.name.split(' ')[0]} :</strong> {l.text}</p>)}
+            </div>
+          )}
+          {g.phase === 'active' && cap.show && !g.minimized && (
+            <div className="gcall-cap-opts">
+              <label className="check"><input type="checkbox" checked={cap.send} disabled={g.muted && !cap.send} onChange={(e) => setSendCaptions(e.target.checked)} /> Transcrire ma voix pour les autres</label>
+              <span className="small faint">Votre navigateur fait la transcription : sur Chrome et Edge, l’audio est envoyé à son fournisseur. Seul le texte est transmis aux participants, sans être enregistré.{g.muted ? ' Votre micro est coupé : rien n’est transcrit.' : ''}</span>
+              {cap.error && <span className="small" role="alert">{cap.error}</span>}
+            </div>
+          )}
           {hands.length > 0 && <div className="gcall-share is-hand" role="status">✋ {hands.join(', ')} {hands.length > 1 ? 'lèvent' : 'lève'} la main</div>}
           {shown && <div className="gcall-stage"><div ref={zoom.ref} className="call-stage" {...zoom.handlers}><div className="call-zoom" style={zoom.style}><Stream stream={shown.stream} muted className={`call-remote is-screen${turn ? ` rot-${turn}` : ''}`} label={shown.share === 'image' ? `Image montrée par ${shown.name}` : `Écran partagé par ${shown.name}`} /></div></div></div>}
           <div className="gcall-grid" data-count={people}>

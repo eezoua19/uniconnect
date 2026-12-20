@@ -50,6 +50,8 @@
 | GET | `/api/auth/notification-prefs` | session |  |
 | GET | `/api/auth/notification-settings` | session |  |
 | PUT | `/api/auth/notification-settings` | session |  |
+| GET | `/api/auth/dnd` | session |  |
+| PUT | `/api/auth/dnd` | session |  |
 | PUT | `/api/auth/notification-prefs` | session |  |
 
 ## UniLearn
@@ -487,4 +489,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**310 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**312 routes** dans les modules — dont 15 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

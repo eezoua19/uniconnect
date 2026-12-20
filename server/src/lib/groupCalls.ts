@@ -3,6 +3,7 @@ import type { Server, Socket } from 'socket.io';
 import { config } from '../config.ts';
 import { all, get, run, now } from '../db.ts';
 import { pushToUser } from './push.ts';
+import { dndState } from './dnd.ts';
 import { MAX_SIGNAL_BYTES, allowInvite, canRingByPush, clearBusy, isBusy, setBusy } from './calls.ts';
 
 /**
@@ -92,7 +93,7 @@ export function registerGroupCallHandlers(io: Server, socket: Socket) {
     // Fait sonner les autres membres : ceux qui ont l'application ouverte, et par notification ceux qui l'ont autorisée
     const from = socket.data.user.name;
     for (const u of all_) {
-      if (u === uid || isBusy(u)) continue;
+      if (u === uid || isBusy(u) || dndState(u).active) continue;   // « ne pas déranger » : elle verra l'appel en cours dans la conversation
       io.to(`user:${u}`).emit('gcall:ring', { ...view(r), title: conv.title, from });
       if (canRingByPush(u)) void pushToUser(u, { title: `Appel ${r.video ? 'vidéo' : 'vocal'} : ${conv.title}`, body: `${from} appelle le groupe. Touchez pour rejoindre`, link: `/chat/${convId}`, tag: `call-${r.id}`, urgent: true, ttl: config.calls.ringSeconds });
     }
@@ -104,6 +105,20 @@ export function registerGroupCallHandlers(io: Server, socket: Socket) {
     const target = r.members.get(Number(p.to));
     if (!target || target.userId === uid || JSON.stringify(p.data ?? null).length > MAX_SIGNAL_BYTES) return;
     io.to(target.socketId).emit('gcall:signal', { conversationId: r.conversationId, from: uid, name: r.members.get(uid)!.name, data: p.data });
+  });
+
+  // Sous-titres : une ligne de texte transcrite par le navigateur de la personne, relayée aux autres participants, jamais enregistrée
+  const captionAt: number[] = [];
+  socket.on('gcall:caption', (p: { conversationId?: number; text?: unknown; final?: boolean }) => {
+    const r = rooms.get(Number(p?.conversationId));
+    if (!r || r.members.get(uid)?.socketId !== socket.id || typeof p.text !== 'string') return;
+    const text = p.text.replace(/\s+/g, ' ').trim().slice(0, 240);
+    if (!text) return;
+    const t = Date.now();
+    while (captionAt.length && t - captionAt[0] > 1000) captionAt.shift();
+    if (captionAt.length >= 6) return;   // au plus 6 lignes par seconde et par personne
+    captionAt.push(t);
+    for (const m of r.members.values()) if (m.userId !== uid) io.to(m.socketId).emit('gcall:caption', { conversationId: r.conversationId, from: uid, name: r.members.get(uid)!.name, text, final: !!p.final });
   });
 
   socket.on('gcall:leave', (p: { conversationId?: number }) => leave(Number(p?.conversationId), uid, socket.id));

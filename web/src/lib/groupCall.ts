@@ -3,6 +3,7 @@ import { api } from './api';
 import { getSocket, onSocket } from './socket';
 import { getCall, type ShareKind } from './call';
 import { openSlides, pickScreen, shareSupported, type Slides } from './imageShare';
+import { captionsAttach, captionsDetach } from './captions';
 
 /**
  * Appels de groupe (6 personnes au plus). Chaque participant est relié directement à chacun des autres ; le serveur ne fait que les mettre
@@ -72,7 +73,7 @@ function dropShare() {
 }
 function cleanup(error = '') {
   window.clearInterval(levels); levels = undefined; heard.clear();
-  closeLinks(); dropShare();
+  closeLinks(); dropShare(); captionsDetach();
   state.local?.getTracks().forEach((t) => t.stop());
   set({ ...IDLE, error });
 }
@@ -171,6 +172,7 @@ function enter() {
     if (state.phase === 'idle' || state.conversationId !== conversationId) { if (r?.ok) getSocket()?.emit('gcall:leave', { conversationId }); return; }   // raccroché entre-temps
     if (r?.error) return cleanup(r.error);
     set({ phase: 'active', startedAt: r.startedAt });
+    captionsAttach(conversationId!);
     levels ??= window.setInterval(() => void readLevels(), 300);
     for (const p of r.peers) void offer(p.id, open(p.id, p.name, true)).catch(() => patchPeer(p.id, { status: 'failed' }));
   });

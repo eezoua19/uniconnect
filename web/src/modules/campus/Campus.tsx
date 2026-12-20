@@ -5,6 +5,7 @@ import { api, qs, fmtDate, fmtDateTime, relative } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
+import { ReadAloudButton } from '../../components/ReadAloud';
 
 const CATEGORIES: Record<string, string> = { actualite: 'Actualité', annonce: 'Annonce', communique: 'Communiqué', examen: 'Examens', inscription: 'Inscriptions', evenement: 'Événement' };
 const CAL_KIND: Record<string, string> = { examen: 'Examens', inscription: 'Inscriptions', vacances: 'Vacances', rentree: 'Rentrée', deliberation: 'Délibérations', autre: 'Autre' };
@@ -76,6 +77,7 @@ export function AnnouncementDetail() {
       <div className="row wrap">{a.is_official ? <Badge kind="official">✓ Communication officielle</Badge> : <Badge>{CATEGORIES[a.category]}</Badge>}{a.archived ? <Badge kind="warning">Archivé</Badge> : null}</div>
       <h1>{a.title}</h1>
       <div className="muted small">Publié le {fmtDateTime(a.publish_at)} par {a.author_name}{a.service_name ? ` — ${a.service_name}` : ''}</div>
+      <div><ReadAloudButton id={`ann-${a.id}`} text={[a.title, a.summary, a.body].filter(Boolean).join('. ')} label="Écouter cette publication" /></div>
       {a.summary && <p style={{ fontSize: '1.1rem' }}>{a.summary}</p>}
       <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, maxWidth: '68ch' }}>{a.body}</div>
       {!a.canEdit && a.requires_ack ? <ConfirmRead id={a.id} readAt={a.read_at} /> : null}

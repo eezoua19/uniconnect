@@ -7,10 +7,10 @@ import { useSyncExternalStore } from 'react';
  * Ils sont appliqués dès le démarrage (main.tsx) pour que la page de connexion les respecte aussi.
  */
 export type Theme = 'system' | 'light' | 'dark';
-export interface Display { theme: Theme; size: 'normal' | 'large' | 'xlarge'; contrast: 'normal' | 'high'; motion: 'auto' | 'reduce' }
+export interface Display { theme: Theme; size: 'normal' | 'large' | 'xlarge'; contrast: 'normal' | 'high'; motion: 'auto' | 'reduce'; font: 'default' | 'readable'; spacing: 'normal' | 'wide'; leading: 'normal' | 'relaxed' }
 const KEY = 'uc-display';
 const THEME_KEY = 'uc-theme';           // clé historique : 'light' ou 'dark' ; absente = automatique
-const DEFAULT: Display = { theme: 'system', size: 'normal', contrast: 'normal', motion: 'auto' };
+const DEFAULT: Display = { theme: 'system', size: 'normal', contrast: 'normal', motion: 'auto', font: 'default', spacing: 'normal', leading: 'normal' };
 const SIZE_PCT = { normal: '100%', large: '112.5%', xlarge: '125%' } as const;
 
 let cache: Display | null = null;
@@ -25,6 +25,9 @@ function read(): Display {
     if (['normal', 'large', 'xlarge'].includes(o.size)) d.size = o.size;
     if (o.contrast === 'high') d.contrast = 'high';
     if (o.motion === 'reduce') d.motion = 'reduce';
+    if (o.font === 'readable') d.font = 'readable';
+    if (o.spacing === 'wide') d.spacing = 'wide';
+    if (o.leading === 'relaxed') d.leading = 'relaxed';
   } catch { /* stockage indisponible : réglages par défaut */ }
   return d;
 }
@@ -40,13 +43,16 @@ export function applyDisplay(d = getDisplay()) {
   r.style.fontSize = SIZE_PCT[d.size];
   if (d.contrast === 'high') r.setAttribute('data-contrast', 'high'); else r.removeAttribute('data-contrast');
   if (d.motion === 'reduce') r.setAttribute('data-motion', 'reduce'); else r.removeAttribute('data-motion');
+  if (d.font === 'readable') r.setAttribute('data-font', 'readable'); else r.removeAttribute('data-font');
+  if (d.spacing === 'wide') r.setAttribute('data-spacing', 'wide'); else r.removeAttribute('data-spacing');
+  if (d.leading === 'relaxed') r.setAttribute('data-leading', 'relaxed'); else r.removeAttribute('data-leading');
 }
 
 function commit(next: Display) {
   cache = next;
   try {
     if (next.theme === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, next.theme);
-    localStorage.setItem(KEY, JSON.stringify({ size: next.size, contrast: next.contrast, motion: next.motion }));
+    localStorage.setItem(KEY, JSON.stringify({ size: next.size, contrast: next.contrast, motion: next.motion, font: next.font, spacing: next.spacing, leading: next.leading }));
   } catch { /* stockage indisponible : le réglage vaut pour cette session seulement */ }
   applyDisplay(next);
   listeners.forEach((l) => l());

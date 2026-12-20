@@ -340,3 +340,13 @@ html.cursor-fx .cursor-ring.press { width: 24px; height: 24px; margin: -12px 0 0
 /* Salle pas encore connue : simple mention discrète, pas une pastille mise en avant */
 .exam-room.is-tbd, :root[data-theme='dark'] .exam-room.is-tbd { background: none; padding: 0; color: var(--text-muted); font-family: inherit; font-weight: 400; font-style: italic; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .exam-room.is-tbd { color: var(--text-muted); } }
+
+/* Confort de lecture choisi par la personne (Profil → Affichage) : aucune police téléchargée, on prend celles de l'appareil */
+html[data-font='readable'] { --font-body: Verdana, 'Trebuchet MS', 'Segoe UI', 'Atkinson Hyperlegible', Lexend, system-ui, sans-serif; --font-display: Verdana, 'Trebuchet MS', 'Segoe UI', 'Atkinson Hyperlegible', Lexend, system-ui, sans-serif; }
+html[data-spacing='wide'] body { letter-spacing: 0.04em; word-spacing: 0.12em; }
+html[data-leading='relaxed'] { --lh-body: 1.85; }
+html[data-font='readable'] em, html[data-font='readable'] i { font-style: normal; }
+
+/* Bouton « Ne pas déranger » de la barre du haut */
+.dnd-btn { position: relative; }
+.dnd-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--warning-500, #C8791E); box-shadow: 0 0 0 2px var(--surface, #fff); }

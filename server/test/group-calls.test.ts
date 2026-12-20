@@ -97,3 +97,34 @@ describe('Appels de groupe', () => {
     assert.equal(ok, 6); assert.match(results.at(-1).error, /complet/);
   });
 });
+
+describe('Sous-titres en direct', () => {
+  test('le texte transcrit est relayé aux autres participants seulement, jamais à l’émetteur ni à un étranger à l’appel', async () => {
+    const sa = await connect(a), sb = await connect(b), sc = await connect(c);
+    await call(sa, 'gcall:join', { conversationId: group });
+    await call(sb, 'gcall:join', { conversationId: group });
+    const got = once(sb, 'gcall:caption');
+    const mine = quiet(sa, 'gcall:caption'), outsider = quiet(sc, 'gcall:caption');
+    sa.emit('gcall:caption', { conversationId: group, text: '  Bonjour   à tous  ', final: true });
+    const m = await got;
+    assert.equal(m.text, 'Bonjour à tous'); assert.equal(m.from, w.ids.stu1); assert.equal(m.final, true); assert.ok(m.name);
+    assert.equal(await mine, true, 'pas d’écho vers l’émetteur'); assert.equal(await outsider, true, 'un non-membre ne reçoit rien');
+  });
+  test('texte tronqué à 240 caractères, vide ignoré, flux limité, et rien n’est enregistré dans la conversation', async () => {
+    const sa = await connect(a), sb = await connect(b), sc = await connect(c);
+    await call(sa, 'gcall:join', { conversationId: group }); await call(sb, 'gcall:join', { conversationId: group });
+    const before = db.get<any>('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?', group).n;
+    const first = once(sb, 'gcall:caption');
+    sa.emit('gcall:caption', { conversationId: group, text: 'x'.repeat(500) });
+    assert.equal((await first).text.length, 240);
+    let n = 0; sb.on('gcall:caption', () => { n++; });
+    sa.emit('gcall:caption', { conversationId: group, text: '   ' }); sa.emit('gcall:caption', { conversationId: group, text: 42 });
+    for (let i = 0; i < 20; i++) sa.emit('gcall:caption', { conversationId: group, text: 'ligne ' + i });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.ok(n >= 1 && n <= 6, 'au plus 6 lignes par seconde, reçu ' + n);
+    // quelqu'un qui n'est pas dans l'appel ne peut pas émettre
+    const spy = quiet(sb, 'gcall:caption'); sc.emit('gcall:caption', { conversationId: group, text: 'intrus' });
+    assert.equal(await spy, true, 'un intrus ne peut rien émettre');
+    assert.equal(db.get<any>('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?', group).n, before, 'aucune trace dans la conversation');
+  });
+});

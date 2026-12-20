@@ -2,6 +2,7 @@ import { all, get, run } from '../db.ts';
 import { config } from '../config.ts';
 import { pushToUser } from './push.ts';
 import { mailEnabled } from './mailer.ts';
+import { dndState, type DndState } from './dnd.ts';
 
 export const NOTIFICATION_CATEGORIES = {
   message: 'Messages',
@@ -46,6 +47,7 @@ export interface DeliveryContext {
   settings?: { quiet_from: string | null; quiet_to: string | null; utc_offset_min: number; push_max_per_hour: number } | null;
   pushedLastHour: number;
   hasPushDevice: boolean;
+  dnd?: DndState | null;
   nowMs: number;
 }
 export interface DeliveryPlan { inApp: boolean; push: boolean; emailNow: boolean; emailDigest: boolean }
@@ -76,7 +78,9 @@ export function planDelivery(c: DeliveryContext): DeliveryPlan {
   const pushAllowed = security || !c.pref || c.pref.push !== 0;
   const quiet = inQuietHours(c.settings?.quiet_from ?? null, c.settings?.quiet_to ?? null, c.settings?.utc_offset_min ?? 0, c.nowMs);
   const cap = c.settings?.push_max_per_hour ?? 6;
-  const push = c.hasPushDevice && pushAllowed && (urgent || (c.priority !== 'low' && !quiet && c.pushedLastHour < cap));
+  // « Ne pas déranger » choisi par la personne : plus aucun push, sauf la sécurité du compte et, si elle l'a permis, les urgences
+  const dndBlocks = !!c.dnd?.active && !(security || (urgent && c.dnd.allowUrgent));
+  const push = c.hasPushDevice && pushAllowed && !dndBlocks && (urgent || (c.priority !== 'low' && !quiet && c.pushedLastHour < cap));
   const wantsEmail = !!c.pref?.email;
   const digest = !security && (c.priority === 'low' || !!c.pref?.digest);
   return { inApp, push, emailNow: wantsEmail && !digest, emailDigest: wantsEmail && digest };
@@ -93,7 +97,7 @@ export function notify(userIds: Iterable<number>, n: NotifyInput) {
     const settings = get<any>('SELECT quiet_from, quiet_to, utc_offset_min, push_max_per_hour FROM notification_settings WHERE user_id = ?', uid);
     const hasPushDevice = !!get('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', uid);
     const pushedLastHour = hasPushDevice ? get<{ n: number }>('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND pushed_at > ?', uid, new Date(nowMs - 3600_000).toISOString())!.n : 0;
-    const plan = planDelivery({ category: n.category, priority, pref, settings, pushedLastHour, hasPushDevice, nowMs });
+    const plan = planDelivery({ category: n.category, priority, pref, settings, pushedLastHour, hasPushDevice, nowMs, dnd: dndState(uid, nowMs) });
     if (!plan.inApp) continue;
     const r = run(
       `INSERT OR IGNORE INTO notifications(user_id, category, title, body, link, priority, dedupe_key) VALUES (?,?,?,?,?,?,?)`,

@@ -8,6 +8,8 @@ import { Avatar, Badge, Button, Field, FilePicker, ListSkeleton, PageHead, Tabs,
 import { I } from '../../components/icons';
 import { PublicProfileEditor } from '../community/Community';
 import { setTheme, setDisplay, useDisplay, type Theme } from '../../lib/display';
+import { RATES, getRate, setRate, speechSupported, type RateName } from '../../lib/speech';
+import { useDnd, useSetDnd } from '../../components/DndButton';
 import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
 import { flushQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
 import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '../../lib/passkey';
@@ -270,6 +272,47 @@ function RingtoneCard() {
   );
 }
 
+function SpeechRate({ id }: { id: string }) {
+  const [r, setR] = useState<RateName>(getRate());
+  return <select id={id} className="select" value={r} onChange={(e) => { const v = e.target.value as RateName; setRate(v); setR(v); }}>{(Object.keys(RATES) as RateName[]).map((k) => <option key={k} value={k}>{k === 'slow' ? 'Lente' : k === 'fast' ? 'Rapide' : 'Normale'}</option>)}</select>;
+}
+
+/** « Ne pas déranger » : l'utilisateur choisit lui-même. Deux options indépendantes, aucune n'est activée d'office. */
+function DndCard() {
+  const q = useDnd();
+  const set = useSetDnd();
+  if (q.isLoading || !q.data) return null;
+  const d = q.data;
+  const status = d.active
+    ? d.reason === 'class' ? `Actif en ce moment : vous êtes en cours (jusqu’à ${new Date(d.until!).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}).` : 'Actif en ce moment : vous l’avez activé.'
+    : 'Inactif en ce moment : vos appels sonnent et vos notifications apparaissent.';
+  return (
+    <div className="card stack" id="ne-pas-deranger">
+      <h4>Ne pas déranger</h4>
+      <p className="small muted" style={{ margin: 0 }}>Quand c’est actif, vos appels ne sonnent pas (la personne qui appelle est prévenue que vous ne souhaitez pas être dérangé) et vos notifications n’apparaissent plus sur l’appareil. Rien n’est perdu : tout reste lisible dans l’application.</p>
+      <div>
+        <label className="check"><input type="checkbox" aria-describedby="dnd-d1" checked={d.manual} onChange={(e) => set.mutate({ manual: e.target.checked })} /> Ne pas déranger maintenant</label>
+        <div id="dnd-d1" className="small faint">Actif tant que vous ne le désactivez pas, à l’heure que vous voulez.</div>
+      </div>
+      <div>
+        <label className="check"><input type="checkbox" aria-describedby="dnd-d2" checked={d.in_class} onChange={(e) => set.mutate({ in_class: e.target.checked })} /> Activer automatiquement pendant mes cours</label>
+        <div id="dnd-d2" className="small faint">D’après votre emploi du temps. Un cours annulé ne coupe rien. Désactivé tant que vous ne cochez pas cette case.</div>
+      </div>
+      {d.in_class && (
+        <Field label="Marge avant et après chaque cours">{(id) => (
+          <select id={id} className="select" style={{ maxWidth: 220 }} value={d.buffer_min} onChange={(e) => set.mutate({ buffer_min: Number(e.target.value) })}>
+            {[0, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Aucune' : `${m} minutes`}</option>)}
+          </select>)}</Field>
+      )}
+      <div>
+        <label className="check"><input type="checkbox" aria-describedby="dnd-d3" checked={d.allow_urgent} onChange={(e) => set.mutate({ allow_urgent: e.target.checked })} /> Laisser passer les notifications urgentes</label>
+        <div id="dnd-d3" className="small faint">Les alertes de sécurité de votre compte passent toujours.</div>
+      </div>
+      <p className="small" role="status" style={{ margin: 0 }}><Badge kind={d.active ? 'warning' : 'success'} dot>{d.active ? 'Actif' : 'Inactif'}</Badge> {status}</p>
+    </div>
+  );
+}
+
 function DisplayCard() {
   const d = useDisplay();
   return (
@@ -293,7 +336,23 @@ function DisplayCard() {
             <option value="auto">Normales (suivent les réglages de votre appareil)</option><option value="reduce">Réduites au minimum</option>
           </select>)}</Field>
       </div>
-      <p className="small faint" style={{ margin: 0 }}>Ces choix restent sur cet appareil et ne sont jamais envoyés au serveur.</p>
+      <h5 style={{ margin: '4px 0 0' }}>Confort de lecture</h5>
+      <div className="grid cols-2" style={{ ['--gap' as any]: '14px' }}>
+        <Field label="Police">{(id) => (
+          <select id={id} className="select" value={d.font} onChange={(e) => setDisplay({ font: e.target.value as any })}>
+            <option value="default">Standard</option><option value="readable">Très lisible (Verdana, Trebuchet…)</option>
+          </select>)}</Field>
+        <Field label="Espacement des lettres et des mots">{(id) => (
+          <select id={id} className="select" value={d.spacing} onChange={(e) => setDisplay({ spacing: e.target.value as any })}>
+            <option value="normal">Normal</option><option value="wide">Élargi</option>
+          </select>)}</Field>
+        <Field label="Interligne">{(id) => (
+          <select id={id} className="select" value={d.leading} onChange={(e) => setDisplay({ leading: e.target.value as any })}>
+            <option value="normal">Normal</option><option value="relaxed">Aéré</option>
+          </select>)}</Field>
+        {speechSupported() && <Field label="Vitesse de la lecture à voix haute">{(id) => <SpeechRate id={id} />}</Field>}
+      </div>
+      <p className="small faint" style={{ margin: 0 }}>Ces choix restent sur cet appareil et ne sont jamais envoyés au serveur. La lecture à voix haute utilise la voix de votre appareil. L’espacement et l’interligne aident souvent plus que la police elle-même : essayez ce qui vous convient.</p>
     </div>
   );
 }
@@ -318,7 +377,7 @@ function NotifTab() {
   if (q.isLoading || sq.isLoading) return <ListSkeleton />;
   const box = (p: any, k: 'in_app' | 'email' | 'push' | 'digest', label: string, disabled = false) => <input type="checkbox" aria-label={`${p.label} : ${label}`} disabled={disabled} checked={!!p[k]} onChange={(e) => set(p.category, k, e.target.checked)} />;
   return (
-    <><PushCard /><RingtoneCard />
+    <><DndCard /><PushCard /><RingtoneCard />
       <div className="card"><div className="table-wrap" style={{ border: 0 }}><table className="table"><thead><tr><th>Catégorie</th><th>Dans l’application</th><th>Sur l’appareil (push)</th><th>Par e-mail</th><th>E-mail groupé (1 par jour)</th></tr></thead>
         <tbody>{cur.map((p: any) => <tr key={p.category}><td><strong>{p.label}</strong>{p.locked && <div className="small faint">Alertes de sécurité : toujours actives</div>}</td><td>{box(p, 'in_app', 'dans l’application', p.locked)}</td><td>{box(p, 'push', 'sur l’appareil', p.locked)}</td><td>{box(p, 'email', 'par e-mail')}</td><td>{box(p, 'digest', 'e-mail groupé', p.locked || !p.email)}</td></tr>)}</tbody></table></div>
         <p className="small faint" style={{ marginTop: 10 }}>Les informations secondaires ne déclenchent jamais de notification sur l’appareil et rejoignent l’e-mail groupé. Les informations urgentes et la sécurité passent toujours.</p>

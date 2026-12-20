@@ -549,3 +549,11 @@ button.bubble-author { display: block; padding: 0; border: 0; background: none; 
 .wall-ctrl { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .wall-slide { animation: none; } }
 html[data-motion="reduce"] .wall-slide { animation: none; }
+
+/* Sous-titres d'un appel de groupe */
+.gcall-captions { background: rgba(0, 0, 0, 0.72); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 1.05rem; line-height: 1.45; min-height: 2.6em; }
+.gcall-captions p { margin: 0; }
+.gcall-captions .faint { color: #cfd6df; font-size: 0.85rem; }
+.gcall-cap-opts { display: grid; gap: 4px; font-size: 0.85rem; color: #e6eaf0; }
+.gcall-cc { margin-left: auto; background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); }
+.gcall-cc.is-on { background: #fff; color: #0b2a55; }

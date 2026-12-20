@@ -14,6 +14,7 @@ import {
 } from '../lib/auth.ts';
 import { HttpError, parse, badRequest, text, optId, optText } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
+import { dndSettingsOf, dndState } from '../lib/dnd.ts';
 import { queueMail, NOTIFICATION_CATEGORIES } from '../lib/notify.ts';
 import { publish } from '../lib/bus.ts';
 import { issueCode, checkCode, CODE_TTL_MIN } from '../lib/codes.ts';
@@ -455,6 +456,26 @@ router.put('/notification-settings', requireAuth, (req, res) => {
        ON CONFLICT(user_id) DO UPDATE SET quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, utc_offset_min = excluded.utc_offset_min, push_max_per_hour = excluded.push_max_per_hour`,
     req.user!.id, b.quiet_from, b.quiet_to, b.utc_offset_min, b.push_max_per_hour);
   res.json({ ok: true });
+});
+
+// « Ne pas déranger » : l'étudiant (ou l'enseignant) le règle lui-même — interrupteur manuel et/ou automatique pendant ses cours
+router.get('/dnd', requireAuth, (req, res) => {
+  const s = dndSettingsOf(req.user!.id);
+  const st = dndState(req.user!.id);
+  res.json({ manual: !!s?.dnd_manual, in_class: !!s?.dnd_in_class, allow_urgent: s ? !!s.dnd_allow_urgent : true, buffer_min: s?.dnd_buffer_min ?? 5, active: st.active, reason: st.reason, until: st.until ?? null });
+});
+router.put('/dnd', requireAuth, (req, res) => {
+  const b = parse(z.object({ manual: z.boolean().optional(), in_class: z.boolean().optional(), allow_urgent: z.boolean().optional(), buffer_min: z.number().int().min(0).max(30).optional() }), req.body);
+  run('INSERT INTO notification_settings(user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING', req.user!.id);
+  const set: [string, number][] = [];
+  if (b.manual !== undefined) set.push(['dnd_manual', b.manual ? 1 : 0]);
+  if (b.in_class !== undefined) set.push(['dnd_in_class', b.in_class ? 1 : 0]);
+  if (b.allow_urgent !== undefined) set.push(['dnd_allow_urgent', b.allow_urgent ? 1 : 0]);
+  if (b.buffer_min !== undefined) set.push(['dnd_buffer_min', b.buffer_min]);
+  if (set.length) run(`UPDATE notification_settings SET ${set.map(([k]) => `${k} = ?`).join(', ')} WHERE user_id = ?`, ...set.map(([, v]) => v), req.user!.id);
+  const s = dndSettingsOf(req.user!.id)!;
+  const st = dndState(req.user!.id);
+  res.json({ manual: !!s.dnd_manual, in_class: !!s.dnd_in_class, allow_urgent: !!s.dnd_allow_urgent, buffer_min: s.dnd_buffer_min, active: st.active, reason: st.reason, until: st.until ?? null });
 });
 
 router.put('/notification-prefs', requireAuth, (req, res) => {

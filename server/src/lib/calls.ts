@@ -4,6 +4,7 @@ import { config } from '../config.ts';
 import { all, get, run, now } from '../db.ts';
 import { pushToUser } from './push.ts';
 import { inQuietHours } from './notify.ts';
+import { dndState } from './dnd.ts';
 
 /**
  * Appels voix / vidéo 1 à 1 dans la messagerie. Le serveur ne fait QUE la signalisation (qui appelle qui, offre/réponse WebRTC, candidats ICE) :
@@ -45,6 +46,7 @@ export function canRingByPush(userId: number) {
   if (!config.push.enabled || !get('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', userId)) return false;
   const pref = get<any>("SELECT in_app, push FROM notification_prefs WHERE user_id = ? AND category = 'message'", userId);
   if (pref && (!pref.in_app || !pref.push)) return false;
+  if (dndState(userId).active) return false;   // « ne pas déranger » : ni sonnerie ni notification d'appel
   const q = get<any>('SELECT quiet_from, quiet_to, utc_offset_min FROM notification_settings WHERE user_id = ?', userId);
   return !inQuietHours(q?.quiet_from ?? null, q?.quiet_to ?? null, q?.utc_offset_min ?? 0, Date.now());
 }
@@ -101,6 +103,11 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
       return reply({ error: 'Cette personne n’est pas connectée : un message « appel manqué » lui a été laissé.' });
     }
     if (byUser.has(callee)) return reply({ error: 'Cette personne est déjà en appel.' });
+    // Elle a choisi de ne pas être dérangée (jamais l'emploi du temps d'autrui n'est révélé) : l'appel ne sonne pas, un « appel manqué » lui est laissé
+    if (dndState(callee).active) {
+      calls.set(call.id, call); end(call, 'missed');
+      return reply({ error: 'Cette personne ne souhaite pas être dérangée pour le moment : un message « appel manqué » lui a été laissé.' });
+    }
     calls.set(call.id, call); byUser.set(uid, call.id); byUser.set(callee, call.id);
     call.timer = setTimeout(() => end(call, 'missed'), config.calls.ringSeconds * 1000);
     call.timer.unref?.();

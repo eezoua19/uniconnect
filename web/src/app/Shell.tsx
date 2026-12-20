@@ -5,6 +5,7 @@ import { useIsFetching, useQuery, useQueryClient, useMutation } from '@tanstack/
 import { api, qs, relative } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { I } from '../components/icons';
+import { DndButton } from '../components/DndButton';
 import { PersonLayer } from '../components/Person';
 import { Avatar, Button, Empty, ListSkeleton } from '../components/ui';
 import { effectiveDark, setTheme, useDisplay } from '../lib/display';
@@ -225,6 +226,7 @@ export function Shell() {
           <div className="grow" />
           <DemoBadge />
           <Button variant="ghost" icon className="theme-btn" aria-label={dark ? 'Thème clair' : 'Thème sombre'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTheme(dark ? 'light' : 'dark', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }}><span className="theme-icon" key={dark ? 'sun' : 'moon'}>{dark ? <I.sun /> : <I.moon />}</span></Button>
+          <DndButton />
           <NotificationBell count={unread.data?.unread ?? 0} />
           <ProfileMenu onLogout={async () => {
             // Ne jamais perdre silencieusement des modifications faites hors connexion

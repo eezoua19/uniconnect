@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { Badge, CountUp, Empty, ErrorBox, Skeleton, PageHead } from '../../components/ui';
 import { I } from '../../components/icons';
 import { AnnouncementWall } from './AnnouncementWall';
+import { ReadAloudButton } from '../../components/ReadAloud';
 import { roleLabel } from '../../app/Shell';
 import { ExamList, Hello, NowCard, WeekChart } from './StudentHome';
 
@@ -31,6 +32,15 @@ function Block({ title, to, children, empty, emptyText, emptyAction }: {
   );
 }
 
+/** Phrase lue à voix haute pour « Lire ma journée » : les cours d'aujourd'hui (heure d'Abidjan), annulés exclus. */
+export function dayReading(week: any[], nowIso = new Date().toISOString()): string {
+  const today = nowIso.slice(0, 10);
+  const hm = (iso: string) => { const [h, m] = new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Abidjan' }).split(':'); return m === '00' ? `${Number(h)} heures` : `${Number(h)} heures ${Number(m)}`; };
+  const items = week.filter((s) => s.status !== 'cancelled' && s.starts_at.slice(0, 10) === today).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  if (!items.length) return 'Vous n’avez aucun cours aujourd’hui.';
+  return `Aujourd’hui, vous avez ${items.length} cours. ` + items.map((s) => `De ${hm(s.starts_at)} à ${hm(s.ends_at)} : ${s.subject}, salle ${s.room_name ?? s.room}${s.status === 'modified' ? ', horaire modifié' : ''}.`).join(' ');
+}
+
 const dayLabel = (iso: string) => fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
 export function Dashboard() {
@@ -51,6 +61,7 @@ export function Dashboard() {
 
       {isStudent && (
         <>
+          <div><ReadAloudButton id="day" text={dayReading(d.week ?? [])} label="Lire ma journée" /></div>
           <NowCard week={d.week ?? []} next={d.nextClasses ?? []} />
           <div className="home-split">
             <WeekChart week={d.week ?? []} />
