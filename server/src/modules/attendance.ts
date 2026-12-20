@@ -8,6 +8,7 @@ import { parse, notFound, forbidden, badRequest, text, optId, HttpError } from '
 import { randomToken, rotatingCode, sha256 } from '../lib/security.ts';
 import { audit } from '../lib/audit.ts';
 import { publish } from '../lib/bus.ts';
+import { attendanceStreak } from '../lib/streak.ts';
 
 export const router = Router();
 
@@ -208,5 +209,10 @@ router.get('/me', requirePerm('attendance.check_in'), (req, res) => {
     `SELECT a.id, a.title, a.closes_at, a.require_pin FROM attendance_sessions a WHERE a.group_id = ? AND a.status = 'open' AND a.closes_at > ?
        AND NOT EXISTS (SELECT 1 FROM attendance_records r WHERE r.session_id = a.id AND r.student_id = ?)`, req.user!.group_id ?? -1, now(), req.user!.id,
   );
-  res.json({ history: rows, bySubject: Object.entries(bySubject).map(([subject, v]) => ({ subject, ...v, rate: v.total ? Math.round((v.present / v.total) * 100) : null })), open });
+  // Série d'assiduité (séances terminées et pointées seulement ; jamais de classement entre étudiants)
+  const streakRows = all<any>(
+    `SELECT substr(a.opens_at, 1, 10) AS day, r.status FROM attendance_records r JOIN attendance_sessions a ON a.id = r.session_id
+     WHERE r.student_id = ? ORDER BY a.opens_at DESC LIMIT 400`, req.user!.id,
+  );
+  res.json({ streak: attendanceStreak(streakRows), history: rows, bySubject: Object.entries(bySubject).map(([subject, v]) => ({ subject, ...v, rate: v.total ? Math.round((v.present / v.total) * 100) : null })), open });
 });

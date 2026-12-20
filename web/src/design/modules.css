@@ -557,3 +557,25 @@ html[data-motion="reduce"] .wall-slide { animation: none; }
 .gcall-cap-opts { display: grid; gap: 4px; font-size: 0.85rem; color: #e6eaf0; }
 .gcall-cc { margin-left: auto; background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); }
 .gcall-cc.is-on { background: #fff; color: #0b2a55; }
+
+/* Anneau de la journée et série d'assiduité */
+.day-ring { display: grid; justify-items: center; gap: 6px; }
+.day-ring-svg { width: 168px; height: 168px; }
+.ring-track { stroke: var(--border, #d9dee6); opacity: 0.5; }
+.ring-arc { stroke-linecap: butt; }
+.ring-arc.is-class { stroke: var(--accent-500, #1e5fd1); }
+.ring-arc.is-exam { stroke: #b4412f; }
+.ring-arc.is-break { stroke: #f2c230; }
+.ring-now { fill: var(--text, #14171c); stroke: var(--surface, #fff); stroke-width: 3; }
+.day-ring-label { margin: 0; font-weight: 650; text-align: center; }
+.day-ring-legend { display: flex; gap: 14px; list-style: none; padding: 0; margin: 0; }
+.day-ring-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.dot.is-class { background: var(--accent-500, #1e5fd1); } .dot.is-break { background: #f2c230; } .dot.is-exam { background: #b4412f; }
+.streak-card { display: grid; gap: 8px; align-content: start; }
+.streak-main { display: flex; align-items: center; gap: 14px; }
+.streak-flame { color: var(--text-faint, #8a93a0); display: inline-flex; }
+.streak-flame.is-lit { color: #e8710a; animation: flame-pulse 2.4s ease-in-out infinite; }
+.streak-count { margin: 0; font-size: 1.05rem; } .streak-count strong { font-size: 1.8rem; }
+@keyframes flame-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+html[data-motion='reduce'] .streak-flame.is-lit { animation: none; }
+@media (prefers-reduced-motion: reduce) { .streak-flame.is-lit { animation: none; } }

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from './api';
+import { clearPending } from './offlineSubmit';
 
 // ───── Détection de connexion ─────
 export function useOnline() {
@@ -67,9 +68,10 @@ export async function flushQueue() {
 /** Efface toutes les données locales (déconnexion, appareil partagé). */
 export function wipeLocalData() {
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('uc-') && !['uc-theme', 'uc-display', 'uc-nav-closed', 'uc-consent', 'uc-mascot', 'uc-mascot-skin'].includes(k)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('uc-') && !['uc-theme', 'uc-display', 'uc-nav-closed', 'uc-consent', 'uc-mascot', 'uc-mascot-skin', 'uc-speech-rate'].includes(k)) localStorage.removeItem(k);
     if ('caches' in window) caches.keys().then((ks) => ks.filter((k) => k.startsWith('uc-')).forEach((k) => caches.delete(k)));
   } catch { /* stockage indisponible */ }
+  void clearPending();
   notifyAll();
 }
 

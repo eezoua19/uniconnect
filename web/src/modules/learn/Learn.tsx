@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs, fmtDate, fmtDateTime, fmtSize, fileUrl, safeHref } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { useOnline } from '../../lib/offline';
+import { queueSubmission, removePending, usePendingSubmissions } from '../../lib/offlineSubmit';
 import { Badge, Button, Empty, ErrorBox, Field, FilePicker, ListSkeleton, Modal, PageHead, Progress, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 
@@ -294,14 +296,23 @@ export function AssignmentDetail() {
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [grading, setGrading] = useState<any>(null);
+  const online = useOnline();
+  const pending = usePendingSubmissions().filter((p) => String(p.assignmentId) === String(id));
 
   if (q.isLoading) return <ListSkeleton />;
   if (q.error) return <ErrorBox error={q.error} />;
   const a = q.data;
   const late = new Date(a.due_at) < new Date();
 
+  async function keepOffline(f: File) {
+    const err = await queueSubmission(Number(id), a.title, f, comment);
+    if (err) return toast(err, 'error');
+    toast('Hors connexion : votre travail est gardé sur cet appareil et sera envoyé dès que le réseau revient.', 'success');
+    setFile(null); setComment('');
+  }
   async function submit() {
     if (!file) return toast('Choisissez un fichier à déposer', 'error');
+    if (!online) return keepOffline(file);   // pas de réseau : on garde le travail et on l'enverra au retour de la connexion
     setBusy(true);
     try {
       const up = await api.upload(file, 'submission');
@@ -310,7 +321,10 @@ export function AssignmentDetail() {
       window.dispatchEvent(new CustomEvent('uc:submitted'));   // Uni félicite l'étudiant
       setFile(null);
       qc.invalidateQueries({ queryKey: ['assignment', id] });
-    } catch (e) { toast(errMsg(e), 'error'); } finally { setBusy(false); }
+    } catch (e) {
+      if (e instanceof TypeError) await keepOffline(file);   // le réseau a lâché pendant l'envoi : même traitement
+      else toast(errMsg(e), 'error');
+    } finally { setBusy(false); }
   }
 
   return (
@@ -326,13 +340,23 @@ export function AssignmentDetail() {
               <div className="grow">Déposé le {fmtDateTime(a.mine.submitted_at)} · {a.mine.file_name}{a.mine.is_late ? ' · en retard' : ''}{a.mine.attempt > 1 ? ` · version ${a.mine.attempt}` : ''}</div>
               {a.mine.file_id && <a href={fileUrl(a.mine.file_id)} className="btn btn-secondary btn-sm">Télécharger</a>}
             </div>)}
+          {pending.map((p) => (
+            <div key={p.id} className={`alert ${p.error ? 'danger' : 'info'}`} role="status" style={{ marginBottom: 14 }}>
+              <div className="grow">
+                <strong>{p.error ? 'Envoi refusé' : 'En attente d’envoi'}</strong> · {p.file.name} · validé le {fmtDateTime(p.at)}
+                {p.error ? <div className="small">{p.error} Le fichier reste ici : vous pouvez le récupérer, puis contacter votre enseignant.</div> : <div className="small">Il partira tout seul dès que le réseau revient.</div>}
+              </div>
+              {p.error && <Button variant="secondary" size="sm" onClick={() => { const u = URL.createObjectURL(p.file); const l = document.createElement('a'); l.href = u; l.download = p.file.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }}>Récupérer le fichier</Button>}
+              <Button variant="ghost" size="sm" onClick={() => void removePending(p.id)}>{p.error ? 'Supprimer' : 'Annuler'}</Button>
+            </div>))}
           {a.mine?.status === 'graded' ? (
             <div className="panel-tinted"><div className="eyebrow">Correction</div><div style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 750 }}>{a.mine.grade}<span className="muted" style={{ fontSize: '1rem' }}> / {a.max_points}</span></div>{a.mine.feedback && <p style={{ marginTop: 8 }}>{a.mine.feedback}</p>}</div>
           ) : (late && !a.allow_late ? <p className="muted">Les dépôts sont clos pour ce devoir.</p> : (
             <div className="stack">
               <div className="row wrap"><FilePicker onPick={setFile} accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.txt" label={a.mine ? 'Remplacer mon fichier' : 'Choisir mon fichier'} /></div>
               <Field label="Commentaire (facultatif)">{(fid) => <textarea id={fid} className="textarea" value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
-              <div><Button variant="primary" loading={busy} disabled={!file} onClick={submit}>{a.mine ? 'Redéposer' : 'Déposer mon travail'}</Button></div>
+              {!online && <p className="small" role="status">Vous êtes hors connexion : votre travail sera gardé sur cet appareil et envoyé automatiquement dès que le réseau revient. L’heure à laquelle vous validez est enregistrée.</p>}
+              <div><Button variant="primary" loading={busy} disabled={!file} onClick={submit}>{!online ? 'Garder pour l’envoyer au retour du réseau' : a.mine ? 'Redéposer' : 'Déposer mon travail'}</Button></div>
             </div>))}
         </div>
       )}
@@ -346,7 +370,7 @@ export function AssignmentDetail() {
               <tbody>{a.submissions.map((s: any) => (
                 <tr key={s.id}>
                   <td><strong>{s.first_name} {s.last_name}</strong></td><td className="mono">{s.matricule}</td>
-                  <td>{fmtDateTime(s.submitted_at)} {s.is_late ? <Badge kind="danger">retard</Badge> : null}</td>
+                  <td>{fmtDateTime(s.submitted_at)} {s.is_late ? <Badge kind="danger">retard</Badge> : null}{s.offline_at ? <Badge kind="accent">hors ligne : validé le {fmtDateTime(s.offline_at)} (heure de l’appareil, non vérifiée)</Badge> : null}</td>
                   <td>{s.file_id && <a href={fileUrl(s.file_id)}>{s.file_name}</a>}</td>
                   <td>{s.status === 'graded' ? <Badge kind="success">{s.grade}/{a.max_points}</Badge> : <Badge kind="warning">À corriger</Badge>}</td>
                   <td><Button size="sm" onClick={() => setGrading(s)}>{s.status === 'graded' ? 'Modifier' : 'Corriger'}</Button></td>

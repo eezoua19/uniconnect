@@ -12,6 +12,7 @@ import { RATES, getRate, setRate, speechSupported, type RateName } from '../../l
 import { useDnd, useSetDnd } from '../../components/DndButton';
 import { mascotEnabled, setMascotEnabled, mascotSkin, setMascotSkin, SKINS, UniFigure, type Skin } from '../assist/Mascot';
 import { flushQueue, syncBundle, useOfflineState, useOnline, wipeLocalData } from '../../lib/offline';
+import { cachedDocIds, downloadDocs, openCachedDoc, docsSupported } from '../../lib/offlineDocs';
 import { deviceName, passkeyError, passkeysAvailable, registerPasskey } from '../../lib/passkey';
 import { useSensitive } from '../admin/Admin';
 import { MAX_CUSTOM_MB, PRESETS, playRingtone, removeCustomFile, ringtoneLabel, setRingtone, toneName, adoptCustomFile, useRingtone } from '../../lib/ringtone';
@@ -400,6 +401,19 @@ export function OfflinePage() {
   const online = useOnline();
   const { bundle, queue } = useOfflineState();
   const [busy, setBusy] = useState(false);
+  const [cached, setCached] = useState<Set<number>>(new Set());
+  const [dl, setDl] = useState<{ done: number; total: number } | null>(null);
+  const files = (bundle?.savedResources ?? []).filter((r: any) => r.file_id);
+  useEffect(() => { void cachedDocIds().then(setCached).catch(() => {}); }, [bundle?.syncedAt]);
+  async function download() {
+    setDl({ done: 0, total: files.length });
+    try {
+      const r = await downloadDocs(files.map((f: any) => ({ file_id: f.file_id, title: f.title, size: f.file_size })), (done, total) => setDl({ done, total }));
+      setCached(await cachedDocIds());
+      const extra = [r.tooBig.length ? `${r.tooBig.length} trop volumineux (plafond 80 Mo)` : '', r.failed.length ? `${r.failed.length} en échec` : ''].filter(Boolean).join(', ');
+      toast(`${r.saved} document(s) téléchargé(s)${r.already ? `, ${r.already} déjà présent(s)` : ''}${extra ? ` — ${extra}` : ''}`, r.failed.length || r.tooBig.length ? 'error' : 'success');
+    } catch (e) { toast(errMsg(e), 'error'); } finally { setDl(null); }
+  }
   const stale = bundle && Date.now() - Date.parse(bundle.syncedAt) > 24 * 3600_000;
   async function sync() {
     setBusy(true);
@@ -412,7 +426,7 @@ export function OfflinePage() {
       <div className="card row spread wrap"><div><Badge kind={online ? 'success' : 'warning'} dot>{online ? 'En ligne' : 'Hors connexion'}</Badge><div className="small muted" style={{ marginTop: 6 }}>{bundle ? <>Dernière synchronisation : <strong>{fmtDateTime(bundle.syncedAt)}</strong> {stale && <Badge kind="warning">Données potentiellement périmées</Badge>}</> : 'Aucune donnée enregistrée sur cet appareil.'}</div></div><Button variant="primary" loading={busy} disabled={!online} onClick={sync}><I.download /> Synchroniser maintenant</Button></div>
       {queue.length > 0 && <div className="card"><h4 style={{ marginBottom: 8 }}>Opérations en attente ({queue.length})</h4>{queue.map((op) => <div key={op.client_op_id} className="list-row"><div className="grow small"><strong>{op.type}</strong> · {fmtDateTime(op.at)}</div></div>)}<p className="small muted">Elles seront envoyées automatiquement au retour du réseau. Aucune modification n’est perdue silencieusement : les conflits restent listés ici.</p></div>}
       {bundle?.timetable && <div className="card"><h4 style={{ marginBottom: 8 }}>Emploi du temps enregistré ({bundle.timetable.length} séances)</h4><div className="divider-list">{bundle.timetable.slice(0, 8).map((e: any) => <div key={e.id} className="list-row"><div className="mono small" style={{ width: 150 }}>{fmtDateTime(e.starts_at)}</div><div className="grow"><strong>{e.subject}</strong><div className="small muted">{e.kind} · {e.room}</div></div>{e.status === 'cancelled' && <Badge kind="danger">Annulé</Badge>}</div>)}</div></div>}
-      {bundle?.savedResources && <div className="card"><h4 style={{ marginBottom: 8 }}>Documents favoris ({bundle.savedResources.length})</h4>{bundle.savedResources.map((r: any) => <div key={r.id} className="list-row"><I.file className="faint" /><div className="grow"><strong>{r.title}</strong><div className="small muted">{r.course}</div></div>{r.file_id && online && <a className="btn btn-secondary btn-sm" href={`/api/files/${r.file_id}`}>Télécharger</a>}</div>)}{bundle.savedResources.length === 0 && <p className="muted small">Ajoutez des documents en favoris dans UniLearn pour les retrouver ici.</p>}</div>}
+      {bundle?.savedResources && <div className="card"><h4 style={{ marginBottom: 8 }}>Documents favoris ({bundle.savedResources.length})</h4>{bundle.savedResources.map((r: any) => <div key={r.id} className="list-row"><I.file className="faint" /><div className="grow"><strong>{r.title}</strong><div className="small muted">{r.course}</div></div>{r.file_id && cached.has(r.file_id) && <><Badge kind="success" dot>Disponible hors ligne</Badge><Button variant="secondary" size="sm" onClick={async () => { if (!(await openCachedDoc(r.file_id, r.file_name ?? r.title))) toast('Document introuvable sur cet appareil', 'error'); }}>Ouvrir</Button></>}{r.file_id && !cached.has(r.file_id) && online && <a className="btn btn-secondary btn-sm" href={`/api/files/${r.file_id}`}>Télécharger</a>}</div>)}{files.length > 0 && docsSupported() && <div className="row wrap" style={{ marginTop: 10 }}><Button variant="primary" loading={!!dl} disabled={!online} onClick={() => void download()}>{dl ? `Téléchargement ${dl.done} / ${dl.total}` : 'Télécharger mes documents à l’avance'}</Button><span className="small faint">{cached.size ? `${[...cached].filter((id) => files.some((f: any) => f.file_id === id)).length} sur ${files.length} déjà sur cet appareil. ` : ''}Ils seront lisibles sans réseau ; effacés à la déconnexion.</span></div>}{bundle.savedResources.length === 0 && <p className="muted small">Ajoutez des documents en favoris dans UniLearn pour les retrouver ici.</p>}</div>}
       <div className="card"><h4 style={{ marginBottom: 6 }}>Appareil partagé ?</h4><p className="small muted" style={{ marginBottom: 12 }}>Efface les données locales d’UniConnect et vous déconnecte.</p><Button variant="danger" onClick={async () => { if (queue.length && !confirm(`${queue.length} opération(s) hors connexion ne sont pas synchronisées et seront définitivement perdues. Continuer ?`)) return; await logout(); nav('/connexion', { replace: true }); }}>Effacer les données locales et me déconnecter</Button></div>
     </div>
   );

@@ -9,6 +9,7 @@ import { config, aiEnabled } from '../config.ts';
 import { canExtract, extractText, allowTranscription } from '../lib/gemini.ts';
 import { publish } from '../lib/bus.ts';
 import { audit } from '../lib/audit.ts';
+import { offlineDeposit } from '../lib/offlineDeposit.ts';
 
 export const router = Router();
 
@@ -401,10 +402,12 @@ router.get('/assignments/:id', requirePerm('learn.read', 'learn.publish'), (req,
 
 router.post('/assignments/:id/submit', requirePerm('learn.submit'), (req, res) => {
   const u = req.user!;
-  const b = parse(z.object({ file_id: z.coerce.number().int().positive(), comment: optText(2000) }), req.body);
+  const b = parse(z.object({ file_id: z.coerce.number().int().positive(), comment: optText(2000), offline_at: z.string().datetime().optional() }), req.body);
   const a = get<any>('SELECT a.*, c.teacher_id FROM assignments a JOIN courses c ON c.id = a.course_id WHERE a.id = ?', Number(req.params.id));
   if (!a || !canSeeCourse(u, a.course_id)) throw notFound('Devoir');
-  const late = Date.now() > Date.parse(a.due_at);
+  // Dépôt préparé sans réseau : l'heure de l'appareil compte pour le retard, dans une fenêtre limitée (elle n'est pas vérifiable)
+  const offlineAt = b.offline_at ? offlineDeposit(b.offline_at, a.due_at) : null;
+  const late = offlineAt !== null ? offlineAt.late : Date.now() > Date.parse(a.due_at);
   if (late && !a.allow_late) throw forbidden('La date limite est dépassée et les dépôts tardifs ne sont pas acceptés');
   const existing = get<any>('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?', a.id, u.id);
   if (existing?.status === 'graded') throw forbidden('Ce travail a déjà été corrigé');
@@ -413,9 +416,9 @@ router.post('/assignments/:id/submit', requirePerm('learn.submit'), (req, res) =
     if (existing) {
       run('UPDATE submissions SET file_id = NULL WHERE id = ?', existing.id);
       sid = existing.id;
-      run('UPDATE submissions SET comment = ?, attempt = attempt + 1, submitted_at = ?, is_late = ? WHERE id = ?', b.comment ?? null, now(), late ? 1 : 0, sid);
+      run('UPDATE submissions SET comment = ?, attempt = attempt + 1, submitted_at = ?, is_late = ?, offline_at = ? WHERE id = ?', b.comment ?? null, now(), late ? 1 : 0, offlineAt?.iso ?? null, sid);
     } else {
-      sid = run('INSERT INTO submissions(assignment_id, student_id, comment, is_late) VALUES (?,?,?,?)', a.id, u.id, b.comment ?? null, late ? 1 : 0).id;
+      sid = run('INSERT INTO submissions(assignment_id, student_id, comment, is_late, offline_at) VALUES (?,?,?,?,?)', a.id, u.id, b.comment ?? null, late ? 1 : 0, offlineAt?.iso ?? null).id;
     }
     run('UPDATE submissions SET file_id = ? WHERE id = ?', claimFile(b.file_id, u, 'submission', sid), sid);
     run("INSERT INTO activity_log(user_id, module, action, entity, entity_id) VALUES (?, 'learn', 'submit', 'assignment', ?)", u.id, a.id);

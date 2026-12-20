@@ -15,6 +15,7 @@ const AssistWidget = lazy(() => import('../modules/assist/AssistWidget').then((m
 import { Onboarding } from './Onboarding';
 import { BiometricPrompt } from './BiometricPrompt';
 import { useOnline, getQueue, flushQueue } from '../lib/offline';
+import { flushPending, loadPending } from '../lib/offlineSubmit';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncPush } from '../lib/push';
 import { BrandMark, DemoBadge } from '../components/Brand';
@@ -234,6 +235,9 @@ export function Shell() {
               try { if (navigator.onLine) await flushQueue(); } catch { /* réseau instable : on demande confirmation ci-dessous */ }
               if (getQueue().length && !confirm('Des modifications faites hors connexion ne sont pas encore synchronisées. Se déconnecter les supprimera définitivement. Continuer ?')) return;
             }
+            await loadPending();
+            const left = (await flushPending()).kept;
+            if (left && !confirm(`${left} devoir(s) préparé(s) sans réseau n’ont pas encore été envoyés. Se déconnecter les supprimera définitivement de cet appareil. Continuer ?`)) return;
             try { await logout(); } finally { nav('/connexion', { replace: true }); }
           }} />
         </header>

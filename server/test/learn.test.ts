@@ -132,6 +132,22 @@ describe('UniLearn — devoirs, dépôts et corrections', () => {
     const late = await s2.post(`/api/learn/assignments/${a.json.id}/submit`, { file_id: up2.json.id });
     assert.equal(late.status, 201); assert.equal(late.json.is_late, 1);
   });
+  test('dépôt préparé hors connexion : l’heure de l’appareil juge le retard, dans une fenêtre limitée, et l’enseignant le voit', async () => {
+    const a = await teacher.post(`/api/learn/courses/${course}/assignments`, { title: 'Hors ligne', due_at: iso(H), max_points: 10 });
+    db.run('UPDATE assignments SET due_at = ? WHERE id = ?', iso(-H), a.json.id);   // échéance dépassée depuis une heure (réseau revenu après)
+    const s2 = await as(w, 'stu2');
+    const submit = async (offline_at?: string) => { const up = await s2.upload('t.pdf', PDF, 'submission'); return s2.post(`/api/learn/assignments/${a.json.id}/submit`, { file_id: up.json.id, ...(offline_at ? { offline_at } : {}) }); };
+    assert.equal((await submit()).status, 403, 'sans heure d’appareil : l’heure du serveur s’applique');
+    assert.equal((await submit(iso(-H / 2))).status, 403, 'validé sur l’appareil après l’échéance : refusé');
+    assert.equal((await submit(iso(-2 * 48 * H))).status, 403, 'heure trop ancienne : ignorée, le serveur juge');
+    assert.equal((await submit(iso(3_600_000 * 24))).status, 403, 'heure dans le futur : ignorée');
+    const ok = await submit(iso(-2 * H));   // validé avant l’échéance, envoyé après
+    assert.equal(ok.status, 201); assert.equal(ok.json.is_late, 0);
+    const row = db.get<any>('SELECT offline_at, is_late FROM submissions WHERE id = ?', ok.json.id);
+    assert.ok(row.offline_at); assert.equal(row.is_late, 0);
+    const list = (await teacher.get(`/api/learn/assignments/${a.json.id}`)).json.submissions;
+    assert.ok(list.find((x: any) => x.id === ok.json.id)?.offline_at, 'l’enseignant voit le dépôt hors ligne');
+  });
   test('refuse une date limite dans le passé à la création', async () => {
     assert.equal((await teacher.post(`/api/learn/courses/${course}/assignments`, { title: 'Passé', due_at: iso(-H) })).status, 400);
   });

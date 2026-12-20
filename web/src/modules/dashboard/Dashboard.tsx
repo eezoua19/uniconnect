@@ -8,6 +8,7 @@ import { AnnouncementWall } from './AnnouncementWall';
 import { ReadAloudButton } from '../../components/ReadAloud';
 import { roleLabel } from '../../app/Shell';
 import { ExamList, Hello, NowCard, WeekChart } from './StudentHome';
+import { DayRing, StreakCard } from './DayRing';
 
 function greeting() {
   const h = new Date().getHours();
@@ -63,6 +64,7 @@ export function Dashboard() {
         <>
           <div><ReadAloudButton id="day" text={dayReading(d.week ?? [])} label="Lire ma journée" /></div>
           <NowCard week={d.week ?? []} next={d.nextClasses ?? []} />
+          <div className="grid cols-2 stagger"><DayRing week={d.week ?? []} /><StreakCard /></div>
           <div className="home-split">
             <WeekChart week={d.week ?? []} />
             <ExamList exams={d.upcomingExams ?? []} />
