@@ -181,14 +181,14 @@ function ModelWeek({ start, entries, groupLabel, onSelect }: { start: Date; entr
         <span className="tt-model-weeks">Semaine du <strong>{short(start)}</strong> au <strong>{short(end)}</strong></span>
       </div>
       <div className="tt-wrap" tabIndex={0} role="region" aria-label="Emploi du temps de la semaine (défilable au clavier avec les flèches)">
-        <div className="tt-model-grid" style={{ gridTemplateColumns: `28px 70px repeat(${days}, minmax(104px, 1fr))` }}>
+        <div className="tt-model-grid" style={{ gridTemplateColumns: `28px 70px repeat(${days}, minmax(var(--tt-col, 104px), 1fr))` }}>
           <div className="tt-m-month" aria-hidden="true" style={{ gridRow: '1 / span 2' }}><span>{month}</span></div>
           <div className="tt-m-weeknum">Semaine {weekNumber(start)}</div>
           {Array.from({ length: days }, (_, i) => { const d = addDays(start, i); return <div key={i} className={`tt-m-day ${ymd(d) === today ? 'today' : ''}`}><strong>{d.toLocaleDateString('fr-FR', { weekday: 'long' })}</strong><span>{d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span></div>; })}
           <div className="tt-m-hours" style={{ height: total }}>
             {ticks.map((t) => <span key={t} style={{ top: yOf(t) }}>{hm(t)}</span>)}
           </div>
-          <div className="tt-m-body" style={{ gridColumn: `3 / span ${days}`, gridTemplateColumns: `repeat(${days}, minmax(104px, 1fr))`, height: total }}>
+          <div className="tt-m-body" style={{ gridColumn: `3 / span ${days}`, gridTemplateColumns: `repeat(${days}, minmax(var(--tt-col, 104px), 1fr))`, height: total }}>
             {ticks.map((t) => <i key={t} className="tt-m-line" style={{ top: yOf(t) }} />)}
             {segs.filter((s) => s.pause).map((s) => <div key={s.from} className="tt-m-pause" style={{ top: s.y, height: s.h }}>{s.pause}</div>)}
             {Array.from({ length: days }, (_, i) => {

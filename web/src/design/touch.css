@@ -21,3 +21,13 @@
   a.btn, button.btn { min-height: 40px; }
   .page-head a, .card > a:not(.btn), .list-row > a:not(.btn) { display: inline-flex; align-items: center; min-height: 36px; }
 }
+
+/* ───────── Téléphone : revue page par page (20/12) ─────────
+ * - la barre du bas a déjà son bouton « Menu » : le bouton de la barre du haut faisait doublon ;
+ * - champs de recherche et listes de filtres : pleine largeur, l'un sous l'autre (ils étaient tronqués : « Articles et se… ») ;
+ * - la mascotte, qui se promène en bas de l'écran, est plus petite pour masquer moins de texte. */
+@media (max-width: 600px) {
+  .menu-btn { display: none; }
+  .page input[placeholder^="Rechercher"], .page select.select { width: 100% !important; max-width: none !important; flex: 1 1 100% !important; min-width: 0 !important; }
+  .mascot { scale: 0.62; }
+}

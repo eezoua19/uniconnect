@@ -17,6 +17,7 @@
   /* deux colonnes dès que la place le permet */
   .grid.cols-3, .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-head { margin-bottom: 22px; }
+  .tt-model-grid { min-width: 0; --tt-col: 0px; }
 }
 
 /* Tablette en paysage et petit ordinateur portable */
