@@ -27,6 +27,12 @@ const ALLOWED: Record<string, { mime: string; sig?: number[][] }> = {
   jpeg: { mime: 'image/jpeg', sig: [[0xff, 0xd8, 0xff]] },
   webp: { mime: 'image/webp', sig: [[0x52, 0x49, 0x46, 0x46]] },   // « RIFF », complété par « WEBP » aux octets 8 à 11 (voir registerUpload)
   txt: { mime: 'text/plain' },
+  csv: { mime: 'text/csv' },
+  rtf: { mime: 'application/rtf', sig: [[0x7b, 0x5c, 0x72, 0x74, 0x66]] },   // « {\\rtf »
+  odt: { mime: 'application/vnd.oasis.opendocument.text', sig: [ZIP] },
+  ods: { mime: 'application/vnd.oasis.opendocument.spreadsheet', sig: [ZIP] },
+  odp: { mime: 'application/vnd.oasis.opendocument.presentation', sig: [ZIP] },
+  mp4: { mime: 'video/mp4' },   // « ftyp » aux octets 4 à 7 (voir registerUpload) ; messagerie seulement
   md: { mime: 'text/markdown' },
   // Notes vocales de la messagerie (enregistrées par le navigateur : WebM/Opus, Ogg/Opus ou MP4/AAC)
   webm: { mime: 'audio/webm', sig: [[0x1a, 0x45, 0xdf, 0xa3]] },
@@ -61,10 +67,10 @@ export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope
   fs.readSync(fd, head, 0, 12, 0);
   fs.closeSync(fd);
   // Un fichier RIFF peut aussi être du son (WAV) ou de la vidéo (AVI) : une image WebP porte « WEBP » juste après la taille
-  const sigOk = (ext !== 'm4a' || head.subarray(4, 8).toString('latin1') === 'ftyp') && (!spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b))) && (ext !== 'webp' || head.subarray(8, 12).toString('latin1') === 'WEBP');
-  if (AUDIO_EXT.has(ext) && scope !== 'chat') {
+  const sigOk = ((ext !== 'm4a' && ext !== 'mp4') || head.subarray(4, 8).toString('latin1') === 'ftyp') && (!spec.sig || spec.sig.some((sig) => sig.every((b, i) => head[i] === b))) && (ext !== 'webp' || head.subarray(8, 12).toString('latin1') === 'WEBP');
+  if ((AUDIO_EXT.has(ext) || ext === 'mp4') && scope !== 'chat') {
     fs.rmSync(full, { force: true });
-    throw badRequest('Les messages vocaux ne sont acceptés que dans la messagerie');
+    throw badRequest('Les sons et les vidéos ne sont acceptés que dans la messagerie');
   }
   if (!sigOk || (imagesOnly && !IMAGE_EXT.has(ext))) {
     fs.rmSync(full, { force: true });

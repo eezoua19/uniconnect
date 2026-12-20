@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { viewClick } from '../../components/fileStore';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs, fmtDate, fmtDateTime, fmtSize, fileUrl, safeHref } from '../../lib/api';
@@ -371,7 +372,7 @@ export function AssignmentDetail() {
                 <tr key={s.id}>
                   <td><strong>{s.first_name} {s.last_name}</strong></td><td className="mono">{s.matricule}</td>
                   <td>{fmtDateTime(s.submitted_at)} {s.is_late ? <Badge kind="danger">retard</Badge> : null}{s.offline_at ? <Badge kind="accent">hors ligne : validé le {fmtDateTime(s.offline_at)} (heure de l’appareil, non vérifiée)</Badge> : null}</td>
-                  <td>{s.file_id && <a href={fileUrl(s.file_id)}>{s.file_name}</a>}</td>
+                  <td>{s.file_id && <a href={fileUrl(s.file_id)} onClick={viewClick({ id: s.file_id, name: s.file_name ?? 'Fichier' })}>{s.file_name}</a>}</td>
                   <td>{s.status === 'graded' ? <Badge kind="success">{s.grade}/{a.max_points}</Badge> : <Badge kind="warning">À corriger</Badge>}</td>
                   <td><Button size="sm" onClick={() => setGrading(s)}>{s.status === 'graded' ? 'Modifier' : 'Corriger'}</Button></td>
                 </tr>))}</tbody>
@@ -391,7 +392,7 @@ function GradeModal({ sub, max, onClose, onDone }: { sub: any; max: number; onCl
   return (
     <Modal title={`Corriger — ${sub.first_name} ${sub.last_name}`} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={m.isPending} disabled={grade === ''} onClick={() => m.mutate()}>Enregistrer</Button></>}>
       <div className="stack">
-        {sub.file_id && <a className="btn btn-secondary" href={fileUrl(sub.file_id)}><I.download /> {sub.file_name}</a>}
+        {sub.file_id && <a className="btn btn-secondary" href={fileUrl(sub.file_id)} onClick={viewClick({ id: sub.file_id, name: sub.file_name ?? 'Fichier' })}><I.download /> {sub.file_name}</a>}
         {sub.comment && <div className="alert info">Commentaire de l’étudiant : {sub.comment}</div>}
         <TextField label={`Note (sur ${max})`} type="number" min={0} max={max} step="0.25" value={grade} onChange={(e) => setGrade(e.target.value)} />
         <Field label="Commentaire pour l’étudiant">{(id) => <textarea id={id} className="textarea" value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>

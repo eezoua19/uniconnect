@@ -7,9 +7,11 @@ import { useAuth } from '../lib/auth';
 import { I } from '../components/icons';
 import { DndButton } from '../components/DndButton';
 import { PersonLayer } from '../components/Person';
+import { useViewedFile } from '../components/fileStore';
 import { Avatar, Button, Empty, ListSkeleton } from '../components/ui';
 import { effectiveDark, setTheme, useDisplay } from '../lib/display';
 const GroupCallLayer = lazy(() => import('../modules/chat/GroupCallLayer').then((m) => ({ default: m.GroupCallLayer })));
+const FileLayer = lazy(() => import('../components/FileViewer'));
 const CallLayer = lazy(() => import('../modules/chat/CallLayer').then((m) => ({ default: m.CallLayer })));
 const AssistWidget = lazy(() => import('../modules/assist/AssistWidget').then((m) => ({ default: m.AssistWidget })));
 import { Onboarding } from './Onboarding';
@@ -100,6 +102,7 @@ function TopProgress() {
 
 export function Shell() {
   const { me, can, logout } = useAuth();
+  const viewed = useViewedFile();
   const nav = useNavigate();
   const loc = useLocation();
   const qc = useQueryClient();
@@ -249,6 +252,7 @@ export function Shell() {
 
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
       <PersonLayer />
+      {viewed && <Suspense fallback={null}><FileLayer /></Suspense>}
       {can('chat.use') && <Suspense fallback={null}><CallLayer /><GroupCallLayer /></Suspense>}
       {can('assist.use') && <Suspense fallback={null}><AssistWidget /></Suspense>}
       {me && me.user.onboarded_at && <BiometricPrompt />}

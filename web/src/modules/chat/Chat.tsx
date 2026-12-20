@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, fileUrl, fmtSize, fmtTime } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { viewClick } from '../../components/fileStore';
 import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { joinGroupCall, useGroupCall } from '../../lib/groupCall';
@@ -276,6 +277,8 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   async function attach(file: File) {
     try { const up = await api.upload(file, 'chat'); const r = replyTo; setReplyTo(null); await send('', up.id, uid(), false, r); } catch (e) { toast(errMsg(e), 'error'); }
   }
+  /** Plusieurs fichiers choisis d'un coup : un message par fichier, dans l'ordre ; un refus n'arrête pas les suivants. */
+  async function attachMany(files: File[]) { for (const f of files) await attach(f); }
   const voice = useVoiceRecorder(attach, (m) => toast(m, 'error'));
 
   // Glisser un message vers la droite (doigt ou souris) = y répondre
@@ -388,7 +391,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
                     {m.forwarded && <small className="bubble-fwd"><I.forward size={12} /> Transféré</small>}
                     {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
                     {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.voice ? '🎤 Message vocal' : m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
-                    {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /> : <a href={fileUrl(m.file_id)} className="bubble-file"><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
+                    {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <a href={fileUrl(m.file_id)} onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Image', mime: m.file_mime, size: m.file_size })} aria-label={`Ouvrir ${m.file_name ?? 'l’image'}`}><img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /></a> : <a href={fileUrl(m.file_id)} className="bubble-file" onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Fichier', mime: m.file_mime, size: m.file_size })}><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
                     {m.poll && numeric ? <PollCard id={m.id as number} poll={m.poll} mine={mine} nameOf={nameOf} disabled={conv.blocked} onChange={replace} /> : m.body && <RichText text={m.body} names={names} />}
                     {m.preview && <LinkCard p={m.preview} />}</>}
                   <span className="bubble-meta">{numeric && stars.has(m.id as number) && !m.deleted_at && <span role="img" aria-label="Favori"><I.star size={12} /></span>}{remindAt(m.id) && !m.deleted_at && <span role="img" aria-label="Rappel prévu"><I.bell size={12} /></span>}{m.edited_at && !m.deleted_at && 'modifié · '}{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
@@ -441,7 +444,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
           <form className="chat-compose" onSubmit={submit}>
             <button type="button" className="chat-round ghost" aria-label="Plus d’options" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}><I.plus size={19} /></button>
             <button type="button" className="chat-round ghost" aria-label="Émojis" aria-pressed={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><I.smile size={19} /></button>
-            <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} /></label>
+            <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" multiple hidden data-testid="chat-attach" onChange={(e) => { const fs = [...(e.target.files ?? [])].slice(0, 10); e.target.value = ''; void attachMany(fs); }} /></label>
             {voiceSupported() && <button type="button" className="chat-round ghost" aria-label="Enregistrer un message vocal" title="Message vocal" onClick={() => voice.start()}><I.mic size={19} /></button>}
             <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => {
               if (choices.length && cite) {

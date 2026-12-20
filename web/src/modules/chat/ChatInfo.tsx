@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { viewClick } from '../../components/fileStore';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -156,7 +157,7 @@ function SharedPanel({ convId, kind, nameOf, onJump }: { convId: number; kind: '
   return (
     <>
       {kind === 'photos' ? <div className="shared-photos">{items.map((m) => <button key={m.id} onClick={() => setPhoto(m)} aria-label={`Photo de ${by(m)}`}><img src={fileUrl(m.file_id!, true)} alt="" loading="lazy" /></button>)}</div>
-        : kind === 'documents' ? items.map((m) => <div key={m.id} className="row shared-row"><a className="grow" href={fileUrl(m.file_id!)}><strong>{m.file_name}</strong><small>{by(m)} · {fmtSize(m.file_size ?? 0)}</small></a>{see(m, m.file_name!)}</div>)
+        : kind === 'documents' ? items.map((m) => <div key={m.id} className="row shared-row"><a className="grow" href={fileUrl(m.file_id!)} onClick={viewClick({ id: m.file_id!, name: m.file_name ?? 'Fichier', size: m.file_size })}><strong>{m.file_name}</strong><small>{by(m)} · {fmtSize(m.file_size ?? 0)}</small></a>{see(m, m.file_name!)}</div>)
         : items.flatMap((m) => richParts(m.body ?? '', []).filter((p) => p.kind === 'link').map((p, i) => <div key={`${m.id}-${i}`} className="row shared-row"><a className="grow" href={p.text} target="_blank" rel="noopener noreferrer nofollow"><strong>{p.text}</strong><small>{by(m)}</small></a>{see(m, p.text)}</div>))}
       {q.hasNextPage && <Button size="sm" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Voir plus</Button>}
       {photo && createPortal(<Modal title={by(photo)} wide onClose={() => setPhoto(null)} footer={<><a className="btn btn-secondary" href={fileUrl(photo.file_id!)}><I.download size={16} /> Télécharger</a><Button variant="primary" onClick={() => onJump(photo.id)}>Voir dans la discussion</Button></>}>
