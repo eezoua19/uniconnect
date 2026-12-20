@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fileUrl, fmtSize } from '../lib/api';
 import { Modal, Skeleton } from './ui';
 import { I } from './icons';
 import { closeFile, useViewedFile, type ViewedFile } from './fileStore';
+
+const PdfViewer = lazy(() => import('./PdfViewer'));
 
 type Kind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'csv' | 'docx' | 'xlsx' | 'pptx' | 'none';
 const extOf = (n: string) => n.split('.').pop()?.toLowerCase() ?? '';
@@ -37,58 +39,44 @@ function useBytes(url: string) {
 
 function Loading({ err }: { err?: string }) { return err ? <p className="muted viewer-msg" role="alert">{err}</p> : <div className="viewer-msg"><Skeleton h={120} /></div>; }
 
-// ── PDF : pages dessinées au fur et à mesure qu'on les fait défiler ──
-function PdfPage({ doc, n, zoom }: { doc: any; n: number; zoom: number }) {
-  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const [seen, setSeen] = useState(false);
+// ── Recherche dans le texte affiché (Word, Excel, PowerPoint, texte, CSV) : surlignage natif du navigateur, sans toucher au contenu ──
+const hasHighlights = () => typeof CSS !== 'undefined' && 'highlights' in CSS && typeof (globalThis as any).Highlight === 'function';
+const flat = (s: string) => { const n = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return n.length === s.length ? n : s.toLowerCase(); };
+function Searchable({ children }: { children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState(''); const [ranges, setRanges] = useState<Range[]>([]); const [cur, setCur] = useState(0);
+  const ok = hasHighlights();
   useEffect(() => {
-    const el = box.current; if (!el) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setSeen(true); }, { rootMargin: '700px' });
-    io.observe(el); return () => io.disconnect();
-  }, []);
+    if (!ok) return;
+    const el = root.current; const needle = flat(q.trim());
+    if (!el || needle.length < 2) { setRanges([]); return; }
+    const found: Range[] = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = w.nextNode(); node && found.length < 500; node = w.nextNode()) {
+      const t = flat(node.textContent ?? '');
+      for (let at = t.indexOf(needle); at >= 0; at = t.indexOf(needle, at + needle.length)) { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + needle.length); found.push(r); }
+    }
+    setRanges(found); setCur(0);
+  }, [q, ok]);
   useEffect(() => {
-    if (!seen) return;
-    let task: any, dead = false;
-    (async () => {
-      const page = await doc.getPage(n); if (dead) return;
-      const base = page.getViewport({ scale: 1 });
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const vp = page.getViewport({ scale: ((box.current?.clientWidth ?? 600) / base.width) * dpr });
-      const c = canvas.current!; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-      task = page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport: vp });
-      await task.promise.catch(() => {});
-    })();
-    return () => { dead = true; task?.cancel?.(); };
-  }, [seen, doc, n, zoom]);
-  return <div ref={box} className="viewer-page" style={{ width: `${zoom * 100}%` }} aria-label={`Page ${n}`}><canvas ref={canvas} /></div>;
-}
-function PdfView({ url }: { url: string }) {
-  const { buf, err } = useBytes(url);
-  const [doc, setDoc] = useState<any>(null); const [bad, setBad] = useState(''); const [zoom, setZoom] = useState(1);
-  useEffect(() => {
-    if (!buf) return;
-    let dead = false, d: any;
-    (async () => {
-      try {
-        const pdfjs = await import('pdfjs-dist');
-        pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-        d = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
-        if (!dead) setDoc(d);
-      } catch { if (!dead) setBad('Ce PDF n’a pas pu être ouvert.'); }
-    })();
-    return () => { dead = true; d?.destroy?.(); };
-  }, [buf]);
-  if (err || bad || !doc) return <Loading err={err || bad} />;
+    if (!ok) return;
+    const H = (globalThis as any).Highlight, hl = (CSS as any).highlights;
+    hl.set('viewer-hit', new H(...ranges)); hl.set('viewer-cur', new H(...(ranges[cur] ? [ranges[cur]] : [])));
+    (ranges[cur]?.startContainer.parentElement as HTMLElement | null)?.scrollIntoView({ block: 'center' });
+    return () => { hl.delete('viewer-hit'); hl.delete('viewer-cur'); };
+  }, [ranges, cur, ok]);
+  const go = (i: number) => { if (ranges.length) setCur((i + ranges.length) % ranges.length); };
   return (
-    <div className="viewer-pdf">
-      <div className="viewer-tools" role="toolbar" aria-label="Zoom">
-        <span className="muted small">{doc.numPages} page{doc.numPages > 1 ? 's' : ''}</span>
-        <button className="btn btn-ghost btn-sm" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.25).toFixed(2)))} aria-label="Réduire">−</button>
-        <span className="small" aria-live="polite">{Math.round(zoom * 100)} %</span>
-        <button className="btn btn-ghost btn-sm" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} aria-label="Agrandir">+</button>
-      </div>
-      <div className="viewer-scroll">{Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} doc={doc} n={i + 1} zoom={zoom} />)}</div>
-    </div>
+    <>
+      {ok && <div className="viewer-tools" role="toolbar" aria-label="Recherche">
+        <input type="search" className="input viewer-q" placeholder="Rechercher dans le document" aria-label="Rechercher dans le document" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(cur + (e.shiftKey ? -1 : 1)); } }} />
+        {q.trim().length >= 2 && <>
+          <span className="small muted" role="status" aria-live="polite">{ranges.length ? `${cur + 1} sur ${ranges.length}` : 'Aucun résultat'}</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => go(cur - 1)} disabled={!ranges.length} aria-label="Résultat précédent">↑</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => go(cur + 1)} disabled={!ranges.length} aria-label="Résultat suivant">↓</button>
+        </>}
+      </div>}
+      <div ref={root} className="viewer-searchable">{children}</div>
+    </>
   );
 }
 
@@ -195,13 +183,13 @@ function Body({ file }: { file: ViewedFile }) {
   const [zoomed, setZoomed] = useState(false);
   switch (kind) {
     case 'image': return <div className={`viewer-img-wrap ${zoomed ? 'is-zoom' : ''}`}><button type="button" className="viewer-img-btn" onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire l’image' : 'Agrandir l’image'}><img src={view} alt={file.name} /></button></div>;
-    case 'pdf': return <PdfView url={view} />;
+    case 'pdf': return <Suspense fallback={<Loading />}><PdfViewer url={view} name={file.name} onSend={file.share ? (f) => file.share!(f) : undefined} /></Suspense>;
     case 'audio': return <div className="viewer-msg"><audio src={view} controls autoPlay style={{ width: '100%' }} /></div>;
     case 'video': return <video className="viewer-video" src={view} controls playsInline />;
-    case 'text': case 'csv': return <TextView url={view} csv={kind === 'csv'} />;
-    case 'docx': return <DocxView url={view} />;
-    case 'xlsx': return <XlsxView url={view} />;
-    case 'pptx': return <PptxView url={view} />;
+    case 'text': case 'csv': return <Searchable><TextView url={view} csv={kind === 'csv'} /></Searchable>;
+    case 'docx': return <Searchable><DocxView url={view} /></Searchable>;
+    case 'xlsx': return <Searchable><XlsxView url={view} /></Searchable>;
+    case 'pptx': return <Searchable><PptxView url={view} /></Searchable>;
     default: return <p className="muted viewer-msg">Ce type de fichier ({extOf(file.name) ? `.${extOf(file.name)}` : 'inconnu'}) ne peut pas s’afficher dans l’application. Téléchargez-le pour l’ouvrir avec une autre application.</p>;
   }
 }

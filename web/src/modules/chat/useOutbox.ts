@@ -14,8 +14,8 @@ export function useOutbox(upload: (file: File, onProgress: (f: number) => void, 
   const ctl = useRef(new Map<string, AbortController>());
   const running = useRef(false);
   const stop = useRef(false);
-  const set = (next: OutItem[]) => { ref.current = next; setItems(next); };
-  const patch = (key: string, p: Partial<OutItem>) => set(ref.current.map((i) => (i.key === key ? { ...i, ...p } : i)));
+  const set = useCallback((next: OutItem[]) => { ref.current = next; setItems(next); }, []);
+  const patch = useCallback((key: string, p: Partial<OutItem>) => set(ref.current.map((i) => (i.key === key ? { ...i, ...p } : i))), [set]);
   const drop = (key: string) => { const it = ref.current.find((i) => i.key === key); if (it?.url) URL.revokeObjectURL(it.url); ctl.current.get(key)?.abort(); ctl.current.delete(key); set(ref.current.filter((i) => i.key !== key)); };
 
   const add = useCallback((files: File[]) => {
@@ -23,9 +23,9 @@ export function useOutbox(upload: (file: File, onProgress: (f: number) => void, 
     const fresh = files.slice(0, Math.max(0, room)).map((file): OutItem => ({ key: `o${++counter}`, file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined, progress: 0, state: 'ready' }));
     set([...ref.current, ...fresh]);
     return { added: fresh.length, skipped: files.length - fresh.length };
-  }, []);
+  }, [set]);
 
-  const clear = useCallback(() => { stop.current = true; ctl.current.forEach((c) => c.abort()); ctl.current.clear(); ref.current.forEach((i) => i.url && URL.revokeObjectURL(i.url)); set([]); }, []);
+  const clear = useCallback(() => { stop.current = true; ctl.current.forEach((c) => c.abort()); ctl.current.clear(); ref.current.forEach((i) => i.url && URL.revokeObjectURL(i.url)); set([]); }, [set]);
 
   const sendAll = useCallback(async () => {
     if (running.current) return;
@@ -48,7 +48,7 @@ export function useOutbox(upload: (file: File, onProgress: (f: number) => void, 
         } finally { ctl.current.delete(it.key); }
       }
     } finally { running.current = false; }
-  }, [upload]);
+  }, [upload, patch, set]);
 
   useEffect(() => () => { ctl.current.forEach((c) => c.abort()); ref.current.forEach((i) => i.url && URL.revokeObjectURL(i.url)); }, []);
   return { items, add, remove: drop, clear, sendAll, busy: items.some((i) => i.state === 'sending') };

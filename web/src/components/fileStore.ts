@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Un fichier à ouvrir dans l'application (visionneuse) ; le reste est lu depuis le serveur. */
-export interface ViewedFile { id: number; name: string; mime?: string | null; size?: number | null }
+export interface ViewedFile { id: number; name: string; mime?: string | null; size?: number | null; /** Si fourni, une copie annotée peut être jointe à la conversation d'où l'on vient. */ share?: (file: File) => void }
 
 let shown: ViewedFile | null = null;
 const subs = new Set<() => void>();

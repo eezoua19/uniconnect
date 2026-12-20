@@ -104,3 +104,79 @@ test('envoi d’un gros fichier : la progression avance, on peut annuler, les au
   await expect(tray).toHaveCount(0);
   expect(db("SELECT 1 FROM files WHERE original_name = 'gros.txt' AND deleted_at IS NULL")).toHaveLength(0);   // rien n'est resté sur le serveur
 });
+
+async function chatWith(browser: import('@playwright/test').Browser) {
+  const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const a = await ctx.newPage();
+  await a.addInitScript(() => localStorage.setItem('uc-consent', JSON.stringify({ v: 1, audience: false, at: new Date().toISOString() })));
+  await apiLogin(a, ACCOUNTS.student);
+  const o = db<{ id: number }>('SELECT id FROM users WHERE email = ?', OTHER)[0];
+  const conv = (await (await a.request.post('/api/chat/conversations', { data: { kind: 'direct', user_id: o.id }, headers })).json()).id;
+  await a.goto(`/chat/${conv}`);
+  return a;
+}
+const sendTray = (a: import('@playwright/test').Page) => a.getByRole('group', { name: /Fichiers à envoyer/ }).getByRole('button', { name: /^Envoyer/ }).click();
+/** Pixels du premier canvas de page qui répondent au test donné. */
+const count = (a: import('@playwright/test').Page, kind: 'dark' | 'red') => a.locator('.viewer-page canvas').first().evaluate((c: HTMLCanvasElement, k) => {
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (k === 'dark' ? d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90 : d[i] > 150 && d[i] - d[i + 1] > 70 && d[i] - d[i + 2] > 70) n++;
+  return n;
+}, kind);
+
+test('scanner un document : photos réunies en un PDF, envoyé puis lisible dans l’application', async ({ browser }) => {
+  const a = await chatWith(browser);
+  await a.getByRole('button', { name: 'Plus d’options' }).click();
+  await a.getByRole('button', { name: 'Scanner un document' }).click();
+  const dlg = a.getByRole('dialog', { name: 'Scanner un document' });
+  const photo = async (text: string) => Buffer.from(await a.evaluate((t) => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d')!; x.fillStyle = '#c9c4b6'; x.fillRect(0, 0, 900, 1200); x.fillStyle = '#2a2a2a'; x.font = '70px sans-serif'; x.fillText(t, 80, 300); return c.toDataURL('image/png').split(',')[1]; }, text), 'base64');
+  await dlg.getByTestId('scan-input').setInputFiles({ name: 'p1.png', mimeType: 'image/png', buffer: await photo('Contrat page un') });
+  await dlg.getByTestId('scan-input').setInputFiles({ name: 'p2.png', mimeType: 'image/png', buffer: await photo('Contrat page deux') });
+  await expect(dlg.locator('.scan-shot')).toHaveCount(2);
+  await shot(a, 'scan-pages');
+  await dlg.getByRole('button', { name: /Créer le PDF \(2 pages\)/ }).click();
+  await expect(dlg).toHaveCount(0);
+  const tray = a.getByRole('group', { name: /Fichiers à envoyer/ });
+  await expect(tray.locator('.outbox-item strong')).toHaveText(/^Scan \d{4}-\d{2}-\d{2}\.pdf$/);
+  await sendTray(a);
+  await a.locator('.bubble-file', { hasText: /Scan .*\.pdf/ }).last().click();
+  await expect(a.getByRole('dialog')).toContainText('2 pages', { timeout: 20_000 });
+  await expect.poll(() => count(a, 'dark'), { timeout: 20_000 }).toBeGreaterThan(200);   // le texte photographié est là
+  // noir et blanc : le fond gris du papier est devenu blanc
+  expect(await a.locator('.viewer-page canvas').first().evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(5, 5, 1, 1).data; return d[0]; })).toBeGreaterThan(235);
+});
+
+test('dans un PDF : recherche avec résultat surligné, puis annotation et copie annotée jointe à la conversation', async ({ browser }) => {
+  const a = await chatWith(browser);
+  await a.getByTestId('chat-attach').setInputFiles({ name: 'cours.pdf', mimeType: 'application/pdf', buffer: pdf2() });
+  await sendTray(a);
+  const bubble = a.locator('.bubble-file', { hasText: 'cours.pdf' }).last(); await bubble.click();
+  const dlg = a.getByRole('dialog'); await expect(dlg).toContainText('Rechercher', { timeout: 20_000 }).catch(() => {});
+  const q = dlg.getByRole('searchbox', { name: 'Rechercher dans le document' });
+  await expect(q).toBeVisible({ timeout: 20_000 });
+  await q.fill('DONNEES');   // sans tenir compte des majuscules
+  await expect(dlg.getByRole('status').filter({ hasText: 'sur' })).toHaveText('1 sur 1');
+  await expect(dlg.locator('.viewer-hit')).toHaveCount(1);
+  const left = await dlg.locator('.viewer-hit').evaluate((e: HTMLElement) => parseFloat(e.style.left));
+  expect(left).toBeGreaterThan(55); expect(left).toBeLessThan(80);   // posé sur le mot, pas ailleurs
+  await shot(a, 'recherche-pdf');
+  await q.fill('page'); await expect(dlg.getByRole('status').filter({ hasText: 'sur' })).toHaveText('1 sur 1');
+  await q.fill('zzzz'); await expect(dlg.getByRole('status').filter({ hasText: 'Aucun résultat' })).toBeVisible();
+  await q.fill('');
+
+  const page = dlg.locator('#pdf-page-1'); await expect.poll(() => count(a, 'dark'), { timeout: 20_000 }).toBeGreaterThan(50);
+  const box = (await page.boundingBox())!;
+  const drag = async (y: number) => { await a.mouse.move(box.x + 40, box.y + y); await a.mouse.down(); await a.mouse.move(box.x + 160, box.y + y, { steps: 6 }); await a.mouse.up(); };
+  await dlg.getByRole('button', { name: 'Surligner' }).click(); await drag(60);
+  await dlg.getByRole('button', { name: 'Stylo' }).click(); await drag(140);
+  await dlg.getByRole('button', { name: 'Texte' }).click(); await a.mouse.click(box.x + 60, box.y + 220);
+  await a.getByLabel('Texte à écrire sur la page').fill('Important'); await a.keyboard.press('Enter');
+  await shot(a, 'annotation-pdf');
+  await dlg.getByRole('button', { name: 'Joindre la copie annotée' }).click();
+  await expect(dlg).toContainText('Copie annotée ajoutée', { timeout: 30_000 });
+  await a.keyboard.press('Escape');
+  await expect(a.getByRole('group', { name: /Fichiers à envoyer/ }).locator('strong')).toHaveText('cours (annoté).pdf');
+  await sendTray(a);
+  await a.locator('.bubble-file', { hasText: 'cours (annoté).pdf' }).last().click();
+  await expect(a.getByRole('dialog')).toContainText('1 page', { timeout: 20_000 }).catch(() => {});
+  await expect.poll(() => count(a, 'red'), { timeout: 25_000 }).toBeGreaterThan(30);   // le trait de stylo est devenu partie du document
+});

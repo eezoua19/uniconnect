@@ -77,7 +77,9 @@ export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope
     throw badRequest(imagesOnly ? 'Seules les images PNG, JPEG ou WebP sont acceptées' : 'Le contenu du fichier ne correspond pas à son extension');
   }
   const sha = sha256File(full);
-  const safeName = path.basename(file.originalname).replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 150);
+  // multer lit le nom du fichier comme du latin1 alors que les navigateurs l'envoient en UTF-8 : « annoté » devenait « annotÃ© »
+  const utf8 = Buffer.from(file.originalname, 'latin1').toString('utf8');
+  const safeName = path.basename(utf8.includes('\ufffd') ? file.originalname : utf8).replace(/[^\p{L}\p{N}._ ()'-]/gu, '_').slice(0, 150);
   const r = run(
     'INSERT INTO files(owner_id, scope, original_name, stored_name, mime, size, sha256) VALUES (?,?,?,?,?,?,?)',
     owner.id, scope, safeName, file.filename, spec.mime, file.size, sha,

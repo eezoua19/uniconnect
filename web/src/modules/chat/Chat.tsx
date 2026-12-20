@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { viewClick } from '../../components/fileStore';
 import { MAX_OUT, useOutbox } from './useOutbox';
 import { Outbox } from './Outbox';
+import { ScanModal } from './ScanModal';
 import { getSocket, onSocket } from '../../lib/socket';
 import { callsSupported, startCall, useCall } from '../../lib/call';
 import { joinGroupCall, useGroupCall } from '../../lib/groupCall';
@@ -285,6 +286,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
     const r = first ? replyTo : null; if (first) setReplyTo(null);
     await send('', up.id, uid(), false, r);
   });
+  const [scanning, setScanning] = useState(false);
   function pickFiles(files: File[]) {
     const r = outbox.add(files);
     if (r.skipped) toast(`${MAX_OUT} fichiers au plus à la fois : ${r.skipped} non ajouté${r.skipped > 1 ? 's' : ''}.`, 'error');
@@ -401,7 +403,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
                     {m.forwarded && <small className="bubble-fwd"><I.forward size={12} /> Transféré</small>}
                     {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
                     {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.voice ? '🎤 Message vocal' : m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
-                    {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <a href={fileUrl(m.file_id)} onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Image', mime: m.file_mime, size: m.file_size })} aria-label={`Ouvrir ${m.file_name ?? 'l’image'}`}><img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /></a> : <a href={fileUrl(m.file_id)} className="bubble-file" onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Fichier', mime: m.file_mime, size: m.file_size })}><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
+                    {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <a href={fileUrl(m.file_id)} onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Image', mime: m.file_mime, size: m.file_size })} aria-label={`Ouvrir ${m.file_name ?? 'l’image'}`}><img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /></a> : <a href={fileUrl(m.file_id)} className="bubble-file" onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Fichier', mime: m.file_mime, size: m.file_size, share: (f) => pickFiles([f]) })}><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
                     {m.poll && numeric ? <PollCard id={m.id as number} poll={m.poll} mine={mine} nameOf={nameOf} disabled={conv.blocked} onChange={replace} /> : m.body && <RichText text={m.body} names={names} />}
                     {m.preview && <LinkCard p={m.preview} />}</>}
                   <span className="bubble-meta">{numeric && stars.has(m.id as number) && !m.deleted_at && <span role="img" aria-label="Favori"><I.star size={12} /></span>}{remindAt(m.id) && !m.deleted_at && <span role="img" aria-label="Rappel prévu"><I.bell size={12} /></span>}{m.edited_at && !m.deleted_at && 'modifié · '}{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
@@ -439,7 +441,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
         <div className="chat-compose-wrap">
           {choices.length > 0 && <div className="cite-list" role="listbox" aria-label="Citer un membre">{choices.map((n, i) => <button key={n} type="button" role="option" aria-selected={i === cite!.at} onMouseDown={(e) => e.preventDefault()} onClick={() => pickName(n)}>@{n}{n === 'tous' && <small className="muted"> · prévient tout le groupe</small>}</button>)}</div>}
           {editing && <div className="chat-replying"><div><b>Modifier le message</b><span>{editing.body}</span></div><button className="chat-round ghost" aria-label="Annuler la modification" onClick={stopEdit}><I.x size={16} /></button></div>}
-          {moreOpen && <div className="chat-more">{group && <button type="button" onClick={() => { setMoreOpen(false); setPanel('poll'); }}><I.poll size={17} /> Sondage</button>}<button type="button" onClick={() => { setMoreOpen(false); setPanel('schedule'); }}><I.clock size={17} /> Programmer un message</button></div>}
+          {moreOpen && <div className="chat-more">{group && <button type="button" onClick={() => { setMoreOpen(false); setPanel('poll'); }}><I.poll size={17} /> Sondage</button>}<button type="button" onClick={() => { setMoreOpen(false); setScanning(true); }}><I.camera size={17} /> Scanner un document</button><button type="button" onClick={() => { setMoreOpen(false); setPanel('schedule'); }}><I.clock size={17} /> Programmer un message</button></div>}
           {replyTo && <div className="chat-replying"><div><b>{nameOf(replyTo.sender_id)}</b><span>{replyTo.body ?? (isVoice(replyTo.file_mime) ? '🎤 Message vocal' : replyTo.file_id ? '📎 Pièce jointe' : '')}</span></div><button className="chat-round ghost" aria-label="Annuler la réponse" onClick={() => setReplyTo(null)}><I.x size={16} /></button></div>}
           {emojiOpen && <EmojiPicker onPick={(e) => { setText((t) => t + e); inputRef.current?.focus(); }} />}
           {voice.recording ? (
@@ -473,6 +475,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
         </div>)}
       {forwarding && <ForwardModal messageId={forwarding} onClose={() => setForwarding(null)} />}
       {panel === 'poll' && <PollModal convId={conv.id} onClose={() => setPanel(null)} />}
+      {scanning && <ScanModal onClose={() => setScanning(false)} onDone={(pdf) => pickFiles([pdf])} />}
       {panel === 'schedule' && <ScheduleModal convId={conv.id} text={editing ? '' : text} onClose={() => setPanel(null)} onDone={() => { if (!editing) setText(''); }} />}
       {reminding && <ReminderModal message={reminding as Msg & { id: number }} current={remindAt(reminding.id)} onClose={() => setReminding(null)} onSaved={(at) => { const id = reminding.id as number; setReminders((cur) => { const n = { ...cur }; if (at) n[id] = at; else delete n[id]; return n; }); setReminding(null); }} />}
       {info && <ConversationInfo conv={conv} nameOf={nameOf} onJump={(id) => { setInfo(false); void jump(id); }} onClose={() => setInfo(false)} />}
