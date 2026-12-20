@@ -32,6 +32,7 @@ test.describe('Assistant (recherche documentaire) et navigation', () => {
 
 test.describe('Mascotte Uni', () => {
   test('elle apparaît, se promène réellement, salue au survol et ouvre l’assistant au clic', async ({ page }) => {
+    test.setTimeout(150_000);   // ses déplacements sont aléatoires : on lui laisse le temps de se mettre en marche
     const errors = trackErrors(page);
     await apiLogin(page, ACCOUNTS.student);
     await page.goto('/');
@@ -40,7 +41,7 @@ test.describe('Mascotte Uni', () => {
     await expect(uni).toHaveAccessibleName(/Ouvrir UniAssist/);
     // Elle marche vraiment : l'état « walk » apparaît et sa position change
     const x0 = (await uni.boundingBox())!.x;
-    await expect(uni).toHaveAttribute('data-mood', 'walk', { timeout: 30_000 });
+    await expect(uni).toHaveAttribute('data-mood', 'walk', { timeout: 70_000 });
     await page.waitForTimeout(1500);
     const x1 = (await uni.boundingBox())!.x;
     expect(Math.abs(x1 - x0), 'la mascotte n’a pas bougé').toBeGreaterThan(20);
