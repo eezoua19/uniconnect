@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { acceptCall, declineCall, dismissCallNotice, flipCamera, hangup, rotateView, startImageShare, startShare, stepImage, stopShare, toggleCamera, toggleMinimize, toggleMute, useCall } from '../../lib/call';
+import { acceptCall, declineCall, dismissCallNotice, flipCamera, hangup, rotateView, slideAspect, slideLaser, startImageShare, startShare, stepImage, stopShare, toggleCamera, toggleMinimize, toggleMute, useCall } from '../../lib/call';
 import { imageShareSupported, shareSupported } from '../../lib/imageShare';
+import { LaserPad } from './LaserPad';
 import { I } from '../../components/icons';
 import { playRingtone } from '../../lib/ringtone';
 
@@ -174,7 +175,7 @@ export function CallLayer() {
   const fit = c.remoteSharing ? ' is-screen' : '';
   const zoom = useZoom(showRemoteVideo && !c.minimized, `${c.id}-${c.rotation}-${c.minimized}-${c.remoteSharing}`, () => { if (c.remoteSharing) setClean((v) => !v); });
   const bare = clean && c.remoteSharing && !c.minimized;
-  const canShow = !shareSupported() && imageShareSupported();   // Android : pas de partage d'écran, on montre des images
+  const canShow = !shareSupported() && imageShareSupported();   // téléphone ou tablette : pas de partage d'écran, on présente des documents et des images
   const live = c.phase === 'calling' || c.phase === 'connecting' || c.phase === 'active';
 
   const controls = (
@@ -183,11 +184,11 @@ export function CallLayer() {
       {c.video && !(c.minimized && c.sharing) && <button className={`call-btn ${c.camOff ? 'is-on' : ''}`} onClick={toggleCamera} aria-pressed={c.camOff} aria-label={c.camOff ? 'Réactiver la caméra' : 'Couper la caméra'}>{c.camOff ? <I.videoOff size={20} /> : <I.video size={20} />}</button>}
       {c.video && canFlip && !c.sharing && !c.minimized && <button className="call-btn" onClick={flipCamera} aria-label="Changer de caméra (avant ou arrière)"><I.refresh size={20} /></button>}
       {c.sharing && c.shareCount > 1 && !c.minimized && <>
-        <button className="call-btn" onClick={() => stepImage(-1)} disabled={c.shareIndex === 0} aria-label="Image précédente"><I.prev size={20} /></button>
-        <button className="call-btn" onClick={() => stepImage(1)} disabled={c.shareIndex === c.shareCount - 1} aria-label="Image suivante"><I.next size={20} /></button>
+        <button className="call-btn" onClick={() => stepImage(-1)} disabled={c.shareIndex === 0} aria-label="Page précédente"><I.prev size={20} /></button>
+        <button className="call-btn" onClick={() => stepImage(1)} disabled={c.shareIndex === c.shareCount - 1} aria-label="Page suivante"><I.next size={20} /></button>
       </>}
-      {c.phase === 'active' && (c.sharing || (!c.minimized && shareSupported())) && <button className={`call-btn ${c.sharing ? 'is-on' : ''}`} onClick={c.sharing ? stopShare : startShare} aria-pressed={c.sharing} aria-label={!c.sharing ? 'Partager mon écran' : c.shareKind === 'image' ? 'Arrêter de montrer l’image' : 'Arrêter le partage d’écran'}>{c.sharing && c.shareKind === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>}
-      {c.phase === 'active' && !c.sharing && !c.minimized && canShow && <button className="call-btn" onClick={() => pick.current?.click()} title="Le navigateur de ce téléphone ne permet pas de partager l’écran : montrez une capture ou une photo" aria-label="Montrer une capture d’écran ou une photo"><I.picture size={20} /></button>}
+      {c.phase === 'active' && (c.sharing || (!c.minimized && shareSupported())) && <button className={`call-btn ${c.sharing ? 'is-on' : ''}`} onClick={c.sharing ? stopShare : startShare} aria-pressed={c.sharing} aria-label={!c.sharing ? 'Partager mon écran' : c.shareKind === 'image' ? 'Arrêter la présentation' : 'Arrêter le partage d’écran'}>{c.sharing && c.shareKind === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>}
+      {c.phase === 'active' && !c.sharing && !c.minimized && canShow && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présentez un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>}
       {(showRemoteVideo || c.minimized) && <button className="call-btn" onClick={rotateView} aria-label={showRemoteVideo ? 'Pivoter l’image reçue d’un quart de tour' : 'Pivoter la fenêtre d’appel'}><I.rotate size={20} /></button>}
       {c.remoteSharing && !c.minimized && <button className={`call-btn ${zoom.zoom > 1 ? 'is-on' : ''}`} onClick={zoom.cycle} aria-label={`Agrandir les détails (zoom actuel × ${zoom.zoom.toFixed(1).replace('.', ',')})`}><I.zoomIn size={20} /></button>}
       {showRemoteVideo && !c.minimized && document.fullscreenEnabled && <button className={`call-btn ${screen.full ? 'is-on' : ''}`} onClick={screen.toggle} aria-pressed={screen.full} aria-label={screen.full ? 'Quitter le plein écran' : 'Plein écran'}><I.fullscreen size={20} /></button>}
@@ -231,13 +232,13 @@ export function CallLayer() {
           )}
           <div className="call-status" role="status" aria-live="polite">
             {c.phase === 'calling' ? 'Appel en cours…' : c.phase === 'connecting' ? 'Connexion…' : clock}
-            {c.sharing && <span className="call-sharing"> · {c.shareKind === 'image' ? `Vous montrez une image${c.shareCount > 1 ? ` (${c.shareIndex + 1} sur ${c.shareCount})` : ''}` : 'Vous partagez votre écran'}</span>}
-            {c.remoteSharing && <span className="call-sharing"> · {c.peerName} {c.remoteShareKind === 'image' ? 'montre une image' : 'partage son écran'}</span>}
+            {c.sharing && <span className="call-sharing"> · {c.shareKind === 'image' ? `Vous présentez${c.shareCount > 1 ? ` (page ${c.shareIndex + 1} sur ${c.shareCount})` : ''}` : 'Vous partagez votre écran'}</span>}
+            {c.remoteSharing && <span className="call-sharing"> · {c.peerName} {c.remoteShareKind === 'image' ? 'présente un document' : 'partage son écran'}</span>}
             {c.error && <span className="call-error"> · {c.error}</span>}
           </div>
           {c.video && c.local && !c.minimized && !c.sharing && <Stream stream={c.local} muted className={`call-self ${c.camOff ? 'is-off' : ''} ${c.facing === 'environment' ? 'is-back' : ''}`} label="Votre caméra" />}
-          {c.sharing && c.shareKind === 'image' && !c.minimized && <Stream stream={c.shared} muted className="call-self is-back is-shared" label="Image que vous montrez" />}
-          <input ref={pick} type="file" accept="image/*" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="call-images"
+          {c.sharing && c.shareKind === 'image' && !c.minimized && <LaserPad stream={c.shared} aspect={slideAspect()} onPoint={slideLaser} label="Ce que vous présentez : touchez pour montrer un point aux autres" />}
+          <input ref={pick} type="file" accept="image/*,application/pdf,.pdf" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="call-images"
             onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void startImageShare(f); }} />
           {controls}
         </section>

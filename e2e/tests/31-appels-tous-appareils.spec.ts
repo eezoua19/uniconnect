@@ -142,7 +142,7 @@ test('téléphone Android : montre des captures en pleine définition, passe de 
   const { a, b } = await call(browser, false, ANDROID);
   const errors = trackErrors(b);
   await expect(b.getByRole('button', { name: 'Partager mon écran' })).toHaveCount(0);   // jamais de bouton qui échouerait
-  await expect(b.getByRole('button', { name: 'Montrer une capture d’écran ou une photo' })).toBeVisible();
+  await expect(b.getByRole('button', { name: 'Présenter un document ou une image' })).toBeVisible();
   const png = async (w: number, h: number, text: string) => Buffer.from(await b.evaluate(([w, h, text]) => {
     const c = document.createElement('canvas'); c.width = w as number; c.height = h as number; const x = c.getContext('2d')!;
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#123'; x.font = '34px sans-serif';
@@ -150,18 +150,63 @@ test('téléphone Android : montre des captures en pleine définition, passe de 
     return c.toDataURL('image/png').split(',')[1];
   }, [w, h, text] as const), 'base64');
   await b.getByTestId('call-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: await png(1080, 2400, 'Capture 1') }, { name: '2.png', mimeType: 'image/png', buffer: await png(1600, 900, 'Photo 2') }]);
-  await expect(b.locator('.call-status')).toContainText('Vous montrez une image (1 sur 2)', { timeout: 15_000 });
-  await expect(a.locator('.call-status')).toContainText('montre une image');
+  await expect(b.locator('.call-status')).toContainText('Vous présentez (page 1 sur 2)', { timeout: 15_000 });
+  await expect(a.locator('.call-status')).toContainText('présente un document');
   const size = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => `${v.videoWidth}x${v.videoHeight}`);
   await expect.poll(size, { timeout: 25_000 }).toBe('1080x2400');
   await fits(b, 'téléphone qui montre'); await shot(b, 'telephone-montre'); await a.waitForTimeout(1500); await shot(a, 'ordinateur-recoit-image');
-  await b.getByRole('button', { name: 'Image suivante' }).click();
+  await b.getByRole('button', { name: 'Page suivante' }).click();
   await expect.poll(size, { timeout: 25_000 }).toBe('1600x900');
-  await b.getByRole('button', { name: 'Arrêter de montrer l’image' }).click();
-  await expect(a.locator('.call-status')).not.toContainText('montre une image');
+  await b.getByRole('button', { name: 'Arrêter la présentation' }).click();
+  await expect(a.locator('.call-status')).not.toContainText('présente un document');
   // un fichier illisible est expliqué pendant l'appel, qui continue
   await b.getByTestId('call-images').setInputFiles([{ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('pas une image') }]);
-  await expect(b.locator('.call-status')).toContainText('n’a pas pu être ouverte');
+  await expect(b.locator('.call-status')).toContainText('n’a pas pu être ouvert');
+  await b.getByRole('button', { name: 'Raccrocher' }).click();
+  expect(errors).toEqual([]);
+});
+
+/** PDF minimal de deux pages (texte noir sur fond blanc), assez valide pour pdf.js. */
+function pdf2(): Buffer {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>',
+    '', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const stream = (t: string) => { const s = `BT /F1 40 Tf 50 700 Td (${t}) Tj ET`; return `<< /Length ${s.length} >>\nstream\n${s}\nendstream`; };
+  objs[4] = stream('Cours de bases de donnees - page 1'); objs[5] = stream('Page 2 : les jointures');
+  let out = '%PDF-1.4\n'; const off: number[] = [];
+  objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+}
+
+test('téléphone : présente un PDF page par page, et le point laser est vu en direct par l’autre', async ({ browser }) => {
+  const { a, b } = await call(browser, false, ANDROID);
+  const errors = trackErrors(b);
+  await b.getByTestId('call-images').setInputFiles([{ name: 'cours.pdf', mimeType: 'application/pdf', buffer: pdf2() }]);
+  await expect(b.locator('.call-status')).toContainText('Vous présentez (page 1 sur 2)', { timeout: 20_000 });
+  await expect(a.locator('.call-status')).toContainText('présente un document');
+  const size = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => v.videoWidth > 0 ? v.videoHeight / v.videoWidth : 0);
+  await expect.poll(size, { timeout: 25_000 }).toBeGreaterThan(1.2);   // page portrait (600 × 800)
+  await b.getByRole('button', { name: 'Page suivante' }).click();
+  await expect(b.locator('.call-status')).toContainText('(page 2 sur 2)');
+  // le point laser : rouge chez l'autre tant que le doigt est posé, disparu ensuite
+  const red = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => {
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext('2d')!; x.drawImage(v, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 70 && d[i + 2] < 70) n++;
+    return n;
+  });
+  expect(await red()).toBe(0);
+  const pad = (await b.locator('.laser-pad').boundingBox())!;
+  await b.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2); await b.mouse.down();
+  await expect.poll(red, { timeout: 15_000 }).toBeGreaterThan(50);
+  await shot(a, 'ordinateur-voit-le-laser'); await shot(b, 'telephone-presente');
+  await b.mouse.up();
+  await expect.poll(red, { timeout: 15_000 }).toBe(0);
+  await b.getByRole('button', { name: 'Arrêter la présentation' }).click();
+  await expect(a.locator('.call-status')).not.toContainText('présente un document');
   await b.getByRole('button', { name: 'Raccrocher' }).click();
   expect(errors).toEqual([]);
 });

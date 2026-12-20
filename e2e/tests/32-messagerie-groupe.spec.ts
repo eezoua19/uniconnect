@@ -179,7 +179,7 @@ test('partage d’écran en groupe : reçu par tous, par celui qui arrive après
     await expect(p.getByText(/partage son écran/)).toBeVisible();
     await expect.poll(() => width(p), { timeout: 25_000 }).toBeGreaterThanOrEqual(Math.min(full, 1280));   // net : pas réduit à la taille d'une caméra
     await expect.poll(() => playing(p), { timeout: 15_000 }).toBe(true);
-    await expect(p.getByRole('button', { name: /^(Partager mon écran|Montrer une capture)/ })).toHaveCount(0);   // un seul partage à la fois
+    await expect(p.getByRole('button', { name: /^(Partager mon écran|Présenter un document)/ })).toHaveCount(0);   // un seul partage à la fois
   }
   await noOverflow(c); await shot(b, 'gpartage-ordi'); await shot(c, 'gpartage-tel');
   await c.getByRole('button', { name: /^Pivoter/ }).click(); await shot(c, 'gpartage-tel-pivote');
@@ -203,10 +203,10 @@ test('partage d’écran en groupe : reçu par tous, par celui qui arrive après
   await expect(c.getByRole('button', { name: 'Partager mon écran' })).toHaveCount(0);
   const png = Buffer.from(await c.evaluate(() => { const k = document.createElement('canvas'); k.width = 1080; k.height = 1920; const x = k.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#123'; x.font = '60px sans-serif'; x.fillText('Capture du cours', 80, 200); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
   await c.getByTestId('gcall-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: png }, { name: '2.png', mimeType: 'image/png', buffer: png }]);
-  await expect(c.getByText('Vous montrez une image (1 sur 2)')).toBeVisible();
+  await expect(c.getByText('Vous présentez (page 1 sur 2)')).toBeVisible();
   for (const p of [a, b]) await expect.poll(() => width(p), { timeout: 25_000 }).toBe(1080);
   await shot(a, 'gimage-ordi'); await shot(c, 'gimage-tel');
-  await c.getByRole('button', { name: 'Image suivante' }).click(); await expect(c.getByText('(2 sur 2)')).toBeVisible();
+  await c.getByRole('button', { name: 'Page suivante' }).click(); await expect(c.getByText('(page 2 sur 2)')).toBeVisible();
   // celui qui montre s'en va : le partage disparaît chez les autres
   await c.getByRole('button', { name: 'Quitter l’appel' }).click();
   for (const p of [a, b]) await expect(stage(p)).toHaveCount(0);

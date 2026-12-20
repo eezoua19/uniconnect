@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../lib/auth';
-import { dismissGroupError, dismissRing, flipGroupCamera, joinGroupCall, leaveGroupCall, minimizeGroupCall, setGroupCallUser, startGroupImages, startGroupShare, stepGroupImage, stopGroupShare, toggleGroupCamera, toggleGroupHand, toggleGroupMute, useGroupCall, type Peer } from '../../lib/groupCall';
+import { dismissGroupError, dismissRing, flipGroupCamera, joinGroupCall, leaveGroupCall, minimizeGroupCall, setGroupCallUser, startGroupImages, startGroupShare, stepGroupImage, groupSlideLaser, groupSlideAspect, stopGroupShare, toggleGroupCamera, toggleGroupHand, toggleGroupMute, useGroupCall, type Peer } from '../../lib/groupCall';
 import { imageShareSupported, shareSupported } from '../../lib/imageShare';
+import { LaserPad } from './LaserPad';
 import { I } from '../../components/icons';
 import { captionsSupported, pauseCaptionsForMute, setSendCaptions, setShowCaptions, useCaptions } from '../../lib/captions';
 import { RemoteAudio, Stream, useClock, useDraggable, useFullscreen, useRingtone, useZoom } from './CallLayer';
@@ -38,7 +39,7 @@ export function GroupCallLayer() {
   const [clean, setClean] = useState(false);   // un toucher sur l'écran reçu masque les boutons pour tout voir
   const zoom = useZoom(!!shown && !g.minimized, `${shown?.id}-${turn}-${g.minimized}`, () => setClean((v) => !v));
   const bare = clean && !!shown && !g.minimized;
-  const shareText = g.share === 'image' ? `Vous montrez une image${g.shareCount > 1 ? ` (${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Vous partagez votre écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'montre une image' : 'partage son écran'}` : '';
+  const shareText = g.share === 'image' ? `Vous présentez${g.shareCount > 1 ? ` (page ${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Vous partagez votre écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'présente un document' : 'partage son écran'}` : '';
   useEffect(() => { if (!shown) { setTurn(0); setClean(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); } }, [shown?.id]);
   const cap = useCaptions();
   useEffect(() => { pauseCaptionsForMute(g.muted); }, [g.muted]);
@@ -83,24 +84,24 @@ export function GroupCallLayer() {
           <div className="gcall-grid" data-count={people}>
             {g.peers.map((p) => <Tile key={p.id} p={p} speaking={g.speaking.includes(p.id)} first={p.id === g.speaker} />)}
             <div className={`gcall-tile is-me ${g.speaking.includes(me!.user.id) ? 'is-speaking' : ''}`}>
-              {g.share === 'image' ? <Stream stream={g.shared} muted className="gcall-video is-fit" label="Image que vous montrez" /> : g.cam && g.local ? <Stream stream={g.local} muted className={`gcall-video ${g.facing === 'user' ? 'is-mirror' : ''}`} label="Votre caméra" /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(`${me!.user.first_name} ${me!.user.last_name}`)}</span>}
+              {g.share === 'image' ? <LaserPad stream={g.shared} aspect={groupSlideAspect()} onPoint={groupSlideLaser} fit label="Ce que vous présentez : touchez pour montrer un point aux autres" /> : g.cam && g.local ? <Stream stream={g.local} muted className={`gcall-video ${g.facing === 'user' ? 'is-mirror' : ''}`} label="Votre caméra" /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(`${me!.user.first_name} ${me!.user.last_name}`)}</span>}
               <span className="gcall-name">{g.muted && <I.micOff size={13} />}Vous</span>
               {g.hand && <span className="gcall-hand" aria-hidden="true">✋</span>}
             </div>
           </div>
-          <input ref={pick} type="file" accept="image/*" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="gcall-images" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void startGroupImages(f); }} />
+          <input ref={pick} type="file" accept="image/*,application/pdf,.pdf" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="gcall-images" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void startGroupImages(f); }} />
           <div className="gcall-controls">
             <button className={`call-btn ${g.muted ? 'is-on' : ''}`} onClick={toggleGroupMute} aria-pressed={g.muted} aria-label={g.muted ? 'Réactiver le micro' : 'Couper le micro'}>{g.muted ? <I.micOff size={20} /> : <I.mic size={20} />}</button>
             <button className={`call-btn ${g.cam ? '' : 'is-on'}`} onClick={() => void toggleGroupCamera()} aria-pressed={!g.cam} aria-label={g.cam ? 'Couper la caméra' : 'Allumer la caméra'}>{g.cam ? <I.video size={20} /> : <I.videoOff size={20} />}</button>
             {g.phase === 'active' && <button className={`call-btn gcall-hand-btn ${g.hand ? 'is-on' : ''}`} onClick={toggleGroupHand} aria-pressed={g.hand} aria-label={g.hand ? 'Baisser la main' : 'Lever la main'}><span aria-hidden="true">✋</span></button>}
             {g.cam && /Android|iPhone|iPad/.test(navigator.userAgent) && <button className="call-btn gcall-flip" onClick={() => void flipGroupCamera()} aria-label="Changer de caméra (avant ou arrière)"><I.refresh size={20} /></button>}
             {g.shareCount > 1 && !g.minimized && <>
-              <button className="call-btn" onClick={() => void stepGroupImage(-1)} disabled={g.shareIndex === 0} aria-label="Image précédente"><I.prev size={20} /></button>
-              <button className="call-btn" onClick={() => void stepGroupImage(1)} disabled={g.shareIndex === g.shareCount - 1} aria-label="Image suivante"><I.next size={20} /></button>
+              <button className="call-btn" onClick={() => void stepGroupImage(-1)} disabled={g.shareIndex === 0} aria-label="Page précédente"><I.prev size={20} /></button>
+              <button className="call-btn" onClick={() => void stepGroupImage(1)} disabled={g.shareIndex === g.shareCount - 1} aria-label="Page suivante"><I.next size={20} /></button>
             </>}
-            {g.share ? <button className="call-btn is-on" onClick={() => void stopGroupShare()} aria-pressed="true" aria-label={g.share === 'image' ? 'Arrêter de montrer l’image' : 'Arrêter le partage d’écran'}>{g.share === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>
+            {g.share ? <button className="call-btn is-on" onClick={() => void stopGroupShare()} aria-pressed="true" aria-label={g.share === 'image' ? 'Arrêter la présentation' : 'Arrêter le partage d’écran'}>{g.share === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>
               : g.phase === 'active' && !g.minimized && !shown && (shareSupported() ? <button className="call-btn" onClick={() => void startGroupShare()} aria-label="Partager mon écran"><I.screen size={20} /></button>
-                : imageShareSupported() && <button className="call-btn" onClick={() => pick.current?.click()} title="Le navigateur de ce téléphone ne permet pas de partager l’écran : montrez une capture ou une photo" aria-label="Montrer une capture d’écran ou une photo"><I.picture size={20} /></button>)}
+                : imageShareSupported() && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présentez un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>)}
             {shown && !g.minimized && <>
               <button className="call-btn" onClick={() => setTurn((turn + 90) % 360)} aria-label="Pivoter l’image reçue d’un quart de tour"><I.rotate size={20} /></button>
               <button className={`call-btn ${zoom.zoom > 1 ? 'is-on' : ''}`} onClick={zoom.cycle} aria-label={`Agrandir les détails (zoom actuel × ${zoom.zoom.toFixed(1).replace('.', ',')})`}><I.zoomIn size={20} /></button>

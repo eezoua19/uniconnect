@@ -278,7 +278,7 @@ function dropSlides() { slides?.stop(); slides = null; }
 export async function startImageShare(files: File[]) {
   if (state.phase !== 'active' || state.sharing) return;
   let s: Slides | null;
-  try { s = await openSlides(files); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
+  try { s = await openSlides(files); } catch { set({ error: 'Ce document n’a pas pu être ouvert.' }); return; }
   if (!s) return;
   if (await beginShare(s.stream, 'image')) { slides = s; set({ shareIndex: 0, shareCount: s.count }); } else s.stop();
 }
@@ -286,9 +286,11 @@ export async function stepImage(delta: number) {
   if (!slides || state.shareKind !== 'image') return;
   const next = state.shareIndex + delta;
   if (next < 0 || next >= slides.count) return;
-  set({ shareIndex: next });
-  try { await slides.show(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
+  try { await slides.show(next); set({ shareIndex: next }); } catch { set({ error: 'Cette page n’a pas pu être ouverte.' }); }
 }
+/** Pointeur laser sur la page montrée (coordonnées de 0 à 1) ; sans argument, le retire. */
+export const slideLaser = (x?: number, y?: number) => slides?.laser(x, y);
+export const slideAspect = () => slides?.aspect() ?? 1;
 
 export async function stopShare() {
   if (!state.sharing) return;

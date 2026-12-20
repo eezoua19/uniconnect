@@ -242,7 +242,7 @@ export async function startGroupShare() {
 export async function startGroupImages(files: File[]) {
   const key = callKey(); if (!key || state.share) return;
   let s: Slides | null;
-  try { s = await openSlides(files); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); return; }
+  try { s = await openSlides(files); } catch { set({ error: 'Ce document n’a pas pu être ouvert.' }); return; }
   if (!s) return;
   const ok = beginShare(s.stream, 'image', key, s.count);
   if (state.shared === s.stream) slides = s;
@@ -251,9 +251,11 @@ export async function startGroupImages(files: File[]) {
 export async function stepGroupImage(delta: number) {
   const next = state.shareIndex + delta;
   if (!slides || next < 0 || next >= slides.count) return;
-  set({ shareIndex: next });
-  try { await slides.show(next); } catch { set({ error: 'Cette image n’a pas pu être ouverte.' }); }
+  try { await slides.show(next); set({ shareIndex: next }); } catch { set({ error: 'Cette page n’a pas pu être ouverte.' }); }
 }
+/** Pointeur laser sur la page montrée (coordonnées de 0 à 1) ; sans argument, le retire. */
+export const groupSlideLaser = (x?: number, y?: number) => slides?.laser(x, y);
+export const groupSlideAspect = () => slides?.aspect() ?? 1;
 export async function stopGroupShare() {
   if (!state.share) return;
   dropShare();
