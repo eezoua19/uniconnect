@@ -5,7 +5,7 @@ import { ACCOUNTS, apiLogin } from './helpers';
  * Téléphone : aucune page ne doit déborder en largeur (pas de défilement horizontal de la page), et les boutons/liens restent assez grands à toucher.
  * On mesure les éléments dont le bord droit dépasse l'écran, sans compter ceux qui sont dans une zone volontairement défilante (tableaux, carrousels).
  */
-const SIZES = [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 640, height: 360 }, { width: 844, height: 390 }, { width: 768, height: 1024 }];
+const SIZES = [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 640, height: 360 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 820, height: 1180 }, { width: 1024, height: 768 }, { width: 1180, height: 820 }];
 const PUBLIC = ['/connexion', '/inscription', '/mot-de-passe-oublie', '/pre-inscription', '/pre-inscription/suivi', '/confidentialite', '/conditions', '/cookies'];
 const STUDENT = ['/', '/learn', '/learn/devoirs', '/trouve', '/campus', '/chat', '/planning', '/groupes', '/assistant', '/carte', '/carte-etudiant', '/presence', '/progression', '/evenements', '/opportunites', '/support', '/support/nouveau', '/marketplace', '/marketplace/vendre', '/communaute/fil', '/communaute', '/communaute/clubs', '/communaute/entraide', '/profil', '/hors-ligne'];
 const STAFF: [string, string[]][] = [

@@ -139,7 +139,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 /* ───────── Barre d'accès rapide (téléphone) ───────── */
 .tabbar { display: none; }
-@media (max-width: 700px) {
+/* Barre d'accès rapide : en bas sur téléphone (≤ 700 px), en rail à gauche sur tablette (701–1000 px, voir tablet.css) */
+@media (max-width: 1000px) {
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--border); animation: tab-up 380ms var(--ease-out) both; }
   @keyframes tab-up { from { transform: translateY(100%); } }
   .tab-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 2px; border: 0; background: none; border-radius: 12px; color: var(--text-muted); font: inherit; font-size: 0.75rem; font-weight: 600; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -151,6 +152,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   :root[data-theme='dark'] .tab-link.active .tab-ico { background: var(--accent-800); color: #fff; }
   .tab-link:active .tab-ico { transform: scale(0.92); }
   .tab-badge { position: absolute; top: -4px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-700); color: #fff; font-size: 0.75rem; font-weight: 700; display: grid; place-items: center; animation: badge-pop 380ms var(--ease-spring); }
+}
+@media (max-width: 700px) {
   .main { padding-bottom: 76px; }
   .mascot { bottom: 72px; }
   .assist-fab { bottom: 80px; }

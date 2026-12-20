@@ -5,7 +5,7 @@
 .link-btn:hover { text-decoration: underline; }
 
 /* Messagerie — ergonomie des messageries mobiles, aux couleurs UJA (bleu marial et blanc) */
-.chat-layout { --chat-wall: #EEF3FB; --chat-in: #fff; --chat-dot: rgba(31, 95, 209, 0.11); display: grid; grid-template-columns: 370px minmax(0, 1fr); height: calc(100vh - 150px); min-height: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.chat-layout { --chat-wall: #EEF3FB; --chat-in: #fff; --chat-dot: rgba(31, 95, 209, 0.11); display: grid; grid-template-columns: clamp(280px, 34%, 370px) minmax(0, 1fr); height: calc(100vh - 150px); min-height: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 :root[data-theme='dark'] .chat-layout { --chat-wall: #041A3D; --chat-in: #0E2B5C; --chat-dot: rgba(91, 155, 255, 0.10); }
 .chat-list { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; min-width: 0; }
 .chat-list-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 10px; }
@@ -148,7 +148,7 @@ body:has(.chat-thread.has-active) .mascot { display: none; }
 .status-publish { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .status-publish select { border: 0; border-radius: 999px; padding: 10px 14px; background: #fff; color: var(--navy-900); font: 600 0.85rem var(--font-body); max-width: 60%; }
 .status-go { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 20px; background: var(--navy-900); color: #fff; font: 700 0.92rem var(--font-body); cursor: pointer; } .status-go:disabled { opacity: 0.5; cursor: default; }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .chat-layout { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 130px); }
   .chat-list.has-active { display: none; } .chat-thread:not(.has-active) { display: none; } .chat-back { display: inline-flex; }
   .msg { max-width: 84%; } .chat-messages { padding: 12px 10px 16px; }

@@ -1,0 +1,34 @@
+/* ───────── Tablette et iPad ─────────
+ * Portrait (701–1000 px) : un rail d'accès rapide à gauche (Accueil, Planning, Cours, Messages, Menu) ; le bouton « Menu » ouvre la navigation complète.
+ * Paysage (1001–1280 px) : navigation latérale complète, un peu plus étroite, marges réduites pour garder la place au contenu.
+ * Téléphone (≤ 700 px) : barre du bas (motion.css) ; ordinateur (> 1280 px) : navigation complète et marges larges. */
+@media (min-width: 701px) and (max-width: 1000px) {
+  .app { padding-left: 84px; }
+  .tabbar { left: 0; right: auto; top: 0; bottom: 0; width: 84px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 18px 6px calc(18px + env(safe-area-inset-bottom)); border-top: 0; border-right: 1px solid var(--border); animation: tab-in-left 380ms var(--ease-out) both; overflow-y: auto; }
+  @keyframes tab-in-left { from { transform: translateX(-100%); } }
+  .tab-link { min-height: 64px; flex: none; }
+  .tab-badge { right: 2px; }
+  .menu-btn { display: none; }               /* le rail a déjà son bouton « Menu » */
+  .topbar, .page { padding-left: 24px; padding-right: 24px; }
+  .page { padding-top: 24px; }
+  .offline-bar { margin-left: 0; padding-left: 24px; }
+  .assist-fab { bottom: 24px; right: 24px; }
+  .toasts { bottom: 24px; }
+  /* deux colonnes dès que la place le permet */
+  .grid.cols-3, .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-head { margin-bottom: 22px; }
+}
+
+/* Tablette en paysage et petit ordinateur portable */
+@media (min-width: 1001px) and (max-width: 1280px) {
+  .app { grid-template-columns: 232px minmax(0, 1fr); }
+  .sidebar { padding-left: 10px; padding-right: 10px; }
+  .topbar, .page { padding-left: 24px; padding-right: 24px; }
+  .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* iPad et grands écrans tactiles : on garde les zones larges à toucher sans les agrandir partout */
+@media (min-width: 701px) and (pointer: coarse) {
+  .nav-link { min-height: 44px; }
+  .tab-link { min-height: 68px; }
+}
