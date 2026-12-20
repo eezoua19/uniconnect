@@ -19,9 +19,26 @@ jobs:
       - run: node scripts/check-contrast.mjs
       - run: node scripts/gen-api-docs.mjs && git diff --exit-code docs/API.md   # la doc d'API doit refléter le code
       - run: npm run build
-      - run: npx playwright test               # 121 tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé)
       - run: node scripts/check-prod.mjs         # CSP, en-têtes et cookie de session en mode production
       - run: npm audit --audit-level=high
+
+  # Tests de bout en bout dans le Chrome du runner (aucun navigateur téléchargé), répartis en 3 tâches parallèles :
+  # chacune démarre son propre serveur et sa propre base. La suite complète (~14 min) passe à ~5 min.
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'e2e-chrome-${{ matrix.shard }}', path: .e2e-data/results, retention-days: 7 }
 
   # Parcours principaux dans Firefox et WebKit (le moteur de Safari, donc de l'iPhone) : connexion, toutes les pages des rôles, communauté.
   # À titre indicatif (choix de Lionel, 16/12/2026) : sous Firefox et WebKit, le moteur de rendu plante parfois en CI

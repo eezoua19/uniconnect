@@ -1,0 +1,25 @@
+# Surveillance du site public : toutes les 10 minutes, on vérifie que UniConnect répond.
+#  - cela réveille aussi l'hébergement gratuit (Render endort le site après 15 min sans visite : rappels et sondages seraient en retard) ;
+#  - si le site ne répond pas après plusieurs essais, cette tâche échoue et GitHub envoie un e-mail au propriétaire du dépôt.
+# Les tâches planifiées de GitHub peuvent avoir quelques minutes de retard, et sont suspendues après 60 jours sans aucune activité sur le dépôt.
+name: Surveillance
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      SITE: https://uniconnect-g24l.onrender.com
+    steps:
+      - name: Site et API répondent
+        run: |
+          ok=0
+          for i in 1 2 3 4 5 6; do   # un site endormi met jusqu'à ~1 min à se réveiller
+            if curl -fsS --max-time 45 "$SITE/api/health" | grep -q '"ok":true'; then ok=1; break; fi
+            echo "essai $i sans réponse, nouvelle tentative dans 30 s"; sleep 30
+          done
+          [ "$ok" = 1 ] || { echo "::error::UniConnect ne répond pas ($SITE/api/health)"; exit 1; }
+          curl -fsS --max-time 30 -o /dev/null "$SITE/" && echo "page d'accueil : ok"
