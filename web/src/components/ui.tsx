@@ -159,7 +159,7 @@ export function Badge({ kind, children, dot }: { kind?: 'success' | 'warning' | 
 }
 
 export function Avatar({ first, last, size, fileId }: { first?: string; last?: string; size?: 'sm' | 'lg'; fileId?: number | null }) {
-  return <span className={`avatar ${size ?? ''}`} aria-hidden>{fileId ? <img src={`/api/files/${fileId}/preview`} alt="" /> : `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase()}</span>;
+  return <span className={`avatar ${size ?? ''}`} aria-hidden>{/* les initiales restent visibles derrière la photo tant qu'elle n'est pas arrivée */}<span style={{ gridArea: '1 / 1' }}>{`${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase()}</span>{fileId ? <img src={`/api/files/${fileId}/preview`} alt="" loading="lazy" decoding="async" /> : null}</span>;
 }
 
 export function Progress({ value, kind, label = 'Progression' }: { value: number; kind?: 'success' | 'warning'; label?: string }) {

@@ -1,3 +1,4 @@
+import { shrinkImage } from './shrinkImage';
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -39,7 +40,7 @@ export const api = {
   upload: async (file: File, scope: string): Promise<{ id: number; name: string; size: number; mime: string }> => {
     const fd = new FormData();
     fd.append('scope', scope);
-    fd.append('file', file);
+    fd.append('file', scope === 'avatar' ? await shrinkImage(file) : file);   // photo de profil : réduite avant l'envoi
     return request('POST', '/files', fd);
   },
 };

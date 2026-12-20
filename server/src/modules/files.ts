@@ -46,7 +46,8 @@ async function send(req: any, res: any, disposition: 'inline' | 'attachment') {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  // une photo de profil ne change jamais de contenu (une nouvelle photo = un nouveau fichier) : le navigateur la garde un jour
+  res.setHeader('Cache-Control', f.scope === 'avatar' ? 'private, max-age=86400, immutable' : 'private, max-age=300');
   // Lecture partielle : les navigateurs (Safari surtout) la réclament pour lire et avancer dans un son
   res.setHeader('Accept-Ranges', 'bytes');
   const size = fs.statSync(full).size;
