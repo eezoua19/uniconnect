@@ -6,6 +6,7 @@ import { all, get, run, now } from '../db.ts';
 import { requirePerm, can } from '../lib/auth.ts';
 import { parse, notFound, forbidden, badRequest, text, id, HttpError } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
+import { rankTeams, teamKey, type TeamScore } from '../lib/teams.ts';
 import { KINDS, type Kind, drawItems, ensureStarterContent, parseRow, shuffleQcm, subjectsFor, validatePayload } from '../lib/gameItems.ts';
 
 export const router = Router();
@@ -110,9 +111,17 @@ export function stats(userId: number) {
 router.get('/me', (req, res) => res.json(stats(req.user!.id)));
 
 // ── Classement : parties à plusieurs seulement (scores calculés par le serveur) ──
+const TEAM_COUNTED = 5;   // classement par promo ou filière : les cinq meilleurs totaux de l'équipe s'additionnent
 router.get('/leaderboard', (req, res) => {
-  const { period } = parse(z.object({ period: z.enum(['week', 'all']).default('week') }), req.query);
+  const { period, by } = parse(z.object({ period: z.enum(['week', 'all']).default('week'), by: z.enum(['player', 'promo', 'program']).default('player') }), req.query);
   const since = period === 'week' ? new Date(Date.now() - 7 * 86_400_000).toISOString() : '0';
+  if (by !== 'player') {
+    const scores = all<TeamScore>(
+      `SELECT u.id AS user_id, SUM(g.score) AS points, u.program_id, p.code AS program_code, p.name AS program_name, u.level_id, l.code AS level_code
+       FROM game_scores g JOIN users u ON u.id = g.user_id JOIN programs p ON p.id = u.program_id JOIN levels l ON l.id = u.level_id
+       WHERE g.multiplayer = 1 AND g.played_at >= ? AND u.status = 'active' GROUP BY u.id`, since);
+    return void res.json(rankTeams(scores, by, TEAM_COUNTED).slice(0, 20).map((t) => ({ ...t, mine: t.key === teamKey(by, req.user!) })));
+  }
   const rows = all<any>(
     `SELECT u.id, u.first_name, u.last_name, SUM(g.score) AS points, COUNT(*) AS games, SUM(CASE WHEN g.rank = 1 AND g.players >= 2 THEN 1 ELSE 0 END) AS wins
      FROM game_scores g JOIN users u ON u.id = g.user_id WHERE g.multiplayer = 1 AND g.played_at >= ? AND u.status = 'active'

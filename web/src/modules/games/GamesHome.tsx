@@ -7,19 +7,24 @@ import { Badge, ErrorBox, ListSkeleton, PageHead, Tabs } from '../../components/
 import { I } from '../../components/icons';
 import { SOLO, soloInfo } from './catalog';
 import { Author } from './Author';
+import { TeamBoard, type Team } from './TeamBoard';
+import { TournamentCard, type TournamentSummary } from './Tournaments';
 
 interface Stats {
   games: number; xp: number; streak: number; wins: number;
   badges: { code: string; label: string; hint: string; earned: boolean }[];
   recent: { game: string; subject: string | null; score: number; max_score: number; multiplayer: number; rank: number | null; players: number | null; played_at: string }[];
 }
-const gameName = (g: string) => soloInfo(g)?.title ?? (g === 'duel' ? 'Duel à deux' : g === 'salon' ? 'Salon de quiz' : g);
+const gameName = (g: string) => soloInfo(g)?.title ?? (g === 'duel' ? 'Duel à deux' : g === 'salon' ? 'Salon de quiz' : g === 'tournoi' ? 'Tournoi' : g);
 
 export function GamesHome() {
   const { can } = useAuth();
   const stats = useQuery({ queryKey: ['games', 'me'], queryFn: () => api.get<Stats>('/games/me') });
   const [period, setPeriod] = useState<'week' | 'all'>('week');
-  const board = useQuery({ queryKey: ['games', 'leaderboard', period], queryFn: () => api.get<any[]>(`/games/leaderboard?period=${period}`) });
+  const [by, setBy] = useState<'player' | 'promo' | 'program'>('player');
+  const board = useQuery({ queryKey: ['games', 'leaderboard', period, by], queryFn: () => api.get<any[]>(`/games/leaderboard?period=${period}&by=${by}`) });
+  const tournaments = useQuery({ queryKey: ['tournaments'], queryFn: () => api.get<TournamentSummary[]>('/tournaments') });
+  const live = tournaments.data?.filter((t) => t.status !== 'ended').slice(0, 2) ?? [];
   return (
     <div className="stack" style={{ ['--gap' as any]: '24px' }}>
       <PageHead eyebrow="UniJeux" title="Jeux" subtitle="Révisez en vous amusant : seul pour progresser, à plusieurs pour vous mesurer." />
@@ -32,6 +37,12 @@ export function GamesHome() {
           <div className="card"><div className="eyebrow">Victoires à plusieurs</div><div className="stat">{stats.data!.wins}</div></div>
         </section>
       )}
+
+      <section className="stack" style={{ ['--gap' as any]: '12px' }} aria-labelledby="tournaments-title">
+        <div className="row spread wrap"><h2 id="tournaments-title" className="h3">Tournois entre filières</h2><Link to="/jeux/tournois">Tous les tournois</Link></div>
+        {live.length > 0 ? <div className="grid cols-2">{live.map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+          : <p className="muted small">{tournaments.isLoading ? 'Chargement…' : 'Aucun tournoi en cours pour l’instant.'}</p>}
+      </section>
 
       <section className="stack" style={{ ['--gap' as any]: '12px' }} aria-labelledby="live-title">
         <h2 id="live-title" className="h3">À plusieurs</h2>
@@ -59,10 +70,12 @@ export function GamesHome() {
         </section>
         <section className="card" aria-labelledby="board-title"><div className="card-head"><h4 id="board-title">Classement des parties à plusieurs</h4></div>
           <Tabs value={period} onChange={setPeriod} items={[{ id: 'week', label: '7 jours' }, { id: 'all', label: 'Depuis le début' }]} />
+          <Tabs value={by} onChange={setBy} items={[{ id: 'player', label: 'Joueurs' }, { id: 'promo', label: 'Promos' }, { id: 'program', label: 'Filières' }]} />
           {board.isLoading ? <ListSkeleton rows={3} /> : board.error ? <ErrorBox error={board.error} retry={() => board.refetch()} /> : board.data!.length === 0
             ? <p className="muted small">Personne n’a encore joué à plusieurs. Lancez un duel ou un salon !</p>
+            : by !== 'player' ? <TeamBoard teams={(board.data as Team[]).slice(0, 10)} />
             : <ol className="live-board">{board.data!.slice(0, 10).map((r) => <li key={r.id} className={r.me ? 'is-me' : ''}><span className="live-rank">{r.rank}</span><span className="grow">{r.name}</span><span className="faint small">{r.wins} victoire{r.wins > 1 ? 's' : ''}</span><strong>{r.points}</strong></li>)}</ol>}
-          <p className="small faint">Seules les parties à plusieurs comptent : leurs points sont calculés par le serveur, pas par l’appareil.</p>
+          <p className="small faint">Seules les parties à plusieurs comptent : leurs points sont calculés par le serveur, pas par l’appareil.{by !== 'player' && ' Une équipe additionne ses cinq meilleurs joueurs.'}</p>
         </section>
       </div>
 

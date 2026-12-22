@@ -721,4 +721,14 @@ html[data-motion='reduce'] .streak-flame.is-lit { animation: none; }
 .badge-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .badge-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.team-line { display: grid; gap: 4px; min-width: 0; }
+.team-bar { height: 6px; border-radius: 3px; background: var(--mineral-100); overflow: hidden; }
+.team-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent-600); }
+.tournament-mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; }
+.tournament-mine dt { font-size: 0.82rem; color: var(--text-muted); }
+.tournament-mine dd { margin: 0; font: 700 1.4rem var(--font-display); }
+.tournament-winner { font: 700 1.3rem var(--font-display); margin: 0; }
+.tournament-programs { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 14px; margin: 0; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.tournament-programs legend { font-weight: 650; padding: 0 6px; }
+.game-q:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .game-tile, .game-choice { transition: none; } .game-tile:hover { transform: none; } }

@@ -469,6 +469,19 @@
 | GET | `/api/games/mine` | perm: `games.author` |  |
 | DELETE | `/api/games/items/:id` | perm: `games.author` |  |
 
+## tournaments
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/tournaments` | perm: `games.play` |  |
+| POST | `/api/tournaments` | perm: `games.author` |  |
+| GET | `/api/tournaments/programs` | perm: `games.author` |  |
+| GET | `/api/tournaments/:id` | perm: `games.play` |  |
+| DELETE | `/api/tournaments/:id` | perm: `games.author` |  |
+| POST | `/api/tournaments/:id/play` | perm: `games.play` |  |
+| POST | `/api/tournaments/:id/answer` | perm: `games.play` |  |
+| POST | `/api/tournaments/:id/next` | perm: `games.play` |  |
+
 ## market
 
 | Méthode | Chemin | Accès | Remarques |
@@ -522,4 +535,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**335 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**343 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

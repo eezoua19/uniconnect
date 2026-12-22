@@ -36,7 +36,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     { to: '/presence', label: 'Présences', icon: 'qr', perm: 'attendance.check_in' },
     { to: '/presence/enseignant', label: 'Présences (séances)', icon: 'qr', perm: 'attendance.manage' },
     { to: '/groupes', label: 'Groupes de travail', icon: 'users', perm: 'groups.use' },
-    { to: '/jeux', label: 'Jeux', icon: 'sparkle', perm: 'games.play' },
+    { to: '/jeux', label: 'Jeux', icon: 'gamepad', perm: 'games.play' },
   ] },
   { title: 'Communauté', items: [
     { to: '/communaute/fil', label: 'Fil du campus', icon: 'list', perm: 'social.use' },

@@ -68,6 +68,7 @@ export const I = {
   logout: mk(<><path d="M9 4H5a2 2 0 00-2 2v12a2 2 0 002 2h4M16 8l4 4-4 4M20 12H9" /></>),
   menu: mk(<path d="M4 6h16M4 12h16M4 18h16" />),
   captions: mk(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 11h3M7 15h5M14 11h3M16 15h1" /></>),
+  gamepad: mk(<path d="M7 6h10a5 5 0 0 1 4.9 4.2l1 6.1a2.6 2.6 0 0 1-4.6 2.1L16 15.5H8l-2.3 2.9a2.6 2.6 0 0 1-4.6-2.1l1-6.1A5 5 0 0 1 7 6zM7 9v4M5 11h4M15 12h.01M18 10h.01" />),
   flame: mk(<path d="M12 22c4 0 7-2.8 7-7 0-3-1.7-5-3-6.5-.3 1.6-1.2 2.6-2.2 3C14 8 12.8 4.8 10 2c0 4-5 6-5 13 0 4.2 3 7 7 7z" />),
   volume: mk(<><path d="M11 5L6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></>),
   bellOff: mk(<><path d="M6 8a6 6 0 019.3-5M18 8c0 7 3 8 3 8H6" /><path d="M10 20a2 2 0 004 0M3 3l18 18" /></>),
