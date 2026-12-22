@@ -8,7 +8,7 @@ import { drawItems, ensureStarterContent, shuffleQcm } from './gameItems.ts';
  * Le serveur est seul juge : il garde les bonnes réponses, mesure le temps et calcule les scores. Les appareils n'envoient qu'un numéro de choix.
  * Une bonne réponse rapporte de 500 à 1000 points selon la vitesse ; une mauvaise ou l'absence de réponse, 0.
  */
-export const LIMITS = { duel: 2, salon: 10 };
+export const LIMITS = { duel: 2, salon: 10 };   // salon : 10 par défaut ; l'organisateur peut choisir un autre plafond, ou aucun (illimité)
 export const MIN_QUESTIONS = 3;
 export const TIMINGS = { minSeconds: 8, revealMs: 3500, graceMs: 400, dropMs: 15_000, idleMs: 30 * 60_000, doneKeepMs: 10 * 60_000 };
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans 0, O, 1, I
@@ -18,7 +18,7 @@ type Phase = 'lobby' | 'question' | 'reveal' | 'done';
 interface Player { id: number; name: string; score: number; choice: number | null; answeredAt: number | null; gained: number; connected: boolean; drop?: NodeJS.Timeout }
 interface Q { q: string; choices: string[]; answer: number; explanation: string | null }
 interface Room {
-  code: string; mode: Mode; hostId: number; subject: string | null; seconds: number; questions: Q[];
+  code: string; mode: Mode; max: number; hostId: number; subject: string | null; seconds: number; questions: Q[];
   players: Map<number, Player>; phase: Phase; index: number; deadline: number; timer?: NodeJS.Timeout; startedAt: number; forfeit?: number;
   ranking?: { id: number; name: string; score: number; rank: number }[];
 }
@@ -27,14 +27,14 @@ const inRoom = new Map<number, string>();
 let server: Server | undefined;
 
 export const resetGameRooms = () => { for (const r of rooms.values()) clearTimeout(r.timer); for (const r of rooms.values()) for (const p of r.players.values()) clearTimeout(p.drop); rooms.clear(); inRoom.clear(); };
-const cap = (r: Room) => LIMITS[r.mode];
+const cap = (r: Room) => (r.mode === 'duel' ? LIMITS.duel : r.max);
 const tell = (users: Iterable<number>, event: string, payload: unknown) => { for (const u of users) server?.to(`user:${u}`).emit(event, payload); };
 const live = (r: Room) => [...r.players.values()].filter((p) => p.connected);
 
 function view(r: Room) {
   const q = r.questions[r.index - 1];
   const base: any = {
-    code: r.code, mode: r.mode, hostId: r.hostId, subject: r.subject, total: r.questions.length, seconds: r.seconds, phase: r.phase, index: r.index, capacity: cap(r), serverNow: Date.now(),
+    code: r.code, mode: r.mode, hostId: r.hostId, subject: r.subject, total: r.questions.length, seconds: r.seconds, phase: r.phase, index: r.index, capacity: Number.isFinite(cap(r)) ? cap(r) : null, serverNow: Date.now(),
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, score: p.score, answered: p.choice !== null, connected: p.connected })),
   };
   if (r.phase === 'question' && q) { base.question = { q: q.q, choices: q.choices }; base.deadline = r.deadline; }
@@ -168,6 +168,10 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     const mode: Mode = p.mode === 'duel' ? 'duel' : 'salon';
     const subject = typeof p.subject === 'string' && p.subject.trim() ? p.subject.trim().slice(0, 60) : null;
     const count = Math.max(MIN_QUESTIONS, Math.min(20, Math.floor(Number(p.count)) || 10));
+    // Plafond du salon : un nombre (2 au moins), ou "illimite" / null pour ne pas en mettre
+    let max = LIMITS.salon;
+    if (mode === 'salon' && (p.max === 'illimite' || p.max === null)) max = Infinity;
+    else if (mode === 'salon' && p.max !== undefined) { max = Math.floor(Number(p.max)); if (!Number.isFinite(max) || max < 2 || max > 100_000) return fail('Nombre de joueurs invalide'); }
     const seconds = Math.max(TIMINGS.minSeconds, Math.min(60, Math.floor(Number(p.seconds)) || 20));
     const existing = inRoom.get(me.id) && rooms.get(inRoom.get(me.id)!);
     if (existing) { if (existing.phase === 'lobby' || existing.phase === 'done') leave(existing, me.id); else return fail('Vous êtes déjà dans une partie en cours'); }
@@ -178,7 +182,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     const questions: Q[] = items.map((it) => it.kind === 'qcm'
       ? { ...shuffleQcm(it.payload), explanation: it.explanation }
       : { q: it.payload.q, choices: ['Vrai', 'Faux'], answer: it.payload.answer ? 0 : 1, explanation: it.explanation });
-    const r: Room = { code: newCode(), mode, hostId: me.id, subject, seconds, questions, players: new Map(), phase: 'lobby', index: 0, deadline: 0, startedAt: 0 };
+    const r: Room = { code: newCode(), mode, max, hostId: me.id, subject, seconds, questions, players: new Map(), phase: 'lobby', index: 0, deadline: 0, startedAt: 0 };
     r.players.set(me.id, { id: me.id, name: me.name, score: 0, choice: null, answeredAt: null, gained: 0, connected: true });
     rooms.set(r.code, r); inRoom.set(me.id, r.code); armIdle(r, TIMINGS.idleMs);
     return { ok: true, state: view(r) };

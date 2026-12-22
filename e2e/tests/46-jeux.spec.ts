@@ -154,3 +154,18 @@ test('enseignant : ajoute une question, l’étudiant la voit dans les jeux, pui
   expect(T.errors).toEqual([]);
   await T.ctx.close(); await S.ctx.close();
 });
+
+test('salon de quiz : l’organisateur peut choisir un nombre de joueurs illimité', async ({ browser }) => {
+  const { ctx, page: a, errors } = await as(browser, ACCOUNTS.student, { width: 1100, height: 800 });
+  await a.goto('/jeux/live/salon');
+  await expect(a.getByLabel('Nombre de joueurs maximum')).toHaveValue('10');
+  await a.getByLabel('Nombre de joueurs maximum').selectOption('illimite');
+  await a.getByLabel('Questions', { exact: true }).selectOption('5');
+  await a.getByRole('button', { name: 'Créer le salon' }).click();
+  await expect(a.getByText('En attente des joueurs')).toBeVisible({ timeout: 15_000 });
+  await expect(a.getByText(/1 joueur \(sans limite\)/)).toBeVisible();
+  await shot(a, 'salon-illimite');
+  await a.getByRole('button', { name: 'Quitter' }).click();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

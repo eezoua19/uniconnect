@@ -142,13 +142,23 @@ describe('Duel et salon de quiz', () => {
 
   test('un salon plein refuse le joueur suivant (la limite réelle est de dix)', async () => {
     assert.equal(LIMITS.salon, 10); assert.equal(LIMITS.duel, 2);
-    LIMITS.salon = 2;
-    try {
-      const host = await connect(a), s2 = await connect(b), s3 = await connect(c);
-      const { state } = await call(host, 'game:create', { mode: 'salon', subject: 'Réseaux' });
-      assert.equal((await call(s2, 'game:join', { code: state.code })).ok, true);
-      assert.match((await call(s3, 'game:join', { code: state.code })).error, /complet/);
-    } finally { LIMITS.salon = 10; }
+    const host = await connect(a), s2 = await connect(b), s3 = await connect(c);
+    const { state } = await call(host, 'game:create', { mode: 'salon', subject: 'Réseaux', max: 2 });
+    assert.equal(state.capacity, 2);
+    assert.equal((await call(s2, 'game:join', { code: state.code })).ok, true);
+    assert.match((await call(s3, 'game:join', { code: state.code })).error, /complet/);
+  });
+
+  test('salon sans limite de joueurs : tout le monde peut entrer ; valeurs absurdes refusées ; le duel reste à deux', async () => {
+    const host = await connect(a), s2 = await connect(b), s3 = await connect(c);
+    const bad = await call(host, 'game:create', { mode: 'salon', subject: 'Réseaux', max: 1 });
+    assert.match(bad.error, /invalide/);
+    const { state } = await call(host, 'game:create', { mode: 'salon', subject: 'Réseaux', max: 'illimite' });
+    assert.equal(state.capacity, null);
+    assert.equal((await call(s2, 'game:join', { code: state.code })).ok, true);
+    assert.equal((await call(s3, 'game:join', { code: state.code })).ok, true);
+    const d = await call(await connect(await as(w, 'teacher')), 'game:create', { mode: 'duel', subject: 'Réseaux', max: 'illimite' });
+    assert.equal(d.state.capacity, 2);
   });
 
   test('matière sans assez de questions refusée ; on ne peut pas être dans deux parties à la fois', async () => {

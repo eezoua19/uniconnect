@@ -9,7 +9,7 @@ import { I } from '../../components/icons';
 
 interface LivePlayer { id: number; name: string; score: number; answered: boolean; connected: boolean }
 interface LiveState {
-  code: string; mode: 'duel' | 'salon'; hostId: number; subject: string | null; total: number; seconds: number; phase: 'lobby' | 'question' | 'reveal' | 'done'; index: number; capacity: number; serverNow: number;
+  code: string; mode: 'duel' | 'salon'; hostId: number; subject: string | null; total: number; seconds: number; phase: 'lobby' | 'question' | 'reveal' | 'done'; index: number; capacity: number | null; serverNow: number;
   players: LivePlayer[]; question?: { q: string; choices: string[] }; deadline?: number;
   reveal?: { answer: number; explanation: string | null; results: { id: number; choice: number | null; correct: boolean; gained: number }[] };
   ranking?: { id: number; name: string; score: number; rank: number }[]; forfeit?: number | null;
@@ -41,7 +41,7 @@ export function LivePage() {
   const [picked, setPicked] = useState<number | null>(null);
   const [skew, setSkew] = useState(0);              // écart entre l'horloge du serveur et celle de l'appareil
   const [now, setNow] = useState(Date.now());
-  const [subject, setSubject] = useState(''), [count, setCount] = useState(10), [seconds, setSeconds] = useState(20), [code, setCode] = useState('');
+  const [subject, setSubject] = useState(''), [count, setCount] = useState(10), [maxPlayers, setMaxPlayers] = useState('10'), [seconds, setSeconds] = useState(20), [code, setCode] = useState('');
   const myId = useAuth().me?.user.id;
   const subjects = useQuery({ queryKey: ['games', 'subjects', 'live'], queryFn: () => api.get<{ subject: string; n: number }[]>('/games/subjects?kinds=qcm,vf') });
 
@@ -76,7 +76,7 @@ export function LivePage() {
     if (!r.ok) toast(r.error ?? 'Action impossible', 'error'); else then?.(r);
     return r;
   };
-  const create = () => run('game:create', { mode: duel ? 'duel' : 'salon', subject: subject || null, count, seconds }, (r) => apply(r.state));
+  const create = () => run('game:create', { mode: duel ? 'duel' : 'salon', subject: subject || null, count, seconds, ...(duel ? {} : { max: maxPlayers === 'illimite' ? 'illimite' : Number(maxPlayers) }) }, (r) => apply(r.state));
   const join = () => run('game:join', { code: code.trim() }, (r) => apply(r.state));
   const answer = async (k: number) => {
     if (!st || picked !== null) return;
@@ -100,6 +100,7 @@ export function LivePage() {
               <div className="field"><label htmlFor="lv-count">Questions</label><select id="lv-count" className="input" value={count} onChange={(e) => setCount(Number(e.target.value))}>{[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
               <div className="field"><label htmlFor="lv-sec">Secondes par question</label><select id="lv-sec" className="input" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{[10, 15, 20, 30, 45].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
             </div>
+            {!duel && <div className="field"><label htmlFor="lv-max">Nombre de joueurs maximum</label><select id="lv-max" className="input" value={maxPlayers} onChange={(e) => setMaxPlayers(e.target.value)}>{['10', '25', '50', '100'].map((n) => <option key={n} value={n}>{n} joueurs</option>)}<option value="illimite">Illimité</option></select></div>}
             <Button variant="primary" loading={busy} onClick={() => void create()}>{duel ? 'Créer le duel' : 'Créer le salon'}</Button>
           </section>
           <section className="card game-card"><h2 className="game-q">Rejoindre avec un code</h2>
@@ -116,7 +117,10 @@ export function LivePage() {
 
   const isHost = myId === st.hostId;
   const left = st.deadline ? Math.max(0, Math.ceil((st.deadline - (now + skew)) / 1000)) : 0;
-  const board = [...st.players].sort((a, b) => b.score - a.score);
+  const sorted = [...st.players].sort((a, b) => b.score - a.score);
+  // Avec beaucoup de joueurs : les dix premiers, plus soi-même
+  const board = sorted.length > 12 ? [...sorted.slice(0, 10), ...(sorted.slice(10).filter((p) => p.id === myId))] : sorted;
+  const hidden = sorted.length - board.length;
 
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>{head}
@@ -125,7 +129,7 @@ export function LivePage() {
 
         {st.phase === 'lobby' && <>
           <h2 className="game-q">En attente des joueurs</h2>
-          <p className="muted small">{st.players.length} / {st.capacity} joueurs · {st.total} questions · {st.seconds} s par question. Partagez le code <strong>{st.code}</strong>.</p>
+          <p className="muted small">{st.players.length}{st.capacity ? ` / ${st.capacity}` : ""} joueur{st.players.length > 1 ? "s" : ""}{st.capacity ? "" : " (sans limite)"} · {st.total} questions · {st.seconds} s par question. Partagez le code <strong>{st.code}</strong>.</p>
           <ul className="live-players">{st.players.map((p) => <li key={p.id}><I.users size={16} /> {p.name}{p.id === st.hostId ? ' (organisateur)' : ''}</li>)}</ul>
           {isHost ? <Button variant="primary" loading={busy} disabled={st.players.length < 2} onClick={() => void run('game:start', { code: st.code })}>{st.players.length < 2 ? 'Il faut au moins deux joueurs' : 'Lancer la partie'}</Button>
             : <p role="status" className="muted">L’organisateur lancera la partie dans un instant…</p>}
@@ -149,6 +153,7 @@ export function LivePage() {
           <ol className="live-board" aria-label="Classement provisoire">
             {board.map((p) => { const gain = st.reveal?.results.find((r) => r.id === p.id)?.gained; return <li key={p.id} className={p.id === myId ? 'is-me' : ''}><span className="grow">{p.name}{!p.connected ? ' (déconnecté)' : ''}{st.phase === 'question' && p.answered ? ' ✓' : ''}</span>{gain ? <span className="faint">+{gain}</span> : null}<strong>{p.score}</strong></li>; })}
           </ol>
+          {hidden > 0 && <p className="small faint">… et {hidden} autre{hidden > 1 ? "s" : ""} joueur{hidden > 1 ? "s" : ""}.</p>}
         </>}
 
         {st.phase === 'done' && st.ranking && <>
