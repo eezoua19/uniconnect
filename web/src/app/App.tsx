@@ -27,6 +27,9 @@ const VerifyPage = L(() => import('../modules/id/StudentCard'), 'VerifyPage');
 const StudentAttendance = L(() => import('../modules/attendance/Attendance'), 'StudentAttendance');
 const TeacherAttendance = L(() => import('../modules/attendance/Attendance'), 'TeacherAttendance');
 const SessionControl = L(() => import('../modules/attendance/Attendance'), 'SessionControl');
+const GamesHome = L(() => import('../modules/games/GamesHome'), 'GamesHome');
+const SoloPage = L(() => import('../modules/games/SoloGames'), 'SoloPage');
+const LivePage = L(() => import('../modules/games/Live'), 'LivePage');
 const ProgressPage = L(() => import('../modules/progress/Progress'), 'ProgressPage');
 const EventsHome = L(() => import('../modules/events/Events'), 'EventsHome');
 const EventDetail = L(() => import('../modules/events/Events'), 'EventDetail');
@@ -89,7 +92,7 @@ const TITLES: Record<string, string> = {
   '': 'Tableau de bord', connexion: 'Connexion', inscription: 'Créer un compte', 'mot-de-passe-oublie': 'Mot de passe oublié', 'confirmer-email': 'Confirmer mon adresse', reinitialiser: 'Nouveau mot de passe', mfa: 'Double authentification',
   confidentialite: 'Politique de confidentialité', conditions: 'Conditions générales d’utilisation', cookies: 'Cookies et mesure d’audience',
   learn: 'Cours et devoirs', trouve: 'Objets trouvés', campus: 'Campus', chat: 'Messagerie', planning: 'Emploi du temps', groupes: 'Groupes', assistant: 'Assistant', carte: 'Carte du campus', 'carte-etudiant': 'Carte étudiante',
-  communaute: 'Communauté', marketplace: 'Marketplace', presence: 'Présences', progression: 'Ma progression', evenements: 'Événements', opportunites: 'Opportunités', support: 'Assistance', profil: 'Profil', 'hors-ligne': 'Mode hors connexion', admin: 'Administration', super: 'Super administration',
+  communaute: 'Communauté', marketplace: 'Marketplace', presence: 'Présences', progression: 'Ma progression', jeux: 'Jeux', solo: 'Solo', live: 'À plusieurs', evenements: 'Événements', opportunites: 'Opportunités', support: 'Assistance', profil: 'Profil', 'hors-ligne': 'Mode hors connexion', admin: 'Administration', super: 'Super administration',
 };
 function PageEffects() {
   const { pathname } = useLocation();
@@ -144,6 +147,9 @@ export function App() {
         <Route path="presence" element={<Guard perm="attendance.check_in"><StudentAttendance /></Guard>} />
         <Route path="presence/enseignant" element={<Guard perm="attendance.manage"><TeacherAttendance /></Guard>} />
         <Route path="presence/enseignant/:id" element={<Guard perm="attendance.manage"><SessionControl /></Guard>} />
+        <Route path="jeux" element={<Guard perm="games.play"><GamesHome /></Guard>} />
+        <Route path="jeux/solo/:game" element={<Guard perm="games.play"><SoloPage /></Guard>} />
+        <Route path="jeux/live/:mode" element={<Guard perm="games.play"><LivePage /></Guard>} />
         <Route path="progression" element={<Guard perm="progress.own"><ProgressPage /></Guard>} />
         <Route path="evenements" element={<Guard perm="events.read"><EventsHome /></Guard>} />
         <Route path="evenements/:id" element={<Guard perm="events.read"><EventDetail /></Guard>} />

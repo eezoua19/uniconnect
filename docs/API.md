@@ -450,6 +450,21 @@
 | POST | `/api/social/help/:id/close` | perm: `social.use` |  |
 | GET | `/api/social/feed` | perm: `social.use` |  |
 
+## games
+
+| Méthode | Chemin | Accès | Remarques |
+|---|---|---|---|
+| GET | `/api/games/subjects` | perm: `games.play` |  |
+| GET | `/api/games/items` | perm: `games.play` |  |
+| GET | `/api/games/cards` | perm: `games.play` |  |
+| POST | `/api/games/cards/:id` | perm: `games.play` |  |
+| POST | `/api/games/scores` | perm: `games.play` |  |
+| GET | `/api/games/me` | perm: `games.play` |  |
+| GET | `/api/games/leaderboard` | perm: `games.play` |  |
+| POST | `/api/games/items` | perm: `games.author` |  |
+| GET | `/api/games/mine` | perm: `games.author` |  |
+| DELETE | `/api/games/items/:id` | perm: `games.author` |  |
+
 ## market
 
 | Méthode | Chemin | Accès | Remarques |
@@ -503,4 +518,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**321 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**331 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

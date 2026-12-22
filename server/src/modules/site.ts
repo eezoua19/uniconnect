@@ -127,7 +127,7 @@ export function validateAccent(value: string) {
 
 // ─────────────────────────── Mesure d'audience sans donnée personnelle ───────────────────────────
 // Ne compte que des pages vues, par jour et par section. Le navigateur n'appelle cette route qu'après consentement.
-const SECTIONS = new Set(['', 'connexion', 'inscription', 'mot-de-passe-oublie', 'confidentialite', 'conditions', 'cookies', 'learn', 'trouve', 'campus', 'chat', 'planning', 'groupes', 'assistant', 'carte', 'carte-etudiant', 'presence', 'progression', 'evenements', 'opportunites', 'support', 'profil', 'hors-ligne', 'admin', 'super', 'communaute']);
+const SECTIONS = new Set(['', 'connexion', 'inscription', 'mot-de-passe-oublie', 'confidentialite', 'conditions', 'cookies', 'learn', 'trouve', 'campus', 'chat', 'planning', 'groupes', 'assistant', 'carte', 'carte-etudiant', 'presence', 'progression', 'evenements', 'opportunites', 'support', 'profil', 'hors-ligne', 'admin', 'super', 'communaute', 'jeux']);
 const SPA_ONLY = new Set(['confirmer-email', 'reinitialiser', 'mfa', 'verifier']);
 /** Vrai si la première section de l'adresse correspond à une page de l'application (sinon le serveur répond 404 avec la page « introuvable »). */
 export function isKnownPage(p: string) {

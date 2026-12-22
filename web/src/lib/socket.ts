@@ -45,7 +45,7 @@ function start(io: typeof import('socket.io-client').io, qc: QueryClient) {
     qc.invalidateQueries({ queryKey: ['messages'] });
     qc.invalidateQueries({ queryKey: ['notifications'] });
   });
-  for (const ev of ['message', 'read', 'typing', 'presence', 'message_deleted', 'delivered', 'reaction', 'message_updated', 'pins', 'gcall:ring', 'gcall:state', 'gcall:signal', 'gcall:left', 'gcall:kicked', 'status', 'status_view', 'call:incoming', 'call:accepted', 'call:signal', 'call:ended', 'call:taken']) socket.on(ev, (p) => emit(ev, p));
+  for (const ev of ['message', 'read', 'typing', 'presence', 'message_deleted', 'delivered', 'reaction', 'message_updated', 'pins', 'gcall:ring', 'gcall:state', 'gcall:signal', 'gcall:left', 'gcall:kicked', 'status', 'status_view', 'call:incoming', 'call:accepted', 'call:signal', 'call:ended', 'call:taken', 'game:state', 'game:closed']) socket.on(ev, (p) => emit(ev, p));
 }
 
 export function disconnectSocket() {

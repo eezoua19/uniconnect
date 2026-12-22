@@ -64,18 +64,20 @@ export const PERMISSIONS: { code: string; module: string; description: string; s
   { code: 'admissions.manage', module: 'Admissions', description: 'Traiter les pré-inscriptions des futurs étudiants', sensitive: true },
   { code: 'market.use', module: 'Marketplace', description: 'Consulter les annonces et proposer des articles ou services' },
   { code: 'market.manage', module: 'Marketplace', description: 'Activer les comptes vendeurs et retirer des annonces', sensitive: true },
+  { code: 'games.play', module: 'UniJeux', description: 'Jouer seul ou avec des camarades aux jeux éducatifs' },
+  { code: 'games.author', module: 'UniJeux', description: 'Créer et retirer des contenus de jeux (questions, termes, énigmes)' },
   { code: 'clubs.moderate', module: 'UniCommunauté', description: 'Modérer les clubs et les annonces d’entraide' },
 ];
 
-const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create', 'social.use', 'market.use'];
+const COMMON = ['campus.read', 'chat.use', 'planning.read', 'groups.use', 'assist.use', 'map.read', 'events.read', 'events.register', 'opportunities.read', 'lost.declare', 'support.create', 'social.use', 'market.use', 'games.play'];
 
 export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   student: [...COMMON, 'learn.read', 'learn.submit', 'id.own', 'attendance.check_in', 'progress.own', 'opportunities.submit'],
-  teacher: [...COMMON, 'learn.read', 'learn.publish', 'learn.grade', 'attendance.manage', 'opportunities.submit', 'events.organize'],
+  teacher: [...COMMON, 'learn.read', 'learn.publish', 'learn.grade', 'attendance.manage', 'opportunities.submit', 'events.organize', 'games.author'],
   // Emplois du temps : secrétariats de département (limités à leur département). Annonces officielles : service communication.
   secretary: [...COMMON, 'planning.manage'],
   communication: [...COMMON, 'campus.publish', 'campus.official', 'events.organize', 'stats.read'],
-  officer: [...COMMON, 'learn.read', 'campus.publish', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish', 'admissions.manage'],
-  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'admissions.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate', 'market.manage'],
+  officer: [...COMMON, 'learn.read', 'campus.publish', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish', 'admissions.manage', 'games.author'],
+  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'admissions.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate', 'market.manage', 'games.author'],
   superadmin: PERMISSIONS.map((p) => p.code),
 };

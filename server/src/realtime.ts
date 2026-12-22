@@ -6,6 +6,7 @@ import { setRealtimeEmitter } from './lib/notify.ts';
 import { all, get } from './db.ts';
 import { registerCallHandlers } from './lib/calls.ts';
 import { registerGroupCallHandlers } from './lib/groupCalls.ts';
+import { registerGameHandlers } from './lib/gameRooms.ts';
 
 const online = new Map<number, number>();
 let io: Server | undefined;
@@ -63,7 +64,7 @@ export function initRealtime(server: HttpServer) {
     const token = parseCookie(socket.handshake.headers.cookie)[SESSION_COOKIE];
     const user = resolveSession(token);
     if (!user || (user.mfaRequired && !user.mfaVerified)) return next(new Error('unauthenticated'));
-    socket.data.user = { id: user.id, sessionId: user.sessionId, name: `${user.first_name} ${user.last_name}`.trim(), canChat: can(user, 'chat.use') };
+    socket.data.user = { id: user.id, sessionId: user.sessionId, name: `${user.first_name} ${user.last_name}`.trim(), canChat: can(user, 'chat.use'), canGames: can(user, 'games.play') };
     next();
   });
 
@@ -90,6 +91,7 @@ export function initRealtime(server: HttpServer) {
 
     registerCallHandlers(io!, socket, isOnline);
     registerGroupCallHandlers(io!, socket);
+    registerGameHandlers(io!, socket);
 
     // Re-vérifie périodiquement que la session n'a pas été révoquée
     const check = setInterval(() => {
