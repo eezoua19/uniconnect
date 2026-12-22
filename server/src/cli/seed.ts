@@ -40,7 +40,7 @@ console.log('Nettoyage des données de démonstration…');
 tx(() => {
   // 1) Contenu qui référence les utilisateurs ou l'organisation : supprimé en premier
   // workgroups.course_id référence courses sans CASCADE : supprimé avant courses
-  const contentTables = ['tournaments', 'help_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
+  const contentTables = ['tournaments', 'help_posts', 'club_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
     'attendance_records', 'attendance_sessions', 'official_results', 'goals', 'submissions', 'assignments', 'course_resources', 'courses',
     'message_reactions', 'status_views', 'statuses', 'messages', 'conversation_members', 'conversations', 'user_blocks', 'ticket_events', 'ticket_messages', 'tickets', 'service_staff',
     'event_registrations', 'events', 'opportunity_alerts', 'opportunities', 'lost_item_events', 'lost_items', 'reports',
@@ -407,9 +407,12 @@ const club = (name: string, category: string, description: string, contact: stri
   for (const m of members) run("INSERT INTO club_members(club_id, user_id, role) VALUES (?,?, 'member')", c, m);
   return c;
 };
-club('Club Tech CERAP', 'tech', 'Exemple de club : ateliers de code, préparation des hackathons et entraide sur les projets tuteurés. Ouvert à toutes les filières.', 'Exemple : jeudi 17 h', alice, [students[1], students[2], students[3], yannick]);
+const clubTech = club('Club Tech CERAP', 'tech', 'Exemple de club : ateliers de code, préparation des hackathons et entraide sur les projets tuteurés. Ouvert à toutes les filières.', 'Exemple : jeudi 17 h', alice, [students[1], students[2], students[3], yannick]);
 club('Club Entrepreneuriat', 'entrepreneuriat', 'Exemple de club : rencontres avec des entrepreneurs, montage de projets et préparation aux Journées des PME.', 'Exemple : un samedi sur deux', students[3], [alice, students[7]]);
 club('Club Sport et Bien-être', 'sport', 'Exemple de club : football, basket et course à pied entre étudiants, tous niveaux.', 'Exemple : mercredi 16 h', students[2], [students[4], students[5]]);
+const clubPost = (c: number, author: number, daysAgo: number, body: string) => run('INSERT INTO club_posts(club_id, user_id, body, created_at) VALUES (?,?,?,?)', c, author, body, new Date(Date.now() - daysAgo * 86400_000).toISOString());
+clubPost(clubTech, yannick, 3, 'Exemple : quelqu’un a déjà configuré un serveur Asterisk ? Je prépare une petite démonstration pour jeudi.');
+clubPost(clubTech, alice, 1, 'Exemple : prochain atelier jeudi à 17 h, on construit une page web de A à Z.\nVenez avec votre ordinateur, débutants bienvenus !');
 const help = (u: number, kind: string, topic: string, details: string) => run('INSERT INTO help_posts(user_id, kind, topic, details) VALUES (?,?,?,?)', u, kind, topic, details);
 help(students[1], 'need', 'Graphes : algorithme de Dijkstra', 'Exemple : je bloque sur la preuve et l’implémentation, une heure à la bibliothèque ?');
 help(students[7], 'offer', 'Algorithmique et C', 'Exemple : je peux aider les L1 et L2 le mardi après les cours.');

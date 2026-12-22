@@ -334,6 +334,21 @@ html[data-motion="reduce"] .call-avatar.pulse { animation: none; }
 .feed-summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 :root[data-theme='dark'] .feed-type { color: color-mix(in srgb, var(--tone) 45%, #fff); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .feed-type { color: color-mix(in srgb, var(--tone) 45%, #fff); } }
+/* Fil d'un club : rédaction, publications et photos */
+.club-compose .textarea { min-height: 84px; }
+.club-picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.club-picks li { position: relative; }
+.club-picks img { display: block; width: 88px; height: 88px; object-fit: cover; border-radius: 12px; }
+.club-picks button { position: absolute; top: 0; right: 0; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 0 12px; background: rgba(2, 15, 36, .78); color: #fff; cursor: pointer; }
+.club-posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.club-post-body { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.club-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; border-radius: 14px; overflow: hidden; }
+.club-photos button { padding: 0; border: 0; background: var(--mineral-100); cursor: zoom-in; aspect-ratio: 4 / 3; }
+.club-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.club-photos[data-n='1'] { grid-template-columns: 1fr; }
+.club-photos[data-n='1'] button { aspect-ratio: 16 / 10; }
+.club-photos[data-n='3'] button:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+.club-photos button:focus-visible { outline: 3px solid var(--accent-500); outline-offset: -3px; }
 /* Carte du campus : Google Maps intégré */
 .gmap { display: block; width: 100%; height: clamp(360px, 62vh, 640px); border: 0; background: var(--paper-50); }
 

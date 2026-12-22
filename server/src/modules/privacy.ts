@@ -8,6 +8,7 @@ import { audit } from '../lib/audit.ts';
 import { hashPassword, verifyPassword, randomToken } from '../lib/security.ts';
 import { config } from '../config.ts';
 import { removeStatuses } from './status.ts';
+import { removeClubPosts } from './social.ts';
 import { keepGroupsManaged } from './chat.ts';
 
 /**
@@ -40,6 +41,7 @@ const OWNED: [string, string, string][] = [
   ['messages_envoyes', 'messages', 'sender_id'],
   ['historique_connexions', 'login_history', 'user_id'],
   ['clubs', 'club_members', 'user_id'],
+  ['publications_clubs', 'club_posts', 'user_id'],
   ['entraide', 'help_posts', 'user_id'],
   ['statuts', 'statuses', 'user_id'],
   ['annonces_marketplace', 'market_listings', 'seller_id'],
@@ -97,6 +99,8 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
            WHERE c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM club_members l WHERE l.club_id = c.id AND l.role = 'lead'))`);
     // Statuts (et leurs photos), vues et réactions : supprimés
     removeStatuses(all<{ id: number }>('SELECT id FROM statuses WHERE user_id = ?', u.id).map((r) => r.id));
+    // Publications dans les clubs (et leurs photos) : supprimées
+    removeClubPosts(all<{ id: number }>('SELECT id FROM club_posts WHERE user_id = ?', u.id).map((r) => r.id));
     // Marketplace : annonces retirées ; les paiements restent pour la comptabilité, sans le numéro de téléphone
     run("UPDATE market_listings SET status = 'archived' WHERE seller_id = ?", u.id);
     run("UPDATE market_payments SET phone = '' WHERE user_id = ?", u.id);

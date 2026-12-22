@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS, apiLogin, db, trackErrors } from './helpers';
 
@@ -26,6 +27,28 @@ test.describe('Communauté', () => {
     await expect(page.getByRole('button', { name: 'Quitter le club' })).toBeVisible();
     await page.getByRole('button', { name: 'Quitter le club' }).click();
     await expect(page.getByRole('button', { name: 'Rejoindre' })).toBeVisible();
+  });
+
+  test('fil d’un club : publier un texte et deux photos, agrandir une photo, puis supprimer', async ({ page }) => {
+    const errors = trackErrors(page);
+    await apiLogin(page, ACCOUNTS.student);
+    await page.goto('/communaute/clubs');
+    await page.getByRole('link', { name: /Club Tech CERAP/ }).click();
+    await page.getByLabel('Publier dans le club').fill('Photos de l’atelier (e2e)');
+    const icon = path.resolve(__dirname, '../../web/public/icons/icon-192.png');
+    await page.locator('.club-compose input[type="file"]').setInputFiles([icon, icon]);
+    await expect(page.locator('.club-picks img')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Publier', exact: true }).click();
+    const post = page.locator('.club-posts article').filter({ hasText: 'Photos de l’atelier (e2e)' });
+    await expect(post.locator('.club-photos img')).toHaveCount(2);
+    await expect.poll(() => post.locator('.club-photos img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await post.getByRole('button', { name: /Agrandir la photo 1/ }).click();
+    await expect(page.locator('.person-photo-full')).toBeVisible();
+    await page.keyboard.press('Escape');
+    page.once('dialog', (d) => d.accept());
+    await post.getByRole('button', { name: /Supprimer la publication/ }).click();
+    await expect(post).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 
   test('entraide : publier une demande d’aide, la voir dans la liste, la fermer', async ({ page }) => {
