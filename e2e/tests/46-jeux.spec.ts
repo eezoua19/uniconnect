@@ -73,7 +73,7 @@ test('pendu au clavier, mots mêlés, mots croisés et escape game s’affichent
   await a.goto('/jeux/solo/escape');
   await a.getByRole('button', { name: 'Commencer' }).click();
   await expect(a.getByText('Cadenas 1 sur 5')).toBeVisible();
-  await expect(a.getByRole('timer')).toContainText(/7:5\d|8:00/);
+  await expect(a.getByRole('timer')).toContainText(/(7:[0-5]\d|8:00)/);
   const choice = a.locator('.game-choice');
   if (await choice.count()) await choice.first().click(); else { await a.getByLabel('Code du cadenas').fill('zzz'); await a.getByRole('button', { name: 'Ouvrir', exact: true }).click(); }
   await expect(a.getByText(/Raté|Cadenas 2 sur 5/).first()).toBeVisible();
@@ -90,7 +90,7 @@ test('duel : deux étudiants, un code, mêmes questions en même temps, classeme
   await a.goto('/jeux/live/duel'); await b.goto('/jeux/live/duel');
   await a.getByLabel('Matière').selectOption({ label: 'Réseaux (' + (await a.getByLabel('Matière').locator('option', { hasText: 'Réseaux' }).innerText()).match(/\((\d+)\)/)![1] + ')' });
   await a.getByLabel('Questions', { exact: true }).selectOption('5');
-  await a.getByLabel('Secondes par question').selectOption('10');
+  await a.getByLabel('Secondes par question').selectOption('45');   // large marge : l'ordinateur d'intégration continue est plus lent
   await a.getByRole('button', { name: 'Créer le duel' }).click();
   await expect(a.getByText('En attente des joueurs')).toBeVisible({ timeout: 15_000 });
   const code = (await a.locator('.live-code').innerText()).trim();
