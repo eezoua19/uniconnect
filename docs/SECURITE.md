@@ -35,6 +35,7 @@ Ce document distingue ce qui est **implémenté et vérifié par un test**, ce q
 ## 2. Protection des données personnelles
 
 - **Profil public (UniCommunauté)** : la personne choisit qui voit son profil (tout le campus, sa filière, personne) ; l'annuaire n'expose ni e-mail, ni téléphone, ni matricule ; un blocage dans la messagerie masque aussi le profil dans les deux sens ; liens limités à `http(s)` (`social.test`).
+- **Fil des clubs** : seuls les membres publient (10 publications par heure au plus), tout utilisateur connecté qui a accès à la communauté peut lire ; une photo suit les droits de sa publication (blocage, club fermé, auteur suspendu) et est effacée du stockage avec elle ; signalement transmis à la modération (`social.test`).
 - **Minimisation** : seules les données utiles sont collectées (identité, matricule, filière, niveau, groupe). Le téléphone n'est visible que de l'administration habilitée (`users.read`), jamais des autres utilisateurs. La recherche de personnes ne renvoie ni e-mail, ni téléphone, ni matricule.
 - **Cloisonnement** : un étudiant ne voit que les contenus de sa promotion ; les contenus ciblés ne sont ni visibles ni notifiés hors cible.
 - **Transparence** : l'utilisateur consulte ses appareils connectés, son historique de connexion et choisit ses notifications (les alertes de sécurité sont non désactivables).

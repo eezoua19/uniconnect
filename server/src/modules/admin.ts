@@ -177,7 +177,9 @@ router.post('/users/:id/reset-password', requirePerm('users.manage'), requireRec
 // ── Modération ──
 router.get('/moderation', requirePerm('moderation.handle'), (req, res) => {
   res.json(all(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS reporter_name FROM reports r JOIN users u ON u.id = r.reporter_id
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS reporter_name,
+       CASE WHEN r.entity = 'club_post' THEN (SELECT p.club_id FROM club_posts p WHERE p.id = r.entity_id) END AS club_id
+     FROM reports r JOIN users u ON u.id = r.reporter_id
      WHERE r.status = 'open' ORDER BY r.created_at DESC LIMIT 100`,
   ));
 });

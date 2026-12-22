@@ -13,7 +13,7 @@ export const router = Router();
 // Photos de profil : visibles de tout utilisateur connecté, mais seulement une fois rattachées à un profil (scope_id défini)
 registerFileScope('avatar', () => true);
 
-const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event', 'status', 'market']);
+const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event', 'status', 'market', 'club']);
 
 // Téléversement en deux temps : on obtient un file_id, puis on le rattache à l'entité lors de sa création.
 router.post('/', requireAuth, upload.single('file'), (req, res) => {
@@ -23,7 +23,7 @@ router.post('/', requireAuth, upload.single('file'), (req, res) => {
     fs.rmSync(filePath({ stored_name: req.file.filename }), { force: true });
     throw badRequest('Catégorie de fichier inconnue');
   }
-  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar' || scope === 'status' || scope === 'market');
+  const meta = registerUpload(req.file, req.user!, scope, scope === 'avatar' || scope === 'status' || scope === 'market' || scope === 'club');
   res.status(201).json(meta);
 });
 
