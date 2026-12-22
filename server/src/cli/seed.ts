@@ -40,7 +40,7 @@ console.log('Nettoyage des données de démonstration…');
 tx(() => {
   // 1) Contenu qui référence les utilisateurs ou l'organisation : supprimé en premier
   // workgroups.course_id référence courses sans CASCADE : supprimé avant courses
-  const contentTables = ['help_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
+  const contentTables = ['tournaments', 'help_posts', 'club_members', 'clubs', 'task_comments', 'tasks', 'projects', 'workgroup_posts', 'workgroup_activity', 'workgroup_members', 'workgroups',
     'attendance_records', 'attendance_sessions', 'official_results', 'goals', 'submissions', 'assignments', 'course_resources', 'courses',
     'message_reactions', 'status_views', 'statuses', 'messages', 'conversation_members', 'conversations', 'user_blocks', 'ticket_events', 'ticket_messages', 'tickets', 'service_staff',
     'event_registrations', 'events', 'opportunity_alerts', 'opportunities', 'lost_item_events', 'lost_items', 'reports',

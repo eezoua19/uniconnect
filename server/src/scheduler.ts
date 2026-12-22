@@ -13,6 +13,7 @@ import { closeDuePolls, sendReminders, sendScheduled } from './modules/chatPlus.
 import { purgePreviews } from './lib/linkPreview.ts';
 import { purgeOldPreregistrations } from './modules/admissions.ts';
 import { remindClassesAndDeadlines } from './lib/reminders.ts';
+import { tickTournaments } from './modules/tournaments.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -44,6 +45,9 @@ export function tick() {
   sendScheduled(t);
   sendReminders(t);
   closeDuePolls(t);
+
+  // Tournois de jeux : annonce de l'ouverture, puis du résultat
+  tickTournaments(t);
 
   // Annonces programmées arrivées à échéance
   for (const a of all<any>('SELECT id FROM announcements WHERE notified_at IS NULL AND publish_at <= ? AND archived = 0', t)) {

@@ -30,6 +30,8 @@ const SessionControl = L(() => import('../modules/attendance/Attendance'), 'Sess
 const GamesHome = L(() => import('../modules/games/GamesHome'), 'GamesHome');
 const SoloPage = L(() => import('../modules/games/SoloGames'), 'SoloPage');
 const LivePage = L(() => import('../modules/games/Live'), 'LivePage');
+const TournamentsPage = L(() => import('../modules/games/Tournaments'), 'TournamentsPage');
+const TournamentPage = L(() => import('../modules/games/Tournaments'), 'TournamentPage');
 const ProgressPage = L(() => import('../modules/progress/Progress'), 'ProgressPage');
 const EventsHome = L(() => import('../modules/events/Events'), 'EventsHome');
 const EventDetail = L(() => import('../modules/events/Events'), 'EventDetail');
@@ -150,6 +152,8 @@ export function App() {
         <Route path="jeux" element={<Guard perm="games.play"><GamesHome /></Guard>} />
         <Route path="jeux/solo/:game" element={<Guard perm="games.play"><SoloPage /></Guard>} />
         <Route path="jeux/live/:mode" element={<Guard perm="games.play"><LivePage /></Guard>} />
+        <Route path="jeux/tournois" element={<Guard perm="games.play"><TournamentsPage /></Guard>} />
+        <Route path="jeux/tournois/:id" element={<Guard perm="games.play"><TournamentPage /></Guard>} />
         <Route path="progression" element={<Guard perm="progress.own"><ProgressPage /></Guard>} />
         <Route path="evenements" element={<Guard perm="events.read"><EventsHome /></Guard>} />
         <Route path="evenements/:id" element={<Guard perm="events.read"><EventDetail /></Guard>} />
