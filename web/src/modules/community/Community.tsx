@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, ListSkeleton, Modal, PageHead, Tabs, TextField, errMsg, useToast } from '../../components/ui';
 import { I } from '../../components/icons';
 import { PersonAvatar, PhotoModal } from '../../components/Person';
+import { ClubFeed } from './ClubFeed';
 
 // UniCommunauté : annuaire des camarades, clubs et associations, entraide.
 
@@ -219,7 +220,7 @@ function ClubForm({ club, onClose }: { club?: any; onClose: () => void }) {
 export function ClubPage() {
   const { id } = useParams();
   const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate(); const { me } = useAuth();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false); const [tab, setTab] = useState<'posts' | 'members'>('posts');
   const q = useQuery({ queryKey: ['club', id], queryFn: () => api.get(`/social/clubs/${id}`) });
   const done = (msg: string) => { toast(msg, 'success'); qc.invalidateQueries({ queryKey: ['club', id] }); qc.invalidateQueries({ queryKey: ['clubs'] }); };
   const join = useMutation({ mutationFn: () => api.post(`/social/clubs/${id}/join`), onSuccess: () => done('Bienvenue dans le club !'), onError: (e) => toast(errMsg(e), 'error') });
@@ -243,7 +244,9 @@ export function ClubPage() {
           {c.can_manage && <Button variant="ghost" onClick={() => { if (window.confirm('Fermer ce club ? Il disparaîtra de la liste.')) close.mutate(); }}><I.trash size={16} /> Fermer le club</Button>}
         </div>
       </section>
-      <section className="card"><h4>Membres ({c.members.length})</h4>
+      <Tabs value={tab} onChange={setTab} items={[{ id: 'posts', label: 'Publications' }, { id: 'members', label: 'Membres', count: c.members.length }]} />
+      {tab === 'posts' ? <ClubFeed clubId={c.id} member={!!c.my_role} /> : (
+      <section className="card"><h4>Membres</h4>
         <div className="divider-list">{c.members.map((m: any) => (
           <div key={m.id} className="list-row">
             <PersonAvatar person={m} size="sm" />
@@ -251,7 +254,7 @@ export function ClubPage() {
             {m.role === 'lead' && <Badge kind="accent">Responsable</Badge>}
             {c.can_manage && m.id !== me?.user.id && <Button size="sm" variant="ghost" onClick={() => promote.mutate({ userId: m.id, role: m.role === 'lead' ? 'member' : 'lead' })}>{m.role === 'lead' ? 'Retirer responsable' : 'Nommer responsable'}</Button>}
           </div>))}</div>
-      </section>
+      </section>)}
       {editing && <ClubForm club={c} onClose={() => setEditing(false)} />}
     </div>
   );

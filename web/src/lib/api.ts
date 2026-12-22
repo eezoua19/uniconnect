@@ -63,7 +63,7 @@ export const api = {
   upload: async (file: File, scope: string, opts?: UploadOptions): Promise<{ id: number; name: string; size: number; mime: string }> => {
     const fd = new FormData();
     fd.append('scope', scope);
-    fd.append('file', scope === 'avatar' ? await shrinkImage(file) : file);   // photo de profil : réduite avant l'envoi
+    fd.append('file', scope === 'avatar' ? await shrinkImage(file) : scope === 'club' ? await shrinkImage(file, 1600) : file);   // photos de profil et de club : réduites avant l'envoi
     return opts ? xhrUpload(fd, opts) : request('POST', '/files', fd);
   },
 };

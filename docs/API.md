@@ -445,6 +445,10 @@
 | POST | `/api/social/clubs/:id/join` | perm: `social.use` |  |
 | POST | `/api/social/clubs/:id/leave` | perm: `social.use` |  |
 | POST | `/api/social/clubs/:id/members/:userId/role` | perm: `social.use` |  |
+| GET | `/api/social/clubs/:id/posts` | perm: `social.use` |  |
+| POST | `/api/social/clubs/:id/posts` | perm: `social.use` |  |
+| DELETE | `/api/social/club-posts/:id` | perm: `social.use` |  |
+| POST | `/api/social/club-posts/:id/report` | perm: `social.use` |  |
 | GET | `/api/social/help` | perm: `social.use` |  |
 | POST | `/api/social/help` | perm: `social.use` |  |
 | POST | `/api/social/help/:id/close` | perm: `social.use` |  |
@@ -518,4 +522,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**331 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**335 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

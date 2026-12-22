@@ -1,15 +1,16 @@
 // UniCommunauté : connecter les étudiants entre eux.
 // - Annuaire « Camarades » et profil public (accroche, compétences, liens), selon la visibilité choisie par chacun.
-// - Clubs et associations : création, adhésion, responsables.
+// - Clubs et associations : création, adhésion, responsables, fil de publications avec photos.
 // - Entraide : « je cherche de l'aide » / « je peux aider », mise en relation par la messagerie existante.
 // Règles communes : jamais d'e-mail, de téléphone ni de matricule ; un blocage dans la messagerie masque aussi le profil.
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, get, run, now, tx } from '../db.ts';
 import { requirePerm, can, type AuthUser } from '../lib/auth.ts';
-import { parse, notFound, forbidden, conflict, text, optText, like, pageParams, httpUrl, HttpError } from '../lib/http.ts';
+import { parse, badRequest, notFound, forbidden, conflict, text, optText, like, pageParams, httpUrl, HttpError } from '../lib/http.ts';
 import { audit } from '../lib/audit.ts';
-import { notify } from '../lib/notify.ts';
+import { notify, usersWithPermission } from '../lib/notify.ts';
+import { claimFile, registerFileScope, removeFiles } from '../lib/files.ts';
 import { announcementVisibility } from './campus.ts';
 
 export const router = Router();
@@ -175,6 +176,8 @@ router.post('/clubs', requirePerm('social.use'), (req, res) => {
   // Garde-fou contre les créations en rafale : 3 clubs actifs créés au plus par personne (sauf modération)
   if (!can(u, 'clubs.moderate') && get<{ n: number }>('SELECT COUNT(*) AS n FROM clubs WHERE created_by = ? AND archived_at IS NULL', u.id)!.n >= 3)
     throw new HttpError(429, 'Vous avez déjà créé 3 clubs actifs.', 'quota');
+  // Un ancien club archivé du même nom va être effacé : ses publications partent d'abord, avec leurs photos
+  removeClubPosts(all<{ id: number }>('SELECT p.id FROM club_posts p JOIN clubs c ON c.id = p.club_id WHERE c.name = ? COLLATE NOCASE AND c.archived_at IS NOT NULL', b.name).map((r) => r.id));
   const id = tx(() => {
     run('DELETE FROM clubs WHERE name = ? COLLATE NOCASE AND archived_at IS NOT NULL', b.name);   // un nom d'ancien club archivé peut être repris
     const r = run('INSERT INTO clubs(name, category, description, contact, created_by) VALUES (?,?,?,?,?)', b.name, b.category, b.description, b.contact ?? null, u.id);
@@ -241,6 +244,120 @@ router.post('/clubs/:id/members/:userId/role', requirePerm('social.use'), (req, 
   run('UPDATE club_members SET role = ? WHERE club_id = ? AND user_id = ?', role, c.id, target);
   audit(req, 'social.club_role', 'club', c.id, { user: target, role });
   if (role === 'lead') notify([target], { category: 'community', title: `Vous êtes responsable de ${c.name}`, link: `/communaute/clubs/${c.id}`, dedupeKey: `club-lead:${c.id}:${target}` });
+  res.json({ ok: true });
+});
+
+// ─────────────────────────── Fil d'un club ───────────────────────────
+// Lecture : toute personne qui a accès à la communauté (le fil donne envie de rejoindre). Publication : les membres du club.
+// Suppression : l'auteur, un responsable du club ou la modération.
+
+const MAX_POST_PHOTOS = 4;
+const POSTS_PAGE = 10;
+const POSTS_PER_HOUR = 10;
+
+/** Publications (alias p, auteur u) lisibles par une personne : club ouvert, auteur actif, aucun blocage entre eux (sauf modération). */
+const POST_VISIBLE_SQL = `u.status = 'active' AND EXISTS (SELECT 1 FROM clubs c WHERE c.id = p.club_id AND c.archived_at IS NULL)
+  AND (? = 1 OR NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = p.user_id AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = p.user_id)))`;
+const postVisibleParams = (v: AuthUser) => [can(v, 'clubs.moderate') ? 1 : 0, v.id, v.id];
+
+function loadPost(u: AuthUser, id: number) {
+  const p = get<any>(`SELECT p.id, p.club_id, p.user_id FROM club_posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND ${POST_VISIBLE_SQL}`, id, ...postVisibleParams(u));
+  if (!p) throw notFound('Publication');
+  return p as { id: number; club_id: number; user_id: number };
+}
+
+// Une photo suit les droits de sa publication
+registerFileScope('club', (user, postId) => can(user, 'social.use')
+  && !!get(`SELECT 1 FROM club_posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND ${POST_VISIBLE_SQL}`, postId, ...postVisibleParams(user)));
+
+/** Supprime des publications et efface leurs photos du stockage. */
+export function removeClubPosts(ids: number[]) {
+  if (!ids.length) return 0;
+  const list = JSON.stringify(ids);
+  const files = all<{ file_id: number }>('SELECT file_id FROM club_post_photos WHERE post_id IN (SELECT value FROM json_each(?))', list).map((r) => r.file_id);
+  const n = run('DELETE FROM club_posts WHERE id IN (SELECT value FROM json_each(?))', list).changes;
+  removeFiles(files);
+  return n;
+}
+
+router.get('/clubs/:id/posts', requirePerm('social.use'), (req, res) => {
+  const u = req.user!;
+  const c = loadClub(Number(req.params.id));
+  const before = Number(req.query.before) || null;
+  const only = Number(req.query.post) || null;   // une seule publication : lien d'une notification ou d'un signalement
+  const rows = all<any>(
+    `SELECT p.id, p.user_id, p.body, p.created_at, u.first_name, u.last_name, u.avatar_file_id,
+       (SELECT m.role FROM club_members m WHERE m.club_id = p.club_id AND m.user_id = p.user_id) AS author_role,
+       (SELECT json_group_array(x.file_id) FROM (SELECT f.file_id FROM club_post_photos f WHERE f.post_id = p.id ORDER BY f.ord) x) AS photos
+     FROM club_posts p JOIN users u ON u.id = p.user_id
+     WHERE p.club_id = ? AND ${POST_VISIBLE_SQL} AND (? IS NULL OR p.id < ?) AND (? IS NULL OR p.id = ?)
+     ORDER BY p.id DESC LIMIT ?`,
+    c.id, ...postVisibleParams(u), before, before, only, only, POSTS_PAGE + 1,
+  );
+  const manager = canManageClub(u, c.id);
+  res.json({
+    items: rows.slice(0, POSTS_PAGE).map((r) => ({ ...r, photos: parseJson<number[]>(r.photos, []), mine: r.user_id === u.id, can_delete: r.user_id === u.id || manager })),
+    more: rows.length > POSTS_PAGE,
+  });
+});
+
+const postSchema = z.object({
+  body: z.string().trim().max(3000).default(''),
+  photos: z.array(z.number().int().positive()).max(MAX_POST_PHOTOS).default([]),
+});
+
+router.post('/clubs/:id/posts', requirePerm('social.use'), (req, res) => {
+  const u = req.user!;
+  const c = loadClub(Number(req.params.id));
+  const role = roleIn(c.id, u.id);
+  if (!role) throw forbidden('Rejoignez le club pour publier dans son fil');
+  const b = parse(postSchema, req.body);
+  const photos = [...new Set(b.photos)];
+  if (!b.body && !photos.length) throw badRequest('Écrivez un message ou ajoutez une photo');
+  const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+  if (get<{ n: number }>('SELECT COUNT(*) AS n FROM club_posts WHERE user_id = ? AND created_at > ?', u.id, hourAgo)!.n >= POSTS_PER_HOUR)
+    throw new HttpError(429, 'Vous avez beaucoup publié depuis une heure : réessayez un peu plus tard.', 'quota');
+  const id = tx(() => {
+    const r = run('INSERT INTO club_posts(club_id, user_id, body) VALUES (?,?,?)', c.id, u.id, b.body);
+    photos.forEach((f, i) => run('INSERT INTO club_post_photos(post_id, file_id, ord) VALUES (?,?,?)', r.id, claimFile(f, u, 'club', r.id), i));
+    return r.id;
+  });
+  const others = all<{ user_id: number }>(
+    `SELECT m.user_id FROM club_members m JOIN users x ON x.id = m.user_id
+     WHERE m.club_id = ? AND m.user_id != ? AND x.status = 'active'
+       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = m.user_id AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = m.user_id))`, c.id, u.id, u.id, u.id).map((r) => r.user_id);
+  // Un responsable s'adresse à son club : notification normale. Entre membres : secondaire, jamais de push.
+  notify(others, {
+    category: 'community', title: `Nouvelle publication dans ${c.name}`, priority: role === 'lead' ? 'normal' : 'low',
+    body: `${u.first_name} ${u.last_name} : ${b.body ? b.body.slice(0, 120) : photos.length > 1 ? `${photos.length} photos` : 'une photo'}`,
+    link: `/communaute/clubs/${c.id}?publication=${id}`, dedupeKey: `club-post:${id}`,
+  });
+  res.status(201).json({ id });
+});
+
+router.delete('/club-posts/:id', requirePerm('social.use'), (req, res) => {
+  const u = req.user!;
+  const p = loadPost(u, Number(req.params.id));
+  const mine = p.user_id === u.id;
+  if (!mine && !canManageClub(u, p.club_id)) throw forbidden('Seuls l’auteur et les responsables du club peuvent supprimer cette publication');
+  removeClubPosts([p.id]);
+  run("UPDATE reports SET status = 'resolved', handled_by = ?, handled_at = ? WHERE entity = 'club_post' AND entity_id = ? AND status = 'open'", u.id, now(), p.id);
+  if (!mine) {
+    audit(req, 'social.club_post_removed', 'club_post', p.id, { club: p.club_id, author: p.user_id }, 'warning');
+    notify([p.user_id], { category: 'community', title: `Votre publication dans ${loadClub(p.club_id).name} a été retirée`, link: `/communaute/clubs/${p.club_id}`, dedupeKey: `club-post-removed:${p.id}` });
+  }
+  res.json({ ok: true });
+});
+
+router.post('/club-posts/:id/report', requirePerm('social.use'), (req, res) => {
+  const { reason } = parse(z.object({ reason: text(5, 500) }), req.body);
+  const p = loadPost(req.user!, Number(req.params.id));
+  if (p.user_id === req.user!.id) throw forbidden();
+  const r = run("INSERT OR IGNORE INTO reports(reporter_id, entity, entity_id, reason) VALUES (?, 'club_post', ?, ?)", req.user!.id, p.id, reason);
+  if (r.changes) {
+    audit(req, 'social.club_post_reported', 'club_post', p.id, null, 'warning');
+    notify(usersWithPermission('clubs.moderate'), { category: 'security', title: 'Publication de club signalée', link: `/communaute/clubs/${p.club_id}?publication=${p.id}`, dedupeKey: `report:club_post:${p.id}` });
+  }
   res.json({ ok: true });
 });
 
