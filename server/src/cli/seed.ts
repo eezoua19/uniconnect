@@ -49,6 +49,8 @@ tx(() => {
   for (const t of contentTables) run(`DELETE FROM ${t}`);
   // 2) Comptes de démonstration : supprimés avant l'organisation qu'ils référencent (group_id, program_id, …)
   // Conserve les comptes réels (ex. Super Administrateur créé via bootstrap)
+  // files.owner_id n'a pas de CASCADE : un fichier déposé par un compte de démo (photo, pièce jointe) bloquerait la suppression
+  run("DELETE FROM files WHERE owner_id IN (SELECT id FROM users WHERE email LIKE '%@demo.uniconnect.ci')");
   run("DELETE FROM users WHERE email LIKE '%@demo.uniconnect.ci'");
   // 2bis) Comptes réels conservés (ex. étudiant inscrit via l'interface) : on les détache de l'organisation de démonstration
   //       qui va être remplacée, sans les supprimer, sinon la contrainte de clé étrangère bloquerait tout le reseed.
