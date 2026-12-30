@@ -374,7 +374,21 @@ export function MfaPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (enroll) api.post('/auth/mfa/setup').then(setSetup).catch((e) => setError(errMsg(e))); }, [enroll]);
+  // Production avec e-mails réels : le mot de passe seul ne suffit pas à enrôler un appareil, un code reçu par e-mail est d'abord demandé.
+  const needMail = enroll && !!me?.mfa.enrollCode;
+  const [mailCode, setMailCode] = useState('');
+  const [mailBusy, setMailBusy] = useState(false);
+  const [mailInfo, setMailInfo] = useState('');
+  useEffect(() => { if (enroll && !needMail) api.post('/auth/mfa/setup').then(setSetup).catch((e) => setError(errMsg(e))); }, [enroll, needMail]);
+  async function sendSetup(e: FormEvent) {
+    e.preventDefault(); setMailBusy(true); setError('');
+    try { setSetup(await api.post('/auth/mfa/setup', { code: mailCode })); }
+    catch (err) { setError(errMsg(err)); setMailCode(''); } finally { setMailBusy(false); }
+  }
+  async function resendMail() {
+    setError(''); setMailInfo('');
+    try { await api.post('/auth/mfa/enroll-code'); setMailInfo('Un nouveau code vient d’être envoyé (un par minute).'); } catch (err) { setError(errMsg(err)); }
+  }
   useEffect(() => { if (me?.mfa.verified || (me && !me.mfa.required)) nav('/', { replace: true }); }, [me, nav]);
 
   async function submit(e: FormEvent) {
@@ -389,18 +403,29 @@ export function MfaPage() {
       <p className="muted" style={{ marginBottom: 20 }}>
         {enroll ? 'Votre rôle exige une double authentification. Scannez ce QR code avec une application d’authentification (Google Authenticator, Authy, 1Password…).' : 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.'}
       </p>
+      {needMail && !setup && (
+        <form className="stack" onSubmit={sendSetup} style={{ marginBottom: 18 }}>
+          <p className="muted">Pour votre sécurité, un code d’activation vient d’être envoyé à l’adresse e-mail de votre compte. Saisissez-le pour afficher le QR code.</p>
+          {error && <div className="alert error" role="alert">{error}</div>}
+          {mailInfo && <div className="alert" role="status">{mailInfo}</div>}
+          <TextField label="Code reçu par e-mail" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={mailCode} onChange={(e) => setMailCode(e.target.value.replace(/\D/g, ''))} style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.4em', fontSize: '1.2rem', textAlign: 'center' }} autoFocus />
+          <Button type="submit" variant="primary" size="lg" loading={mailBusy} disabled={mailCode.length !== 6}>Afficher le QR code</Button>
+          <Button type="button" variant="ghost" onClick={() => void resendMail()}>Renvoyer le code</Button>
+        </form>
+      )}
       {enroll && setup && (
         <div className="stack" style={{ marginBottom: 18, alignItems: 'center' }}>
           <div style={{ width: 176, height: 176, background: '#fff', padding: 8, borderRadius: 12, border: '1px solid var(--border)' }} dangerouslySetInnerHTML={{ __html: setup.qrSvg }} />
           <details className="small muted"><summary style={{ cursor: 'pointer' }}>Saisie manuelle</summary><code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></details>
         </div>
       )}
-      <form className="stack" onSubmit={submit}>
+      {(!needMail || setup) && <form className="stack" onSubmit={submit}>
         {error && <div className="alert error" role="alert">{error}</div>}
         <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.4em', fontSize: '1.2rem', textAlign: 'center' }} autoFocus />
         <Button type="submit" variant="primary" size="lg" loading={busy} disabled={code.length !== 6}>{enroll ? 'Activer et continuer' : 'Vérifier'}</Button>
         <Button variant="ghost" onClick={() => logout().then(() => nav('/connexion'))}>Annuler et se déconnecter</Button>
-      </form>
+      </form>}
+      {needMail && !setup && <Button variant="ghost" onClick={() => logout().then(() => nav('/connexion'))}>Annuler et se déconnecter</Button>}
     </AuthShell>
   );
 }

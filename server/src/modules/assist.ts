@@ -7,7 +7,7 @@ import { requirePerm, type AuthUser } from '../lib/auth.ts';
 import { parse, notFound, text, like, HttpError } from '../lib/http.ts';
 import fs from 'node:fs';
 import { geminiGenerate, extractTextFromBuffer, allowTranscription } from '../lib/gemini.ts';
-import { upload, registerUpload, filePath } from '../lib/files.ts';
+import { upload, uploadGuard, registerUpload, filePath } from '../lib/files.ts';
 import { TOOL_DECLARATIONS, actionsFromCalls, ruleActions, mergeActions, type UniAction } from '../lib/uniActions.ts';
 
 export const router = Router();
@@ -236,7 +236,7 @@ const ATTACH_DAILY_MAX = 8;
 const attachLimiter = rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 1000 : 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de documents envoyés, patientez un instant.' } } });
 const DOC_MAX_CHARS = 20_000;
 
-router.post('/attach', requirePerm('assist.use'), attachLimiter, upload.single('file'), async (req, res) => {
+router.post('/attach', requirePerm('assist.use'), attachLimiter, ...uploadGuard, upload.single('file'), async (req, res) => {
   const u = req.user!;
   if (!req.file) throw new HttpError(400, 'Aucun fichier reçu', 'no_file');
   const full = filePath({ stored_name: req.file.filename });

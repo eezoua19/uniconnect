@@ -23,7 +23,27 @@ import { flushMailSoon, mailProvider } from '../lib/mailer.ts';
 export const router = Router();
 
 const isTest = process.env.NODE_ENV === 'test';
-const authLimiter = rateLimit({ windowMs: 15 * 60_000, limit: isTest ? 1000 : 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } } });
+// Compteurs SÉPARÉS par action (un étudiant qui se connecte ne consomme plus le quota des autres). Pour les actions qui prouvent
+// quelque chose (mot de passe, code), seuls les ÉCHECS comptent : sur le Wi-Fi d'un campus (une seule adresse IP publique),
+// des centaines de connexions réussies ne bloquent personne, alors qu'une devinette de mot de passe reste plafonnée.
+const limiter = (limit: number, onlyFailures: boolean) => rateLimit({
+  windowMs: 15 * 60_000, limit: isTest ? 1000 : limit, skipSuccessfulRequests: onlyFailures,
+  standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } },
+});
+const registerLimiter = limiter(60, false);       // création de comptes : tout appel compte, pour freiner le spam
+const loginLimiter = limiter(40, true);           // connexion : échecs uniquement (le verrouillage par compte s'ajoute)
+const codeLimiter = limiter(30, true);            // codes e-mail / TOTP : échecs uniquement
+const mailLimiter = limiter(30, false);           // actions qui envoient un e-mail : tout appel compte
+const reauthLimiter = limiter(30, true);
+const passwordLimiter = limiter(20, true);
+const resetLimiter = limiter(30, true);
+const profileLimiter = limiter(30, false);
+
+// Première double authentification d'un rôle sensible : en production avec un VRAI envoi d'e-mails, le mot de passe seul ne suffit pas
+// à enrôler son propre appareil (sinon qui connaît le mot de passe d'un compte admin non enrôlé le prendrait). Un code à usage unique,
+// envoyé à l'adresse du compte, est exigé avant de délivrer le secret TOTP.
+export const enrollNeedsEmailCode = () => config.isProd && ['brevo', 'smtp'].includes(mailProvider());
 
 export const LOGIN_FAILED = 'Identifiants incorrects, ou compte temporairement verrouillé après plusieurs échecs.';
 const LOCK_AFTER = 5;
@@ -47,7 +67,7 @@ export function meResponse(userId: number, sessionMfaVerified: boolean) {
     roles,
     primaryRole: roles[0] ?? 'student',
     permissions: [...perms].sort(),
-    mfa: { required: mfaRequired, enabled: !!u.mfa_enabled, verified: sessionMfaVerified },
+    mfa: { required: mfaRequired, enabled: !!u.mfa_enabled, verified: sessionMfaVerified, enrollCode: mfaRequired && !u.mfa_enabled && enrollNeedsEmailCode() },
   };
 }
 
@@ -95,7 +115,7 @@ function sendVerification(userId: number, email: string, firstName: string) {
   flushMailSoon();   // l'étudiant attend son code devant l'écran : envoi immédiat, sans attendre le planificateur
 }
 
-router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PENDING_BODY), { timing: true }), (req, res) => {
+router.post('/register', registerLimiter, spamGuard((res) => res.status(202).json(PENDING_BODY), { timing: true }), (req, res) => {
   if (!registrationOpen()) throw new HttpError(403, config.allowRegistration ? 'Les inscriptions ouvriront dès que l’envoi des codes par e-mail sera configuré.' : 'Les inscriptions sont fermées', 'registration_closed');
   const body = parse(registerSchema, req.body);
   if (config.registrationDomain && !body.email.endsWith('@' + config.registrationDomain)) {
@@ -152,7 +172,7 @@ router.post('/register', authLimiter, spamGuard((res) => res.status(202).json(PE
 });
 
 const INVALID_CODE = "Code incorrect ou expiré. Vérifiez le code reçu par e-mail ou demandez-en un nouveau.";
-router.post('/verify-email', authLimiter, (req, res) => {
+router.post('/verify-email', codeLimiter, (req, res) => {
   const { email, code } = parse(z.object({ email: z.string().trim().toLowerCase().max(160), code: z.string().trim().regex(/^\d{6}$/, 'Le code comporte 6 chiffres') }), req.body);
   const u = get<any>("SELECT id FROM users WHERE email = ? AND status = 'pending'", email);
   // même réponse que le compte existe ou non : pas d'énumération des comptes
@@ -163,7 +183,7 @@ router.post('/verify-email', authLimiter, (req, res) => {
 });
 
 const SENT_AGAIN = { ok: true, message: `Si un compte en attente de confirmation existe pour cette adresse, un nouveau code vient d'être envoyé (un seul envoi par minute, valable ${CODE_TTL_MIN} minutes).` };
-router.post('/resend-verification', authLimiter, spamGuard((res) => res.json(SENT_AGAIN)), (req, res) => {
+router.post('/resend-verification', mailLimiter, spamGuard((res) => res.json(SENT_AGAIN)), (req, res) => {
   const { email } = parse(z.object({ email: z.string().trim().toLowerCase().max(160) }), req.body);
   const u = get<any>("SELECT id, email, first_name FROM users WHERE email = ? AND status = 'pending'", email);
   if (u) sendVerification(u.id, u.email, u.first_name);
@@ -173,7 +193,7 @@ router.post('/resend-verification', authLimiter, spamGuard((res) => res.json(SEN
 // ── Connexion ──
 const loginSchema = z.object({ email: z.string().trim().toLowerCase().max(160), password: z.string().max(200) });
 
-router.post('/login', authLimiter, (req, res) => {
+router.post('/login', loginLimiter, (req, res) => {
   const { email, password } = parse(loginSchema, req.body);
   const u = get<any>('SELECT * FROM users WHERE email = ?', email);
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 300);
@@ -217,6 +237,7 @@ router.post('/login', authLimiter, (req, res) => {
   // Enseignants, administrateurs et autres rôles : la confirmation reste exigée pour les opérations sensibles.
   if (roles.length === 1 && roles[0] === 'student') run('UPDATE sessions SET reauth_at = ? WHERE id = ?', now(), sha256(s.token));
   run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,1,?,?,?)', u.id, email, sensitive ? 'password_ok_mfa_pending' : 'ok', req.ip, ua);
+  if (sensitive && !u.mfa_enabled && enrollNeedsEmailCode()) { sendEnrollCode(u.id, u.email, u.first_name); return res.json({ mfa: 'enroll', emailCode: true }); }
   if (sensitive) return res.json({ mfa: u.mfa_enabled ? 'verify' : 'enroll' });
   res.json(meResponse(u.id, true));
 });
@@ -226,9 +247,32 @@ function requireSession(req) {
   if (!req.user) throw new HttpError(401, 'Authentification requise', 'unauthenticated');
 }
 
-router.post('/mfa/setup', async (req, res) => {
+function sendEnrollCode(userId: number, email: string, firstName: string) {
+  const code = issueCode(userId, 'enroll');
+  if (!code) return;   // un code vient d'être envoyé (un par minute)
+  queueMail(email, `Votre code d'activation de la double authentification : ${code}`,
+    `Bonjour ${firstName},\n\nQuelqu'un vient de saisir votre mot de passe pour activer la double authentification de votre compte UniConnect. Code d'activation :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Si ce n'est pas vous, ne le communiquez à personne et changez votre mot de passe.`);
+  flushMailSoon();
+}
+
+// Renvoie le code d'activation (un par minute) : utile si l'e-mail est arrivé en retard ou a expiré.
+router.post('/mfa/enroll-code', mailLimiter, (req, res) => {
+  requireSession(req);
+  const u = get<any>('SELECT id, email, first_name, mfa_enabled FROM users WHERE id = ?', req.user!.id);
+  if (!u.mfa_enabled && enrollNeedsEmailCode()) sendEnrollCode(u.id, u.email, u.first_name);
+  res.json({ ok: true });
+});
+
+router.post('/mfa/setup', codeLimiter, async (req, res) => {
   requireSession(req);
   const u = get<any>('SELECT mfa_enabled, email FROM users WHERE id = ?', req.user!.id);
+  if (!u.mfa_enabled && enrollNeedsEmailCode()) {
+    const given = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    if (!/^\d{6}$/.test(given) || !checkCode(req.user!.id, 'enroll', given)) {
+      audit(req, 'auth.mfa_enroll_code_failed', 'user', req.user!.id, null, 'warning');
+      throw new HttpError(403, "Saisissez le code d'activation reçu par e-mail.", 'enroll_code_required');
+    }
+  }
   // Un secret actif ne peut être remplacé que depuis une session déjà vérifiée et réauthentifiée
   if (u.mfa_enabled && !(req.user!.mfaVerified && req.user!.reauthAt && Date.now() - Date.parse(req.user!.reauthAt) < 10 * 60_000)) {
     throw new HttpError(409, 'La vérification en deux étapes est déjà active', 'mfa_already_enabled');
@@ -241,7 +285,7 @@ router.post('/mfa/setup', async (req, res) => {
   res.json({ secret, otpauth: url, qrSvg: qr });
 });
 
-router.post('/mfa/verify', authLimiter, (req, res) => {
+router.post('/mfa/verify', codeLimiter, (req, res) => {
   requireSession(req);
   const { code } = parse(z.object({ code: z.string().trim() }), req.body);
   const u = get<any>('SELECT mfa_secret, mfa_enabled FROM users WHERE id = ?', req.user!.id);
@@ -281,7 +325,7 @@ router.post('/logout', (req, res) => {
 });
 
 // ── Réauthentification (opérations sensibles) ──
-router.post('/reauth', requireAuth, authLimiter, (req, res) => {
+router.post('/reauth', requireAuth, reauthLimiter, (req, res) => {
   const { password } = parse(z.object({ password: z.string().max(200) }), req.body);
   const u = get<any>('SELECT password_hash FROM users WHERE id = ?', req.user!.id);
   if (!verifyPassword(password, u.password_hash)) {
@@ -294,7 +338,7 @@ router.post('/reauth', requireAuth, authLimiter, (req, res) => {
 
 // ── Mot de passe oublié / réinitialisation ──
 const FORGOT_BODY = { ok: true, message: `Si un compte correspond à cette adresse, un code à 6 chiffres vient d'être envoyé (valable ${CODE_TTL_MIN} minutes).` };
-router.post('/forgot', authLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (req, res) => {
+router.post('/forgot', mailLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (req, res) => {
   const { email } = parse(z.object({ email: z.string().trim().toLowerCase().max(160) }), req.body);
   const u = get<any>("SELECT id, email FROM users WHERE email = ? AND status = 'active'", email);
   if (u) {
@@ -310,7 +354,7 @@ router.post('/forgot', authLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (
   res.json(FORGOT_BODY);
 });
 
-router.post('/reset', authLimiter, (req, res) => {
+router.post('/reset', resetLimiter, (req, res) => {
   const { email, code, password } = parse(z.object({ email: z.string().trim().toLowerCase().max(160), code: z.string().trim().regex(/^\d{6}$/, 'Le code comporte 6 chiffres'), password: z.string().max(200) }), req.body);
   const issues = passwordIssues(password);
   if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { password: `Il doit contenir ${issues.join(', ')}` });   // avant le code : un mot de passe refusé ne consomme pas d'essai
@@ -325,7 +369,7 @@ router.post('/reset', authLimiter, (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/password', requireAuth, authLimiter, (req, res) => {
+router.post('/password', requireAuth, passwordLimiter, (req, res) => {
   const { current, next } = parse(z.object({ current: z.string().max(200), next: z.string().max(200) }), req.body);
   const u = get<any>('SELECT password_hash FROM users WHERE id = ?', req.user!.id);
   if (!verifyPassword(current, u.password_hash)) throw new HttpError(401, 'Mot de passe actuel incorrect', 'invalid_credentials');
@@ -394,7 +438,7 @@ router.post('/profile/academic', requireAuth, (req, res) => {
 
 // Un étudiant inscrit sans matricule peut l'ajouter une fois ; ensuite seule la scolarité le modifie
 // (le matricule sert à rattacher les inscriptions importées et figure sur la carte étudiante).
-router.post('/profile/matricule', requireAuth, authLimiter, (req, res) => {
+router.post('/profile/matricule', requireAuth, profileLimiter, (req, res) => {
   if (!req.user!.roles.includes('student')) throw new HttpError(403, 'Réservé aux comptes étudiants', 'forbidden');
   const u = get<any>('SELECT matricule FROM users WHERE id = ?', req.user!.id);
   if (u.matricule) throw new HttpError(409, 'Votre matricule est déjà renseigné : demandez une correction à la scolarité.', 'already_set');

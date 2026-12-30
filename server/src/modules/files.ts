@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.ts';
 import { parse, badRequest } from '../lib/http.ts';
-import { upload, registerUpload, assertFileAccess, filePath, IMAGE_EXT, registerFileScope } from '../lib/files.ts';
+import { upload, uploadGuard, registerUpload, assertFileAccess, filePath, IMAGE_EXT, registerFileScope } from '../lib/files.ts';
 import { config } from '../config.ts';
 import { ensureLocalFile } from '../lib/cloud.ts';
 
@@ -16,7 +16,7 @@ registerFileScope('avatar', () => true);
 const SCOPES = new Set(['learn', 'assignment', 'submission', 'chat', 'lost', 'support', 'group', 'avatar', 'campus', 'event', 'status', 'market', 'club']);
 
 // Téléversement en deux temps : on obtient un file_id, puis on le rattache à l'entité lors de sa création.
-router.post('/', requireAuth, upload.single('file'), (req, res) => {
+router.post('/', requireAuth, ...uploadGuard, upload.single('file'), (req, res) => {
   if (!req.file) throw badRequest('Aucun fichier reçu');
   const { scope } = parse(z.object({ scope: z.string() }), req.body);
   if (!SCOPES.has(scope)) {
@@ -28,7 +28,7 @@ router.post('/', requireAuth, upload.single('file'), (req, res) => {
 });
 
 // Image d'illustration (annonces, événements) : images uniquement
-router.post('/image', requireAuth, upload.single('file'), (req, res) => {
+router.post('/image', requireAuth, ...uploadGuard, upload.single('file'), (req, res) => {
   if (!req.file) throw badRequest('Aucun fichier reçu');
   const { scope } = parse(z.object({ scope: z.enum(['avatar', 'campus', 'event', 'lost', 'status', 'market']) }), req.body);
   res.status(201).json(registerUpload(req.file, req.user!, scope, true));

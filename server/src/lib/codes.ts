@@ -12,7 +12,7 @@ import { config } from '../config.ts';
 export const CODE_TTL_MIN = 10;
 export const MAX_ATTEMPTS = 5;
 export const RESEND_SECONDS = 60;
-export type Purpose = 'verify' | 'reset';
+export type Purpose = 'verify' | 'reset' | 'enroll';
 
 const hashCode = (purpose: Purpose, userId: number, code: string) =>
   crypto.createHmac('sha256', config.appSecret || 'uniconnect-dev-only-not-a-secret').update(`${purpose}:${userId}:${code}`).digest('hex');

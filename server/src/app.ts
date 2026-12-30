@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
@@ -89,7 +89,23 @@ export function createApp() {
   app.use(sessionMiddleware);
 
   const isTest = process.env.NODE_ENV === 'test';
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: isTest ? 100000 : 300, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patientez un instant.' } } }));
+  // Limite globale : une personne connectée est comptée PAR COMPTE (600/min), un visiteur anonyme par adresse IP (300/min).
+  // Sur le Wi-Fi d'un campus (une seule adresse publique) ou derrière un proxy, des centaines d'étudiants ne se bloquent donc plus entre eux.
+  app.use('/api', rateLimit({
+    windowMs: 60_000, limit: (req) => (isTest ? 100000 : req.user ? 600 : 300), standardHeaders: 'draft-8', legacyHeaders: false,
+    keyGenerator: (req) => (req.user ? `u${req.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patientez un instant.' } },
+  }));
+  // Derrière un proxy (Render, Nginx…) sans TRUST_PROXY, toutes les requêtes semblent venir de la même adresse : les limites par IP
+  // (visiteurs anonymes, connexion) s'appliqueraient alors à TOUT le monde ensemble. On le signale une fois dans les journaux.
+  let proxyWarned = false;
+  app.use((req, _res, next) => {
+    if (!proxyWarned && config.isProd && config.trustProxy === 0 && req.headers['x-forwarded-for']) {
+      proxyWarned = true;
+      console.warn('[⚠] En-tête X-Forwarded-For reçu alors que TRUST_PROXY=0 : un proxy est devant le serveur. Réglez TRUST_PROXY=1 (nombre de proxys), sinon les limites par adresse IP s\'appliquent à tous les utilisateurs ensemble.');
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, name: 'UniConnect', time: new Date().toISOString() }));
 

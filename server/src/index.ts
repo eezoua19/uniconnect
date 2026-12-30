@@ -21,6 +21,7 @@ if (cloud === 'restored') console.log('[cloud] base restaurée depuis le stockag
 let seeded = false;
 if (cloud === 'absent') {
   console.log('[cloud] aucune copie distante : premier démarrage');
+  if (config.firstBootDemoPassword && config.firstBootDemoPassword.toLowerCase() === 'uniconnect2026!') throw new Error("FIRST_BOOT_DEMO_PASSWORD ne peut pas être le mot de passe de démonstration public (UniConnect2026!) : choisissez-en un autre.");
   if (config.firstBootDemoPassword && !fs.existsSync(config.dbPath)) seeded = seedDemo(config.firstBootDemoPassword);
 }
 

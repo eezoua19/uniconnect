@@ -27,24 +27,25 @@
 | Méthode | Chemin | Accès | Remarques |
 |---|---|---|---|
 | GET | `/api/auth/public-refs` | public |  |
-| POST | `/api/auth/register` | public | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/verify-email` | public | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/resend-verification` | public | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/login` | public | Limité : 20 req / 15 min / IP |
+| POST | `/api/auth/register` | public |  |
+| POST | `/api/auth/verify-email` | public |  |
+| POST | `/api/auth/resend-verification` | public |  |
+| POST | `/api/auth/login` | public |  |
+| POST | `/api/auth/mfa/enroll-code` | session (vérifiée dans le handler) |  |
 | POST | `/api/auth/mfa/setup` | session (vérifiée dans le handler) |  |
-| POST | `/api/auth/mfa/verify` | session (vérifiée dans le handler) | Limité : 20 req / 15 min / IP |
+| POST | `/api/auth/mfa/verify` | session (vérifiée dans le handler) |  |
 | GET | `/api/auth/session` | public |  |
 | GET | `/api/auth/me` | session (vérifiée dans le handler) |  |
 | POST | `/api/auth/logout` | session (vérifiée dans le handler) |  |
 | POST | `/api/auth/reauth` | session | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/forgot` | public | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/reset` | public | Limité : 20 req / 15 min / IP |
-| POST | `/api/auth/password` | session | Limité : 20 req / 15 min / IP |
+| POST | `/api/auth/forgot` | public |  |
+| POST | `/api/auth/reset` | public |  |
+| POST | `/api/auth/password` | session |  |
 | GET | `/api/auth/sessions` | session |  |
 | DELETE | `/api/auth/sessions/:prefix` | session |  |
 | GET | `/api/auth/history` | session |  |
 | POST | `/api/auth/profile/academic` | session |  |
-| POST | `/api/auth/profile/matricule` | session | Limité : 20 req / 15 min / IP |
+| POST | `/api/auth/profile/matricule` | session |  |
 | PATCH | `/api/auth/profile` | session |  |
 | POST | `/api/auth/onboarding` | session |  |
 | GET | `/api/auth/notification-prefs` | session |  |
@@ -535,4 +536,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**343 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**344 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

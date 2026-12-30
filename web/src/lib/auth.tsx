@@ -15,7 +15,7 @@ export interface Me {
   roles: string[];
   primaryRole: string;
   permissions: string[];
-  mfa: { required: boolean; enabled: boolean; verified: boolean };
+  mfa: { required: boolean; enabled: boolean; verified: boolean; enrollCode?: boolean };
 }
 
 interface AuthCtx {

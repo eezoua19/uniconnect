@@ -95,7 +95,7 @@ describe('Sauvegarde et restauration', () => {
 });
 
 describe('Limitation de débit (rate limiting) en conditions réelles', () => {
-  test('la 21ᵉ tentative de connexion en 15 min est bloquée (HTTP 429), sans verrouiller les autres routes', async () => {
+  test('la 41ᵉ tentative de connexion ÉCHOUÉE en 15 min est bloquée (HTTP 429), sans verrouiller les autres routes', async () => {
     // Le limiteur est volontairement désactivé en NODE_ENV=test : on lance donc un vrai serveur en mode développement.
     const port = await new Promise<number>((res) => { const s = net.createServer(); s.listen(0, () => { const p = (s.address() as any).port; s.close(() => res(p)); }); });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uc-rl-'));
@@ -107,9 +107,9 @@ describe('Limitation de débit (rate limiting) en conditions réelles', () => {
       const base = `http://127.0.0.1:${port}`;
       for (let i = 0; i < 60; i++) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* démarrage */ } await new Promise((r) => setTimeout(r, 150)); }
       const statuses: number[] = [];
-      for (let i = 0; i < 24; i++) statuses.push((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `nobody${i}@x.ci`, password: 'x' }) })).status);
-      assert.deepEqual(statuses.slice(0, 20).filter((s) => s !== 401), [], 'les 20 premières tentatives doivent être traitées normalement');
-      assert.ok(statuses.slice(20).every((s) => s === 429), `attendu 429 après 20 tentatives, obtenu ${statuses.slice(20)}`);
+      for (let i = 0; i < 44; i++) statuses.push((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `nobody${i}@x.ci`, password: 'x' }) })).status);
+      assert.deepEqual(statuses.slice(0, 40).filter((s) => s !== 401), [], 'les 40 premières tentatives doivent être traitées normalement');
+      assert.ok(statuses.slice(40).every((s) => s === 429), `attendu 429 après 40 échecs, obtenu ${statuses.slice(40)}`);
       assert.equal((await fetch(`${base}/api/health`)).status, 200, 'les autres routes restent disponibles');
       const limited = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
       assert.match((await limited.json()).error.message, /Trop de tentatives/);

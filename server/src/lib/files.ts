@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { config } from '../config.ts';
 import { all, get, run } from '../db.ts';
 import type { AuthUser } from './auth.ts';
-import { badRequest, forbidden, notFound } from './http.ts';
+import { badRequest, forbidden, notFound, HttpError } from './http.ts';
 import { ensureLocalFile, queueFileUpload, queueFileDelete } from './cloud.ts';
 
 fs.mkdirSync(config.storageDir, { recursive: true });
@@ -56,6 +57,34 @@ export const upload = multer({
     cb(null, true);
   },
 });
+
+/**
+ * Garde-fous AVANT d'écrire quoi que ce soit sur le disque : débit par personne, quota de stockage par personne
+ * et espace disque libre minimal. (Multer écrit le fichier dès qu'il arrive : il faut donc refuser avant.)
+ */
+const uploadRate = rateLimit({
+  windowMs: 60_000, limit: config.env === 'test' ? 100000 : 30, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: (req) => (req.user ? `u${req.user.id}` : ipKeyGenerator(req.ip ?? '')),
+  message: { error: { code: 'rate_limited', message: "Trop d'envois de fichiers, patientez un instant." } },
+});
+export function usedBytes(userId: number): number {
+  return get<{ n: number }>('SELECT COALESCE(SUM(size), 0) AS n FROM files WHERE owner_id = ? AND deleted_at IS NULL', userId)?.n ?? 0;
+}
+export function freeDiskMb(): number | null {
+  try { const s = fs.statfsSync(config.storageDir); return Math.floor((s.bavail * s.bsize) / 1048576); } catch { return null; }
+}
+function quotaGuard(req: any, _res: any, next: any) {
+  if (usedBytes(req.user.id) + 1 > config.userQuotaMb * 1048576) {
+    return next(new HttpError(413, `Espace de stockage plein (${config.userQuotaMb} Mo par personne). Supprimez d'anciens fichiers.`, 'quota_exceeded'));
+  }
+  const free = freeDiskMb();
+  if (free !== null && free < config.minFreeDiskMb) {
+    console.error(`[stockage] espace disque presque plein (${free} Mo libres) : envois refusés`);
+    return next(new HttpError(507, "Le stockage du serveur est temporairement saturé. Réessayez plus tard.", 'storage_full'));
+  }
+  next();
+}
+export const uploadGuard = [uploadRate, quotaGuard];
 
 /** Vérifie la signature binaire et enregistre les métadonnées. */
 export function registerUpload(file: Express.Multer.File, owner: AuthUser, scope: string, imagesOnly = false) {

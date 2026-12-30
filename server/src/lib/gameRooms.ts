@@ -10,6 +10,11 @@ import { drawItems, ensureStarterContent, shuffleQcm } from './gameItems.ts';
  */
 export const LIMITS = { duel: 2, salon: 10 };   // salon : 10 par défaut ; l'organisateur peut choisir un autre plafond, ou aucun (illimité)
 export const MIN_QUESTIONS = 3;
+/** Au-delà, l'état envoyé à chaque joueur est ALLÉGÉ (classement des meilleurs + soi-même) : sinon chaque réponse rediffuserait la liste entière à tous (n²). */
+export const BIG_ROOM = 50;
+export const TOP_SHOWN = 20;
+/** Même « illimité » a un plafond de sécurité par salon : au-delà, la mémoire et la bande passante du serveur ne suivent plus. */
+export const HARD_MAX = 5000;
 export const TIMINGS = { minSeconds: 8, revealMs: 3500, graceMs: 400, dropMs: 15_000, idleMs: 30 * 60_000, doneKeepMs: 10 * 60_000 };
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans 0, O, 1, I
 
@@ -27,14 +32,14 @@ const inRoom = new Map<number, string>();
 let server: Server | undefined;
 
 export const resetGameRooms = () => { for (const r of rooms.values()) clearTimeout(r.timer); for (const r of rooms.values()) for (const p of r.players.values()) clearTimeout(p.drop); rooms.clear(); inRoom.clear(); };
-const cap = (r: Room) => (r.mode === 'duel' ? LIMITS.duel : r.max);
+const cap = (r: Room) => (r.mode === 'duel' ? LIMITS.duel : Math.min(r.max, HARD_MAX));
 const tell = (users: Iterable<number>, event: string, payload: unknown) => { for (const u of users) server?.to(`user:${u}`).emit(event, payload); };
 const live = (r: Room) => [...r.players.values()].filter((p) => p.connected);
 
-function view(r: Room) {
+function view(r: Room, uid?: number) {
   const q = r.questions[r.index - 1];
   const base: any = {
-    code: r.code, mode: r.mode, hostId: r.hostId, subject: r.subject, total: r.questions.length, seconds: r.seconds, phase: r.phase, index: r.index, capacity: Number.isFinite(cap(r)) ? cap(r) : null, serverNow: Date.now(),
+    code: r.code, mode: r.mode, hostId: r.hostId, subject: r.subject, total: r.questions.length, seconds: r.seconds, phase: r.phase, index: r.index, capacity: Number.isFinite(cap(r)) && (r.mode === 'duel' || Number.isFinite(r.max)) ? cap(r) : null, serverNow: Date.now(),
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, score: p.score, answered: p.choice !== null, connected: p.connected })),
   };
   if (r.phase === 'question' && q) { base.question = { q: q.q, choices: q.choices }; base.deadline = r.deadline; }
@@ -43,9 +48,31 @@ function view(r: Room) {
     base.reveal = { answer: q.answer, explanation: q.explanation, results: [...r.players.values()].map((p) => ({ id: p.id, choice: p.choice, correct: p.choice === q.answer, gained: p.gained })) };
   }
   if (r.phase === 'done') { base.ranking = r.ranking; base.forfeit = r.forfeit ?? null; }
+  if (r.players.size > BIG_ROOM) {
+    // Salon très peuplé : meilleurs scores + soi-même + organisateur ; les effectifs complets passent en compteurs.
+    const all: any[] = base.players;
+    base.playerCount = all.length;
+    base.answeredCount = all.filter((p) => p.answered).length;
+    const keep = new Set<number>([r.hostId, ...(uid !== undefined ? [uid] : []), ...[...all].sort((a, b) => b.score - a.score).slice(0, TOP_SHOWN).map((p) => p.id)]);
+    base.players = all.filter((p) => keep.has(p.id));
+    if (base.reveal) base.reveal.results = base.reveal.results.filter((x: any) => x.id === uid);
+    if (base.ranking) {
+      const top = base.ranking.slice(0, TOP_SHOWN), mine = base.ranking.find((x: any) => x.id === uid);
+      base.ranking = mine && !top.includes(mine) ? [...top, mine] : top;
+    }
+  }
   return base;
 }
-const push = (r: Room) => tell(r.players.keys(), 'game:state', view(r));
+/** Pousse l'état tout de suite (petit salon) ou au plus une fois par 700 ms (salon très peuplé : un envoi par réponse serait ruineux). */
+const pending = new Set<string>();
+const pushSoon = (r: Room) => {
+  if (r.players.size <= BIG_ROOM) return push(r);
+  if (pending.has(r.code)) return;
+  pending.add(r.code);
+  const t = setTimeout(() => { pending.delete(r.code); if (rooms.get(r.code) === r && r.phase === 'question') push(r); }, 700);
+  t.unref?.();
+};
+const push = (r: Room) => { for (const id of r.players.keys()) tell([id], 'game:state', view(r, id)); };
 
 function newCode() {
   for (let i = 0; i < 50; i++) {
@@ -185,7 +212,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     const r: Room = { code: newCode(), mode, max, hostId: me.id, subject, seconds, questions, players: new Map(), phase: 'lobby', index: 0, deadline: 0, startedAt: 0 };
     r.players.set(me.id, { id: me.id, name: me.name, score: 0, choice: null, answeredAt: null, gained: 0, connected: true });
     rooms.set(r.code, r); inRoom.set(me.id, r.code); armIdle(r, TIMINGS.idleMs);
-    return { ok: true, state: view(r) };
+    return { ok: true, state: view(r, me.id) };
   }));
 
   socket.on('game:join', safe((p) => {
@@ -194,7 +221,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     const known = r.players.get(me.id);
     if (known) {   // retour après une coupure
       clearTimeout(known.drop); known.connected = true; inRoom.set(me.id, r.code); push(r);
-      return { ok: true, state: view(r) };
+      return { ok: true, state: view(r, me.id) };
     }
     if (r.phase !== 'lobby') return fail('La partie a déjà commencé');
     if (r.players.size >= cap(r)) return fail(r.mode === 'duel' ? 'Ce duel est déjà complet' : 'Ce salon est complet');
@@ -202,7 +229,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     if (other) { if (other.phase === 'lobby' || other.phase === 'done') leave(other, me.id); else return fail('Vous êtes déjà dans une partie en cours'); }
     r.players.set(me.id, { id: me.id, name: me.name, score: 0, choice: null, answeredAt: null, gained: 0, connected: true });
     inRoom.set(me.id, r.code); push(r);
-    return { ok: true, state: view(r) };
+    return { ok: true, state: view(r, me.id) };
   }));
 
   socket.on('game:start', safe((p) => {
@@ -228,11 +255,11 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     if (t > r.deadline + TIMINGS.graceMs) return fail('Temps écoulé');
     pl.choice = choice; pl.answeredAt = Math.min(t, r.deadline);
     maybeReveal(r);
-    if (r.phase === 'question') push(r);
+    if (r.phase === 'question') pushSoon(r);
     return { ok: true };
   }));
 
-  socket.on('game:state', safe((p) => { const r = roomOf(p.code); return r ? { ok: true, state: view(r) } : fail('Partie introuvable'); }));
+  socket.on('game:state', safe((p) => { const r = roomOf(p.code); return r ? { ok: true, state: view(r, me.id) } : fail('Partie introuvable'); }));
   socket.on('game:leave', safe((p) => { const r = roomOf(p.code); if (r) leave(r, me.id); return { ok: true }; }));
 
   socket.on('disconnect', () => {

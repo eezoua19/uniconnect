@@ -39,6 +39,10 @@ export const config = {
   mfaRequiredRoles: list(env.MFA_REQUIRED_ROLES, ['superadmin', 'admin']),
   maxSuperadmins: Number(env.MAX_SUPERADMINS ?? 3),
   maxUploadMb: Number(env.MAX_UPLOAD_MB ?? 15),
+  // Espace de stockage par personne (Mo) et espace disque libre minimal (Mo) sous lequel les envois sont refusés : un compte (inscriptions
+  // ouvertes) ne peut pas remplir le disque à lui seul, et le site ne tombe pas en panne disque pleine.
+  userQuotaMb: Number(env.USER_QUOTA_MB ?? 300),
+  minFreeDiskMb: Number(env.MIN_FREE_DISK_MB ?? 300),
   allowRegistration: (env.ALLOW_REGISTRATION ?? 'true') === 'true',
   // Confirmation par e-mail à l'inscription : activée par défaut en production (nécessite un SMTP configuré), désactivée en développement.
   requireEmailVerification: (env.REQUIRE_EMAIL_VERIFICATION || (env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',

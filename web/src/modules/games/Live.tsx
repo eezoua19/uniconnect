@@ -10,7 +10,7 @@ import { I } from '../../components/icons';
 interface LivePlayer { id: number; name: string; score: number; answered: boolean; connected: boolean }
 interface LiveState {
   code: string; mode: 'duel' | 'salon'; hostId: number; subject: string | null; total: number; seconds: number; phase: 'lobby' | 'question' | 'reveal' | 'done'; index: number; capacity: number | null; serverNow: number;
-  players: LivePlayer[]; question?: { q: string; choices: string[] }; deadline?: number;
+  players: LivePlayer[]; playerCount?: number; answeredCount?: number; question?: { q: string; choices: string[] }; deadline?: number;
   reveal?: { answer: number; explanation: string | null; results: { id: number; choice: number | null; correct: boolean; gained: number }[] };
   ranking?: { id: number; name: string; score: number; rank: number }[]; forfeit?: number | null;
 }
@@ -129,8 +129,8 @@ export function LivePage() {
 
         {st.phase === 'lobby' && <>
           <h2 className="game-q">En attente des joueurs</h2>
-          <p className="muted small">{st.players.length}{st.capacity ? ` / ${st.capacity}` : ""} joueur{st.players.length > 1 ? "s" : ""}{st.capacity ? "" : " (sans limite)"} · {st.total} questions · {st.seconds} s par question. Partagez le code <strong>{st.code}</strong>.</p>
-          <ul className="live-players">{st.players.map((p) => <li key={p.id}><I.users size={16} /> {p.name}{p.id === st.hostId ? ' (organisateur)' : ''}</li>)}</ul>
+          <p className="muted small">{st.playerCount ?? st.players.length}{st.capacity ? ` / ${st.capacity}` : ""} joueur{(st.playerCount ?? st.players.length) > 1 ? "s" : ""}{st.capacity ? "" : " (sans limite)"} · {st.total} questions · {st.seconds} s par question. Partagez le code <strong>{st.code}</strong>.</p>
+          <ul className="live-players">{st.players.map((p) => <li key={p.id}><I.users size={16} /> {p.name}{p.id === st.hostId ? ' (organisateur)' : ''}</li>)}{st.playerCount !== undefined && st.playerCount > st.players.length && <li className="muted">… et {st.playerCount - st.players.length} autres joueurs</li>}</ul>
           {isHost ? <Button variant="primary" loading={busy} disabled={st.players.length < 2} onClick={() => void run('game:start', { code: st.code })}>{st.players.length < 2 ? 'Il faut au moins deux joueurs' : 'Lancer la partie'}</Button>
             : <p role="status" className="muted">L’organisateur lancera la partie dans un instant…</p>}
         </>}

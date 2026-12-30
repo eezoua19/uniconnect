@@ -111,7 +111,7 @@ describe('MFA des rôles sensibles', () => {
   test('l’étudiant n’est pas soumis à la MFA', async () => {
     const c = w.client();
     const r = await c.login('stu1@test.ci');
-    assert.deepEqual(r.json.mfa, { required: false, enabled: false, verified: true });
+    assert.deepEqual(r.json.mfa, { required: false, enabled: false, verified: true, enrollCode: false });
     assert.equal((await c.get('/api/dashboard')).status, 200, 'accès immédiat, sans second facteur');
   });
 });
