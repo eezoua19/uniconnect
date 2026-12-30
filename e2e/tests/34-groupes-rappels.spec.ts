@@ -32,7 +32,7 @@ const accessible = async (p: Page, label: string) => {
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} → ${v.nodes[0].target}`), label).toEqual([]);
 };
 const info = (p: Page) => p.getByRole('button', { name: 'Informations sur la discussion' }).click();
-const write = async (p: Page, text: string) => { await p.getByLabel('Votre message').fill(text); await p.keyboard.press('Enter'); await expect(p.locator('.msg', { hasText: text }).last()).toBeVisible(); };
+const write = async (p: Page, text: string) => { await p.getByLabel('Ton message').fill(text); await p.keyboard.press('Enter'); await expect(p.locator('.msg', { hasText: text }).last()).toBeVisible(); };
 /** Ouvre les actions d'un message : au survol sur ordinateur, après un appui sur la bulle sur écran tactile. */
 const menu = async (p: Page, text: string) => {
   const m = p.locator('.msg', { hasText: text }).last();
@@ -47,7 +47,7 @@ test('groupe : photo, nom, responsable, ajouter et retirer un membre ; fichiers 
   const a = await enter(browser, EMAILS[0]), b = await enter(browser, EMAILS[1], PHONE);
   const errors = [trackErrors(a), trackErrors(b)];
   const conv = await newGroup(a, 'Exposé', [EMAILS[1]]);
-  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Votre message')).toBeVisible(); }
+  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Ton message')).toBeVisible(); }
   await a.waitForTimeout(2000);
 
   // simple membre : il voit, il ne gère pas
@@ -98,7 +98,7 @@ test('sondage anonyme avec date de fin ; rappel proposé à partir de l’heure 
   const a = await enter(browser, EMAILS[0]), b = await enter(browser, EMAILS[1], PHONE);
   const errors = [trackErrors(a), trackErrors(b)];
   const conv = await newGroup(a, 'Vote secret', [EMAILS[1]]);
-  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Votre message')).toBeVisible(); }
+  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Ton message')).toBeVisible(); }
   await a.waitForTimeout(2000);
   await a.getByRole('button', { name: 'Plus d’options' }).click(); await a.getByRole('button', { name: 'Sondage' }).click();
   await a.getByLabel('Question').fill('Le cours est clair ?'); await a.getByLabel('Choix 1').fill('Oui'); await a.getByLabel('Choix 2').fill('Non');

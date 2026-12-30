@@ -175,7 +175,7 @@ router.post('/clubs', requirePerm('social.use'), (req, res) => {
   if (get('SELECT 1 FROM clubs WHERE name = ? COLLATE NOCASE AND archived_at IS NULL', b.name)) throw conflict('Un club porte déjà ce nom');
   // Garde-fou contre les créations en rafale : 3 clubs actifs créés au plus par personne (sauf modération)
   if (!can(u, 'clubs.moderate') && get<{ n: number }>('SELECT COUNT(*) AS n FROM clubs WHERE created_by = ? AND archived_at IS NULL', u.id)!.n >= 3)
-    throw new HttpError(429, 'Vous avez déjà créé 3 clubs actifs.', 'quota');
+    throw new HttpError(429, 'Tu as déjà créé 3 clubs actifs.', 'quota');
   // Un ancien club archivé du même nom va être effacé : ses publications partent d'abord, avec leurs photos
   removeClubPosts(all<{ id: number }>('SELECT p.id FROM club_posts p JOIN clubs c ON c.id = p.club_id WHERE c.name = ? COLLATE NOCASE AND c.archived_at IS NOT NULL', b.name).map((r) => r.id));
   const id = tx(() => {
@@ -225,7 +225,7 @@ router.post('/clubs/:id/leave', requirePerm('social.use'), (req, res) => {
   const others = get<{ n: number }>('SELECT COUNT(*) AS n FROM club_members WHERE club_id = ? AND user_id != ?', c.id, u.id)!.n;
   const otherLeads = get<{ n: number }>("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ? AND user_id != ? AND role = 'lead'", c.id, u.id)!.n;
   if (role === 'lead' && others > 0 && otherLeads === 0)
-    throw new HttpError(409, 'Nommez un autre responsable avant de quitter le club.', 'last_lead');
+    throw new HttpError(409, 'Nomme un autre responsable avant de quitter le club.', 'last_lead');
   tx(() => {
     run('DELETE FROM club_members WHERE club_id = ? AND user_id = ?', c.id, u.id);
     if (others === 0) run('UPDATE clubs SET archived_at = ? WHERE id = ?', now(), c.id);   // dernier membre parti : le club est fermé
@@ -243,7 +243,7 @@ router.post('/clubs/:id/members/:userId/role', requirePerm('social.use'), (req, 
     throw new HttpError(409, 'Le club doit garder au moins un responsable.', 'last_lead');
   run('UPDATE club_members SET role = ? WHERE club_id = ? AND user_id = ?', role, c.id, target);
   audit(req, 'social.club_role', 'club', c.id, { user: target, role });
-  if (role === 'lead') notify([target], { category: 'community', title: `Vous êtes responsable de ${c.name}`, link: `/communaute/clubs/${c.id}`, dedupeKey: `club-lead:${c.id}:${target}` });
+  if (role === 'lead') notify([target], { category: 'community', title: `Tu es responsable de ${c.name}`, link: `/communaute/clubs/${c.id}`, dedupeKey: `club-lead:${c.id}:${target}` });
   res.json({ ok: true });
 });
 
@@ -310,13 +310,13 @@ router.post('/clubs/:id/posts', requirePerm('social.use'), (req, res) => {
   const u = req.user!;
   const c = loadClub(Number(req.params.id));
   const role = roleIn(c.id, u.id);
-  if (!role) throw forbidden('Rejoignez le club pour publier dans son fil');
+  if (!role) throw forbidden('Rejoins le club pour publier dans son fil');
   const b = parse(postSchema, req.body);
   const photos = [...new Set(b.photos)];
-  if (!b.body && !photos.length) throw badRequest('Écrivez un message ou ajoutez une photo');
+  if (!b.body && !photos.length) throw badRequest('Écris un message ou ajoute une photo');
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   if (get<{ n: number }>('SELECT COUNT(*) AS n FROM club_posts WHERE user_id = ? AND created_at > ?', u.id, hourAgo)!.n >= POSTS_PER_HOUR)
-    throw new HttpError(429, 'Vous avez beaucoup publié depuis une heure : réessayez un peu plus tard.', 'quota');
+    throw new HttpError(429, 'Tu as beaucoup publié depuis une heure : réessaie un peu plus tard.', 'quota');
   const id = tx(() => {
     const r = run('INSERT INTO club_posts(club_id, user_id, body) VALUES (?,?,?)', c.id, u.id, b.body);
     photos.forEach((f, i) => run('INSERT INTO club_post_photos(post_id, file_id, ord) VALUES (?,?,?)', r.id, claimFile(f, u, 'club', r.id), i));
@@ -344,7 +344,7 @@ router.delete('/club-posts/:id', requirePerm('social.use'), (req, res) => {
   run("UPDATE reports SET status = 'resolved', handled_by = ?, handled_at = ? WHERE entity = 'club_post' AND entity_id = ? AND status = 'open'", u.id, now(), p.id);
   if (!mine) {
     audit(req, 'social.club_post_removed', 'club_post', p.id, { club: p.club_id, author: p.user_id }, 'warning');
-    notify([p.user_id], { category: 'community', title: `Votre publication dans ${loadClub(p.club_id).name} a été retirée`, link: `/communaute/clubs/${p.club_id}`, dedupeKey: `club-post-removed:${p.id}` });
+    notify([p.user_id], { category: 'community', title: `Ta publication dans ${loadClub(p.club_id).name} a été retirée`, link: `/communaute/clubs/${p.club_id}`, dedupeKey: `club-post-removed:${p.id}` });
   }
   res.json({ ok: true });
 });
@@ -386,7 +386,7 @@ router.post('/help', requirePerm('social.use'), (req, res) => {
   const u = req.user!;
   const b = parse(helpSchema, req.body);
   if (get<{ n: number }>("SELECT COUNT(*) AS n FROM help_posts WHERE user_id = ? AND status = 'open'", u.id)!.n >= 10)
-    throw new HttpError(429, 'Vous avez déjà 10 annonces d’entraide ouvertes : fermez-en une avant d’en publier une autre.', 'quota');
+    throw new HttpError(429, 'Tu as déjà 10 annonces d’entraide ouvertes : ferme-en une avant d’en publier une autre.', 'quota');
   const r = run('INSERT INTO help_posts(user_id, kind, topic, details) VALUES (?,?,?,?)', u.id, b.kind, b.topic, b.details ?? null);
   res.status(201).json({ id: r.id });
 });

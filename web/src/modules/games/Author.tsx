@@ -42,7 +42,7 @@ export function Author() {
   return (
     <section className="card stack" style={{ ['--gap' as any]: '14px' }} aria-labelledby="author-title">
       <div className="card-head"><h4 id="author-title">Ajouter du contenu aux jeux</h4></div>
-      <p className="small muted">Vos questions et termes apparaissent chez tous les étudiants, dans la matière que vous indiquez.</p>
+      <p className="small muted">Tes questions et termes apparaissent chez tous les étudiants, dans la matière que tu indiques.</p>
       <form className="stack" style={{ ['--gap' as any]: '12px' }} onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <div className="row wrap">
           <div className="field"><label htmlFor="au-kind">Type</label><select id="au-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></div>
@@ -69,7 +69,7 @@ export function Author() {
         <div><Button type="submit" variant="primary" loading={add.isPending}>Ajouter</Button></div>
       </form>
       <h5 className="eyebrow">Mes contenus</h5>
-      {mine.isLoading ? <ListSkeleton rows={2} /> : mine.error ? <ErrorBox error={mine.error} retry={() => mine.refetch()} /> : mine.data!.length === 0 ? <p className="muted small">Vous n’avez encore rien ajouté.</p> : (
+      {mine.isLoading ? <ListSkeleton rows={2} /> : mine.error ? <ErrorBox error={mine.error} retry={() => mine.refetch()} /> : mine.data!.length === 0 ? <p className="muted small">Tu n’as encore rien ajouté.</p> : (
         <ul className="plain-list">{mine.data!.map((m) => (
           <li key={m.id} className="row spread small"><span><strong>{m.subject}</strong> · {KINDS.find((k) => k.id === m.kind)?.label} · {m.payload.q ?? m.payload.term ?? m.payload.title ?? m.payload.prompt}</span>
             <Button size="sm" variant="ghost" onClick={() => { if (window.confirm('Retirer ce contenu des jeux ?')) remove.mutate(m.id); }}>Retirer</Button></li>

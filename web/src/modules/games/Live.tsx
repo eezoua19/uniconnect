@@ -25,7 +25,7 @@ function send(ev: string, payload: object): Promise<any> {
       if (s?.connected) {
         const t = window.setTimeout(() => resolve({ ok: false, error: 'Le serveur ne répond pas' }), 8000);
         s.emit(ev, payload, (r: any) => { window.clearTimeout(t); resolve(r ?? { ok: false, error: 'Pas de réponse' }); });
-      } else if (++tries > 40) resolve({ ok: false, error: 'Connexion temps réel indisponible. Rechargez la page.' });
+      } else if (++tries > 40) resolve({ ok: false, error: 'Connexion temps réel indisponible. Recharge la page.' });
       else window.setTimeout(go, 250);
     };
     go();
@@ -108,7 +108,7 @@ export function LivePage() {
               <input className="input grow code-input" aria-label="Code de la partie" placeholder="ABCDE" maxLength={5} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
               <Button type="submit" variant="secondary" loading={busy} disabled={code.trim().length < 5}>Rejoindre</Button>
             </form>
-            <p className="small muted">Demandez le code de cinq caractères à la personne qui a créé la partie.</p>
+            <p className="small muted">Demande le code de cinq caractères à la personne qui a créé la partie.</p>
           </section>
         </div>
       </div>
@@ -129,7 +129,7 @@ export function LivePage() {
 
         {st.phase === 'lobby' && <>
           <h2 className="game-q">En attente des joueurs</h2>
-          <p className="muted small">{st.playerCount ?? st.players.length}{st.capacity ? ` / ${st.capacity}` : ""} joueur{(st.playerCount ?? st.players.length) > 1 ? "s" : ""}{st.capacity ? "" : " (sans limite)"} · {st.total} questions · {st.seconds} s par question. Partagez le code <strong>{st.code}</strong>.</p>
+          <p className="muted small">{st.playerCount ?? st.players.length}{st.capacity ? ` / ${st.capacity}` : ""} joueur{(st.playerCount ?? st.players.length) > 1 ? "s" : ""}{st.capacity ? "" : " (sans limite)"} · {st.total} questions · {st.seconds} s par question. Partage le code <strong>{st.code}</strong>.</p>
           <ul className="live-players">{st.players.map((p) => <li key={p.id}><I.users size={16} /> {p.name}{p.id === st.hostId ? ' (organisateur)' : ''}</li>)}{st.playerCount !== undefined && st.playerCount > st.players.length && <li className="muted">… et {st.playerCount - st.players.length} autres joueurs</li>}</ul>
           {isHost ? <Button variant="primary" loading={busy} disabled={st.players.length < 2} onClick={() => void run('game:start', { code: st.code })}>{st.players.length < 2 ? 'Il faut au moins deux joueurs' : 'Lancer la partie'}</Button>
             : <p role="status" className="muted">L’organisateur lancera la partie dans un instant…</p>}

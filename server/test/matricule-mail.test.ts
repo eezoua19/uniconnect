@@ -65,13 +65,13 @@ describe('Envoi par l’API HTTP de Brevo', () => {
   });
   test('la clé Brevo suffit : le message part avec la clé, l’expéditeur et le texte', async () => {
     assert.ok(mailEnabled());
-    queueMail('dest@test.ci', 'Votre code : 123456', 'Corps\n\n    123456\n');
+    queueMail('dest@test.ci', 'Ton code : 123456', 'Corps\n\n    123456\n');
     assert.equal((await flushMail()).sent, 1);
     const m = got.at(-1);
     assert.equal(m.url, '/v3/smtp/email'); assert.equal(m.key, 'cle-test');
     assert.deepEqual(m.body.sender, { name: 'UniConnect', email: 'uniconnect.test@gmail.com' });
     assert.deepEqual(m.body.to, [{ email: 'dest@test.ci' }]);
-    assert.equal(m.body.subject, 'Votre code : 123456'); assert.match(m.body.textContent, /123456/);
+    assert.equal(m.body.subject, 'Ton code : 123456'); assert.match(m.body.textContent, /123456/);
     assert.equal(db.get<any>("SELECT status FROM mail_outbox WHERE to_email = 'dest@test.ci'").status, 'sent');
   });
   test('un refus de Brevo est retenté et l’erreur est lisible par l’administration', async () => {

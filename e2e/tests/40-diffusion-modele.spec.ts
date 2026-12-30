@@ -30,7 +30,7 @@ test('bonne rentrée : modèle, programmée, modifiée avant l’envoi, envoyée
   await p.getByText(title).first().click();
   const report = p.getByRole('region', { name: 'Rapport de diffusion' });
   await expect(report).toContainText('Programmée le');
-  await expect(report).toContainText('Vous pouvez encore la modifier');
+  await expect(report).toContainText('Tu peux encore la modifier');
 
   // modification avant l'envoi
   await p.getByRole('button', { name: 'Modifier', exact: true }).click();

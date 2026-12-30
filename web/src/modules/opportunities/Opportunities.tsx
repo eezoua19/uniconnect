@@ -51,7 +51,7 @@ function OppForm({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Proposer une opportunité" wide onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>{can('opportunities.approve') ? 'Publier' : 'Envoyer pour validation'}</Button></>}>
       <div className="stack">
-        {!can('opportunities.approve') && <div className="alert info">Votre proposition sera relue par un responsable avant publication.</div>}
+        {!can('opportunities.approve') && <div className="alert info">Ta proposition sera relue par un responsable avant publication.</div>}
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><Field label="Type">{(id) => <select id={id} className="select" value={f.kind} onChange={set('kind')}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field><TextField label="Organisation" value={f.organization} onChange={set('organization')} error={err.organization} /></div>
         <TextField label="Titre" value={f.title} onChange={set('title')} error={err.title} />
         <Field label="Description" error={err.description}>{(id) => <textarea id={id} className="textarea" value={f.description} onChange={set('description')} />}</Field>
@@ -73,7 +73,7 @@ function AlertsModal({ onClose }: { onClose: () => void }) {
   const save = useMutation({ mutationFn: () => api.put('/opportunities/alerts/me', { kinds: cur }), onSuccess: () => { toast('Alertes enregistrées', 'success'); onClose(); } });
   return (
     <Modal title="Mes alertes" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>Enregistrer</Button></>}>
-      <p className="muted" style={{ marginBottom: 12 }}>Recevez une notification quand une opportunité de ces types est publiée.</p>
+      <p className="muted" style={{ marginBottom: 12 }}>Reçois une notification quand une opportunité de ces types est publiée.</p>
       <div className="stack" style={{ ['--gap' as any]: '10px' }}>{Object.entries(KINDS).map(([k, v]) => <label key={k} className="check"><input type="checkbox" checked={cur.includes(k)} onChange={(e) => setSel(e.target.checked ? [...cur, k] : cur.filter((x: string) => x !== k))} /> {v}</label>)}</div>
     </Modal>
   );
@@ -113,7 +113,7 @@ function SourceLine({ o, detailed }: { o: any; detailed?: boolean }) {
     <div className="small muted" style={{ marginTop: 4 }}>
       {o.source && <>Source : <strong>{o.source}</strong></>}
       {o.verified_at && <> · vérifiée le {fmtDate(o.verified_at)}</>}
-      {detailed && !o.official && o.source && <> · site non gouvernemental : confirmez les conditions auprès de l’organisme</>}
+      {detailed && !o.official && o.source && <> · site non gouvernemental : confirme les conditions auprès de l’organisme</>}
     </div>
   );
 }
@@ -172,7 +172,7 @@ function ImportOpportunities({ onClose }: { onClose: () => void }) {
         <Button loading={check.isPending} disabled={!csv} onClick={() => check.mutate()}>Vérifier le fichier</Button>
         <Button variant="primary" loading={write.isPending} disabled={!ok} onClick={() => write.mutate()}>{res?.importable ? `Publier ${res.importable} offre${res.importable > 1 ? 's' : ''}` : 'Publier'}</Button></>}>
       <div className="stack">
-        <p className="small muted">Relevez les offres sur emploi.ci ou sur un site officiel (bourses.diplomatie.gouv.ci, fonctionpublique.gouv.ci, AEJ…). Colonnes : <code>type</code> (stage, bourse, concours, formation, emploi), <code>titre</code>, <code>organisme</code>, <code>description</code>, <code>lien</code> (obligatoires), puis <code>eligibilite</code>, <code>lieu</code>, <code>date_limite</code> (JJ/MM/AAAA) et <code>source</code>. Les liens déjà présents sont ignorés.</p>
+        <p className="small muted">Relève les offres sur emploi.ci ou sur un site officiel (bourses.diplomatie.gouv.ci, fonctionpublique.gouv.ci, AEJ…). Colonnes : <code>type</code> (stage, bourse, concours, formation, emploi), <code>titre</code>, <code>organisme</code>, <code>description</code>, <code>lien</code> (obligatoires), puis <code>eligibilite</code>, <code>lieu</code>, <code>date_limite</code> (JJ/MM/AAAA) et <code>source</code>. Les liens déjà présents sont ignorés.</p>
         <div className="row wrap"><FilePicker onPick={pick} accept=".csv,text/csv,text/plain" label="Choisir un fichier CSV" /><Button variant="ghost" size="sm" onClick={downloadModel}>Télécharger un modèle</Button>{name && <span className="small muted">{name}</span>}</div>
         {err && <div className="alert error" role="alert">{err}</div>}
         {res && (

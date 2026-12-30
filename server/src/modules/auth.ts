@@ -29,7 +29,7 @@ const isTest = process.env.NODE_ENV === 'test';
 const limiter = (limit: number, onlyFailures: boolean) => rateLimit({
   windowMs: 15 * 60_000, limit: isTest ? 1000 : limit, skipSuccessfulRequests: onlyFailures,
   standardHeaders: 'draft-8', legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } },
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans quelques minutes.' } },
 });
 const registerLimiter = limiter(60, false);       // création de comptes : tout appel compte, pour freiner le spam
 const loginLimiter = limiter(40, true);           // connexion : échecs uniquement (le verrouillage par compte s'ajoute)
@@ -105,13 +105,13 @@ const registerSchema = z.object({
   group_id: optId,
 });
 
-const PENDING_BODY = { pending: true, message: `Si cette adresse peut être utilisée, un code à 6 chiffres vient d'être envoyé (valable ${CODE_TTL_MIN} minutes). Saisissez-le pour activer votre compte.` };
+const PENDING_BODY = { pending: true, message: `Si cette adresse peut être utilisée, un code à 6 chiffres vient d'être envoyé (valable ${CODE_TTL_MIN} minutes). Saisis-le pour activer ton compte.` };
 
 function sendVerification(userId: number, email: string, firstName: string) {
   const code = issueCode(userId, 'verify');
   if (!code) return;   // un code vient d'être envoyé : on n'en renvoie pas (la réponse reste identique)
-  queueMail(email, `Votre code de confirmation UniConnect : ${code}`,
-    `Bonjour ${firstName},\n\nVotre code de confirmation UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Saisissez-le sur la page de confirmation pour activer votre compte.\nNe le communiquez à personne : l'équipe UniConnect ne vous le demandera jamais.\n\nSi vous n'êtes pas à l'origine de cette inscription, ignorez ce message : aucun compte ne sera activé.`);
+  queueMail(email, `Ton code de confirmation UniConnect : ${code}`,
+    `Bonjour ${firstName},\n\nTon code de confirmation UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Saisis-le sur la page de confirmation pour activer ton compte.\nNe le communique à personne : l'équipe UniConnect ne te le demandera jamais.\n\nSi tu n'es pas à l'origine de cette inscription, ignore ce message : aucun compte ne sera activé.`);
   flushMailSoon();   // l'étudiant attend son code devant l'écran : envoi immédiat, sans attendre le planificateur
 }
 
@@ -119,7 +119,7 @@ router.post('/register', registerLimiter, spamGuard((res) => res.status(202).jso
   if (!registrationOpen()) throw new HttpError(403, config.allowRegistration ? 'Les inscriptions ouvriront dès que l’envoi des codes par e-mail sera configuré.' : 'Les inscriptions sont fermées', 'registration_closed');
   const body = parse(registerSchema, req.body);
   if (config.registrationDomain && !body.email.endsWith('@' + config.registrationDomain)) {
-    throw badRequest(`Utilisez votre adresse institutionnelle (@${config.registrationDomain})`);
+    throw badRequest(`Utilise ton adresse institutionnelle (@${config.registrationDomain})`);
   }
   const issues = passwordIssues(body.password);
   if (issues.length) throw new HttpError(422, 'Mot de passe trop faible', 'validation', { password: `Il doit contenir ${issues.join(', ')}` });
@@ -145,8 +145,8 @@ router.post('/register', registerLimiter, spamGuard((res) => res.status(202).jso
     const taken = (byEmail && byEmail.status !== 'pending') || (byMatricule && byMatricule.status !== 'pending');
     if (taken) {
       // Réponse identique à une inscription réussie : on ne révèle pas que l'adresse ou le matricule existent. Le titulaire est prévenu.
-      if (byEmail && byEmail.status === 'active') queueMail(byEmail.email, 'Tentative d\'inscription avec votre adresse',
-        `Bonjour ${byEmail.first_name},\n\nQuelqu'un vient d'essayer de créer un compte UniConnect avec votre adresse. Vous en avez déjà un : connectez-vous, ou utilisez « Mot de passe oublié ».\nSi ce n'était pas vous, ignorez ce message.`);
+      if (byEmail && byEmail.status === 'active') queueMail(byEmail.email, 'Tentative d\'inscription avec ton adresse',
+        `Bonjour ${byEmail.first_name},\n\nQuelqu'un vient d'essayer de créer un compte UniConnect avec ton adresse. Tu en as déjà un : connecte-toi, ou utilise « Mot de passe oublié ».\nSi ce n'était pas te, ignore ce message.`);
       audit(req, 'auth.register_duplicate', null, null, null, 'warning');
       return res.status(202).json(PENDING_BODY);
     }
@@ -171,7 +171,7 @@ router.post('/register', registerLimiter, spamGuard((res) => res.status(202).jso
   res.status(201).json(meResponse(userId, true));
 });
 
-const INVALID_CODE = "Code incorrect ou expiré. Vérifiez le code reçu par e-mail ou demandez-en un nouveau.";
+const INVALID_CODE = "Code incorrect ou expiré. Vérifie le code reçu par e-mail ou demande-en un nouveau.";
 router.post('/verify-email', codeLimiter, (req, res) => {
   const { email, code } = parse(z.object({ email: z.string().trim().toLowerCase().max(160), code: z.string().trim().regex(/^\d{6}$/, 'Le code comporte 6 chiffres') }), req.body);
   const u = get<any>("SELECT id FROM users WHERE email = ? AND status = 'pending'", email);
@@ -222,11 +222,11 @@ router.post('/login', loginLimiter, (req, res) => {
   }
   if (u.status === 'pending') {
     run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,0,?,?,?)', u.id, email, 'email_not_verified', req.ip, ua);
-    throw new HttpError(403, "Adresse e-mail non confirmée. Saisissez le code reçu par e-mail, ou demandez-en un nouveau.", 'email_not_verified');
+    throw new HttpError(403, "Adresse e-mail non confirmée. Saisis le code reçu par e-mail, ou demande-en un nouveau.", 'email_not_verified');
   }
   if (u.status !== 'active') {
     run('INSERT INTO login_history(user_id, email, success, reason, ip, user_agent) VALUES (?,?,0,?,?,?)', u.id, email, 'suspended', req.ip, ua);
-    throw new HttpError(403, 'Ce compte est suspendu. Contactez la scolarité.', 'suspended');
+    throw new HttpError(403, 'Ce compte est suspendu. Contacte la scolarité.', 'suspended');
   }
   run('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', u.id);
   const { roles } = loadPermissions(u.id);
@@ -250,8 +250,8 @@ function requireSession(req) {
 function sendEnrollCode(userId: number, email: string, firstName: string) {
   const code = issueCode(userId, 'enroll');
   if (!code) return;   // un code vient d'être envoyé (un par minute)
-  queueMail(email, `Votre code d'activation de la double authentification : ${code}`,
-    `Bonjour ${firstName},\n\nQuelqu'un vient de saisir votre mot de passe pour activer la double authentification de votre compte UniConnect. Code d'activation :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Si ce n'est pas vous, ne le communiquez à personne et changez votre mot de passe.`);
+  queueMail(email, `Ton code d'activation de la double authentification : ${code}`,
+    `Bonjour ${firstName},\n\nQuelqu'un vient de saisir ton mot de passe pour activer la double authentification de ton compte UniConnect. Code d'activation :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Si ce n'est pas te, ne le communique à personne et change ton mot de passe.`);
   flushMailSoon();
 }
 
@@ -270,7 +270,7 @@ router.post('/mfa/setup', codeLimiter, async (req, res) => {
     const given = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
     if (!/^\d{6}$/.test(given) || !checkCode(req.user!.id, 'enroll', given)) {
       audit(req, 'auth.mfa_enroll_code_failed', 'user', req.user!.id, null, 'warning');
-      throw new HttpError(403, "Saisissez le code d'activation reçu par e-mail.", 'enroll_code_required');
+      throw new HttpError(403, "Saisis le code d'activation reçu par e-mail.", 'enroll_code_required');
     }
   }
   // Un secret actif ne peut être remplacé que depuis une session déjà vérifiée et réauthentifiée
@@ -289,7 +289,7 @@ router.post('/mfa/verify', codeLimiter, (req, res) => {
   requireSession(req);
   const { code } = parse(z.object({ code: z.string().trim() }), req.body);
   const u = get<any>('SELECT mfa_secret, mfa_enabled FROM users WHERE id = ?', req.user!.id);
-  if (!u.mfa_secret) throw badRequest("Configurez d'abord la vérification en deux étapes");
+  if (!u.mfa_secret) throw badRequest("Configure d'abord la vérification en deux étapes");
   const plainSecret = openSecret(u.mfa_secret);
   if (!verifyTotp(plainSecret, code)) {
     audit(req, 'auth.mfa_failed', 'user', req.user!.id, null, 'warning');
@@ -344,8 +344,8 @@ router.post('/forgot', mailLimiter, spamGuard((res) => res.json(FORGOT_BODY)), (
   if (u) {
     const code = issueCode(u.id, 'reset');
     if (code) {
-      queueMail(u.email, `Code pour réinitialiser votre mot de passe UniConnect : ${code}`,
-        `Votre code pour choisir un nouveau mot de passe UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Ne le communiquez à personne.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne change pas.`);
+      queueMail(u.email, `Code pour réinitialiser ton mot de passe UniConnect : ${code}`,
+        `Ton code pour choisir un nouveau mot de passe UniConnect est :\n\n    ${code}\n\nIl est valable ${CODE_TTL_MIN} minutes. Ne le communique à personne.\nSi tu n'es pas à l'origine de cette demande, ignore ce message : ton mot de passe ne change pas.`);
       audit(req, 'auth.reset_requested', 'user', u.id);
       flushMailSoon();
     }
@@ -365,7 +365,7 @@ router.post('/reset', resetLimiter, (req, res) => {
     run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', now(), u.id);
   });
   audit(req, 'auth.password_reset', 'user', u.id, null, 'warning');
-  publish('security.alert', { userId: u.id, title: 'Mot de passe réinitialisé', body: 'Toutes vos sessions ont été fermées.' });
+  publish('security.alert', { userId: u.id, title: 'Mot de passe réinitialisé', body: 'Toutes tes sessions ont été fermées.' });
   res.json({ ok: true });
 });
 
@@ -380,7 +380,7 @@ router.post('/password', requireAuth, passwordLimiter, (req, res) => {
     run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL', now(), req.user!.id, req.user!.sessionId);
   });
   audit(req, 'auth.password_changed', 'user', req.user!.id);
-  publish('security.alert', { userId: req.user!.id, title: 'Mot de passe modifié', body: 'Vos autres sessions ont été fermées.' });
+  publish('security.alert', { userId: req.user!.id, title: 'Mot de passe modifié', body: 'Tes autres sessions ont été fermées.' });
   res.json({ ok: true });
 });
 
@@ -419,7 +419,7 @@ const profileSchema = z.object({
 // Un étudiant dont la filière n'a jamais été renseignée peut la choisir une fois (comme à l'inscription) ; ensuite seule l'administration la modifie.
 router.post('/profile/academic', requireAuth, (req, res) => {
   const u = get<any>('SELECT program_id FROM users WHERE id = ?', req.user!.id);
-  if (u.program_id != null) throw new HttpError(409, "Votre filière est déjà renseignée : demandez un changement à la scolarité.", 'already_set');
+  if (u.program_id != null) throw new HttpError(409, "Ta filière est déjà renseignée : demande un changement à la scolarité.", 'already_set');
   if (!(req.user!.roles.length === 1 && req.user!.roles[0] === 'student')) throw new HttpError(403, 'Réservé aux comptes étudiants', 'forbidden');
   const b = parse(z.object({ program_id: z.coerce.number().int().positive(), level_id: z.coerce.number().int().positive(), group_id: optId }), req.body);
   const program = get<any>('SELECT * FROM programs WHERE id = ?', b.program_id);
@@ -441,14 +441,14 @@ router.post('/profile/academic', requireAuth, (req, res) => {
 router.post('/profile/matricule', requireAuth, profileLimiter, (req, res) => {
   if (!req.user!.roles.includes('student')) throw new HttpError(403, 'Réservé aux comptes étudiants', 'forbidden');
   const u = get<any>('SELECT matricule FROM users WHERE id = ?', req.user!.id);
-  if (u.matricule) throw new HttpError(409, 'Votre matricule est déjà renseigné : demandez une correction à la scolarité.', 'already_set');
+  if (u.matricule) throw new HttpError(409, 'Ton matricule est déjà renseigné : demande une correction à la scolarité.', 'already_set');
   const { matricule } = parse(z.object({ matricule: z.string().trim().regex(MATRICULE_RE, MATRICULE_MSG) }), req.body);
   const value = matricule.toUpperCase();
   const other = get<any>('SELECT id, status FROM users WHERE matricule = ? AND id != ?', value, req.user!.id);
   if (other && other.status === 'pending') run("UPDATE users SET matricule = NULL WHERE id = ? AND status = 'pending'", other.id);   // une inscription jamais confirmée ne bloque personne
   else if (other) {
     audit(req, 'auth.matricule_conflict', 'user', req.user!.id, null, 'warning');
-    throw new HttpError(409, 'Ce matricule est déjà associé à un autre compte. Vérifiez-le, ou contactez la scolarité.', 'conflict', { matricule: 'Matricule déjà utilisé' });
+    throw new HttpError(409, 'Ce matricule est déjà associé à un autre compte. Vérifie-le, ou contacte la scolarité.', 'conflict', { matricule: 'Matricule déjà utilisé' });
   }
   run('UPDATE users SET matricule = ?, updated_at = ? WHERE id = ? AND matricule IS NULL', value, now(), req.user!.id);
   audit(req, 'auth.matricule_set', 'user', req.user!.id, { matricule: value });
@@ -495,7 +495,7 @@ router.put('/notification-settings', requireAuth, (req, res) => {
   const b = parse(z.object({
     quiet_from: z.string().regex(HHMM, 'Heure invalide (HH:MM)').nullable(), quiet_to: z.string().regex(HHMM, 'Heure invalide (HH:MM)').nullable(),
     utc_offset_min: z.number().int().min(-720).max(840).default(0), push_max_per_hour: z.number().int().min(1).max(30).default(6),
-  }).refine((v) => (v.quiet_from === null) === (v.quiet_to === null), 'Indiquez le début ET la fin de la plage de silence'), req.body);
+  }).refine((v) => (v.quiet_from === null) === (v.quiet_to === null), 'Indique le début ET la fin de la plage de silence'), req.body);
   run(`INSERT INTO notification_settings(user_id, quiet_from, quiet_to, utc_offset_min, push_max_per_hour) VALUES (?,?,?,?,?)
        ON CONFLICT(user_id) DO UPDATE SET quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, utc_offset_min = excluded.utc_offset_min, push_max_per_hour = excluded.push_max_per_hour`,
     req.user!.id, b.quiet_from, b.quiet_to, b.utc_offset_min, b.push_max_per_hour);

@@ -42,10 +42,10 @@ export function BrandEditor() {
 
   function pick(f: File | undefined) {
     if (!f) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('Choisissez une image PNG, JPEG ou WebP (le SVG n’est pas accepté).', 'error'); return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('Choisis une image PNG, JPEG ou WebP (le SVG n’est pas accepté).', 'error'); return; }
     if (f.size > 8_000_000) { toast('Image trop volumineuse (8 Mo maximum).', 'error'); return; }
     const url = URL.createObjectURL(f); const i = new Image();
-    i.onload = () => { URL.revokeObjectURL(url); if (Math.min(i.naturalWidth, i.naturalHeight) < 192) toast('Image petite (moins de 192 px) : le rendu sera flou. Préférez au moins 512 × 512.', 'error'); setImg(i); };
+    i.onload = () => { URL.revokeObjectURL(url); if (Math.min(i.naturalWidth, i.naturalHeight) < 192) toast('Image petite (moins de 192 px) : le rendu sera flou. Préfère au moins 512 × 512.', 'error'); setImg(i); };
     i.onerror = () => { URL.revokeObjectURL(url); toast('Cette image n’a pas pu être lue.', 'error'); };
     i.src = url;
   }
@@ -55,7 +55,7 @@ export function BrandEditor() {
     setBusy(true);
     try {
       const body = { any512: await toB64(render(img, 512, 1, null)), any192: await toB64(render(img, 192, 1, null)), maskable512: await toB64(render(img, 512, 0.62, bg)) };
-      for (const k of Object.keys(MAX) as (keyof typeof MAX)[]) if (body[k].length * 0.75 > MAX[k]) throw new Error('Cette image donne un fichier trop lourd : utilisez un logo plus simple (moins de couleurs, formes nettes).');
+      for (const k of Object.keys(MAX) as (keyof typeof MAX)[]) if (body[k].length * 0.75 > MAX[k]) throw new Error('Cette image donne un fichier trop lourd : utilise un logo plus simple (moins de couleurs, formes nettes).');
       await run(() => api.put('/brand/logo', body), () => { toast('Logo mis à jour partout', 'success'); setImg(null); void qc.invalidateQueries({ queryKey: ['brand'] }); });
     } catch (e) { toast(errMsg(e), 'error'); } finally { setBusy(false); }
   }
@@ -86,7 +86,7 @@ export function BrandEditor() {
           <div className="row"><Button variant="primary" loading={busy} onClick={save}>Appliquer ce logo partout</Button><Button variant="ghost" onClick={() => setImg(null)}>Annuler</Button></div>
         </div>)}
       {brand?.custom && !img && <div><Button loading={busy} onClick={reset}>Revenir au logo d’origine</Button></div>}
-      <p className="small faint">Opération sensible : votre mot de passe vous est redemandé, et le changement est inscrit dans le journal d’audit.</p>
+      <p className="small faint">Opération sensible : ton mot de passe t’est redemandé, et le changement est inscrit dans le journal d’audit.</p>
       {modal}
     </div>
   );

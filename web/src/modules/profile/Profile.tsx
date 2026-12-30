@@ -41,7 +41,7 @@ function AcademicCard() {
   });
   return (
     <div className="card stack"><h4>Compléter ma scolarité</h4>
-      <p className="small muted">Votre compte n’est rattaché à aucune filière : sans elle, l’emploi du temps, les cours, les devoirs et les examens ne peuvent pas s’afficher. Choix possible une seule fois ; ensuite, seule la scolarité peut le modifier.</p>
+      <p className="small muted">Ton compte n’est rattaché à aucune filière : sans elle, l’emploi du temps, les cours, les devoirs et les examens ne peuvent pas s’afficher. Choix possible une seule fois ; ensuite, seule la scolarité peut le modifier.</p>
       <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
         <Field label="Filière">{(id, a) => <select id={id} className="select" {...a} value={f.program_id} onChange={(e) => setF({ ...f, program_id: e.target.value, group_id: '' })}><option value="">Choisir…</option>{(refs.data?.programs ?? []).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>
         <Field label="Niveau">{(id, a) => <select id={id} className="select" {...a} value={f.level_id} onChange={(e) => setF({ ...f, level_id: e.target.value, group_id: '' })}><option value="">Choisir…</option>{(refs.data?.levels ?? []).map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}</Field>
@@ -62,8 +62,8 @@ function MatriculeCard() {
   });
   return (
     <div className="card stack"><h4>Ajouter mon matricule</h4>
-      <p className="small muted">Vous vous êtes inscrit sans matricule. Ajoutez-le dès que vous l’avez : il figure sur votre carte étudiante et permet à la scolarité de vous retrouver. Saisie possible une seule fois ; ensuite, seule la scolarité peut le corriger.</p>
-      <TextField label="Matricule" value={v} onChange={(e) => setV(e.target.value)} error={err || (v.trim() && !ok ? '4 à 20 lettres, chiffres ou tirets' : undefined)} hint="Tel qu’indiqué sur votre carte d’étudiant" />
+      <p className="small muted">Tu t’es inscrit sans matricule. Ajoute-le dès que tu l’as : il figure sur ta carte étudiante et permet à la scolarité de te retrouver. Saisie possible une seule fois ; ensuite, seule la scolarité peut le corriger.</p>
+      <TextField label="Matricule" value={v} onChange={(e) => setV(e.target.value)} error={err || (v.trim() && !ok ? '4 à 20 lettres, chiffres ou tirets' : undefined)} hint="Tel qu’indiqué sur ta carte d’étudiant" />
       <div><Button variant="primary" loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>Enregistrer mon matricule</Button></div>
     </div>
   );
@@ -89,7 +89,7 @@ function ProfileTab() {
       <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Prénom" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /><TextField label="Nom" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></div>
       <TextField label="Téléphone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint="Visible uniquement par l’administration, jamais par les autres utilisateurs" />
       <label className="field"><span className="label">Présentation (visible sur ton profil public)</span><textarea className="textarea" maxLength={500} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
-      <label className="check"><input type="checkbox" checked={mascotOn} onChange={(e) => { setMascotOn(e.target.checked); setMascotEnabled(e.target.checked); }} /> Mascotte animée « Uni » (se promène sur la page ; elle s’immobilise si vous réduisez les animations)</label>
+      <label className="check"><input type="checkbox" checked={mascotOn} onChange={(e) => { setMascotOn(e.target.checked); setMascotEnabled(e.target.checked); }} /> Mascotte animée « Uni » (se promène sur la page ; elle s’immobilise si tu réduis les animations)</label>
       <fieldset className="skin-picker">
         <legend>Aspect d’Uni</legend>
         <div className="skin-options">{SKINS.map((k) => (
@@ -115,13 +115,13 @@ function SecurityTab() {
   const [pw, setPw] = useState({ current: '', next: '' }); const [err, setErr] = useState('');
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => api.get('/auth/sessions') });
   const history = useQuery({ queryKey: ['login-history'], queryFn: () => api.get('/auth/history') });
-  const change = useMutation({ mutationFn: () => api.post('/auth/password', pw), onSuccess: () => { toast('Mot de passe modifié — vos autres sessions ont été fermées', 'success'); setPw({ current: '', next: '' }); setErr(''); qc.invalidateQueries({ queryKey: ['sessions'] }); }, onError: (e: any) => setErr(e.fields?.next ?? errMsg(e)) });
+  const change = useMutation({ mutationFn: () => api.post('/auth/password', pw), onSuccess: () => { toast('Mot de passe modifié — tes autres sessions ont été fermées', 'success'); setPw({ current: '', next: '' }); setErr(''); qc.invalidateQueries({ queryKey: ['sessions'] }); }, onError: (e: any) => setErr(e.fields?.next ?? errMsg(e)) });
   const revoke = useMutation({ mutationFn: (id: string) => api.del(`/auth/sessions/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }) });
   return (
     <div className="stack">
       <PasskeyCard />
       <div className="card stack"><h4>Double authentification</h4>
-        <p className="small muted">{me!.mfa.enabled ? 'Active : un code à 6 chiffres est demandé à chaque connexion.' : me!.mfa.required ? 'Obligatoire pour votre rôle.' : 'Non activée.'}</p>
+        <p className="small muted">{me!.mfa.enabled ? 'Active : un code à 6 chiffres est demandé à chaque connexion.' : me!.mfa.required ? 'Obligatoire pour ton rôle.' : 'Non activée.'}</p>
         <div><Badge kind={me!.mfa.enabled ? 'success' : 'warning'} dot>{me!.mfa.enabled ? 'Activée' : 'Désactivée'}</Badge></div></div>
       <div className="card stack"><h4>Changer mon mot de passe</h4>
         {err && <div className="alert error" role="alert">{err}</div>}
@@ -155,9 +155,9 @@ function PasskeyCard() {
   return (
     <div className="card stack" id="biometrie"><h4>Connexion par Face ID ou empreinte</h4>
       <BioChoice />
-      <p className="small muted">Connectez-vous d’un geste, sans taper votre mot de passe. Votre visage ou votre empreinte restent sur votre appareil : UniConnect n’en reçoit jamais de copie, seulement une clé de vérification.</p>
+      <p className="small muted">Connecte-toi d’un geste, sans taper ton mot de passe. Ton visage ou ton empreinte restent sur ton appareil : UniConnect n’en reçoit jamais de copie, seulement une clé de vérification.</p>
       {creds.map((c) => <div key={c.id} className="list-row"><I.lock size={16} className="faint" /><div className="grow"><strong>{c.name}</strong><div className="small muted">Ajouté le {fmtDateTime(c.created_at)}{c.last_used_at ? ` · utilisé ${relative(c.last_used_at)}` : ''}</div></div><Button size="sm" variant="ghost" onClick={() => confirm(`Retirer « ${c.name} » ?`) && remove(c.id)} aria-label={`Retirer ${c.name}`}>Retirer</Button></div>)}
-      {supported ? <div><Button variant="primary" loading={busy} disabled={creds.length >= 5} onClick={add}><I.shield size={16} /> Activer sur cet appareil</Button></div> : <p className="small muted">Cet appareil ou ce navigateur ne propose ni Face ID, ni empreinte, ni code de déverrouillage : ouvrez cette page depuis votre téléphone.</p>}
+      {supported ? <div><Button variant="primary" loading={busy} disabled={creds.length >= 5} onClick={add}><I.shield size={16} /> Activer sur cet appareil</Button></div> : <p className="small muted">Cet appareil ou ce navigateur ne propose ni Face ID, ni empreinte, ni code de déverrouillage : ouvre cette page depuis ton téléphone.</p>}
       {sensitive.modal}
     </div>
   );
@@ -182,7 +182,7 @@ function MyDataCard() {
   });
   return (
     <div className="card stack"><h4>Mes données personnelles</h4>
-      <p className="small muted">Téléchargez une copie de vos données (profil, dépôts, présences, messages envoyés, notifications…). Les secrets de sécurité et les données d’autres personnes n’y figurent pas.</p>
+      <p className="small muted">Télécharge une copie de tes données (profil, dépôts, présences, messages envoyés, notifications…). Les secrets de sécurité et les données d’autres personnes n’y figurent pas.</p>
       <div><Button loading={exportData.isPending} onClick={() => exportData.mutate()}>Télécharger mes données</Button></div>
       <div className="divider" />
       <h4>Supprimer mon compte</h4>
@@ -190,10 +190,10 @@ function MyDataCard() {
         <div><Button variant="danger" onClick={() => setOpen(true)}>Supprimer mon compte…</Button></div>
       ) : (
         <div className="stack">
-          <div className="alert warning" role="alert">Action définitive. Votre identité est effacée et votre accès fermé. Les copies, notes, présences et résultats déjà enregistrés sont conservés par l’établissement sans lien nominatif ; vos messages restent visibles de vos interlocuteurs sous « Compte supprimé ».</div>
+          <div className="alert warning" role="alert">Action définitive. Ton identité est effacée et ton accès fermé. Les copies, notes, présences et résultats déjà enregistrés sont conservés par l’établissement sans lien nominatif ; tes messages restent visibles de tes interlocuteurs sous « Compte supprimé ».</div>
           <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
             <TextField label="Mot de passe" type="password" autoComplete="current-password" value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} />
-            <TextField label="Tapez SUPPRIMER pour confirmer" value={del.confirmation} onChange={(e) => setDel({ ...del, confirmation: e.target.value })} />
+            <TextField label="Tape SUPPRIMER pour confirmer" value={del.confirmation} onChange={(e) => setDel({ ...del, confirmation: e.target.value })} />
           </div>
           <div className="row"><Button variant="danger" loading={remove.isPending} disabled={!del.password || del.confirmation !== 'SUPPRIMER'} onClick={() => remove.mutate()}>Supprimer définitivement</Button><Button variant="ghost" onClick={() => { setOpen(false); setDel({ password: '', confirmation: '' }); }}>Annuler</Button></div>
         </div>
@@ -215,21 +215,21 @@ function PushCard() {
   }
   async function test() {
     setBusy(true);
-    try { const r = await api.post('/push/test', {}); toast(r.sent ? 'Notification envoyée : regardez votre écran.' : 'Aucun appareil n’a reçu l’essai.', r.sent ? 'success' : 'error'); }
+    try { const r = await api.post('/push/test', {}); toast(r.sent ? 'Notification envoyée : regarde ton écran.' : 'Aucun appareil n’a reçu l’essai.', r.sent ? 'success' : 'error'); }
     catch (e) { toast(errMsg(e), 'error'); } finally { setBusy(false); }
   }
   return (
     <div className="card stack" style={{ marginBottom: 16 }}>
       <h4>Notifications sur cet appareil</h4>
-      {state === 'unsupported' && <p className="small muted">Ce navigateur ne gère pas les notifications push{needsInstallOnIos() ? ' : sur iPhone/iPad, ajoutez d’abord UniConnect à l’écran d’accueil (Partager → Sur l’écran d’accueil), puis rouvrez-le depuis l’icône' : ''}.</p>}
-      {state === 'denied' && <p className="small muted">Les notifications sont bloquées pour ce site dans votre navigateur : autorisez-les dans ses réglages, puis revenez ici.</p>}
+      {state === 'unsupported' && <p className="small muted">Ce navigateur ne gère pas les notifications push{needsInstallOnIos() ? ' : sur iPhone/iPad, ajoute d’abord UniConnect à l’écran d’accueil (Partager → Sur l’écran d’accueil), puis rouvre-le depuis l’icône' : ''}.</p>}
+      {state === 'denied' && <p className="small muted">Les notifications sont bloquées pour ce site dans ton navigateur : autorise-les dans ses réglages, puis reviens ici.</p>}
       {(state === 'on' || state === 'off') && (
         <div className="row wrap">
           <Button variant={state === 'on' ? 'secondary' : 'primary'} loading={busy} onClick={toggle}>{state === 'on' ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil'}</Button>
           {state === 'on' && <Button loading={busy} onClick={test}>Envoyer un essai</Button>}
           <span className="small faint" role="status">{state === 'on' ? 'Activées sur cet appareil.' : 'Désactivées sur cet appareil.'}</span>
         </div>)}
-      <p className="small faint">Vous recevez les mêmes notifications que dans l’application, selon les catégories choisies ci-dessous. Sur l’écran verrouillé, les messages, demandes et alertes de sécurité n’affichent que le titre. L’activation est propre à l’appareil et se retire à la déconnexion.</p>
+      <p className="small faint">Tu reçois les mêmes notifications que dans l’application, selon les catégories choisies ci-dessous. Sur l’écran verrouillé, les messages, demandes et alertes de sécurité n’affichent que le titre. L’activation est propre à l’appareil et se retire à la déconnexion.</p>
     </div>
   );
 }
@@ -256,7 +256,7 @@ function RingtoneCard() {
   return (
     <div className="card stack" style={{ marginBottom: 16 }} id="sonnerie">
       <h4>Sonnerie des appels</h4>
-      <p className="small muted">Actuelle sur cet appareil : <strong>{ringtoneLabel(cur)}</strong>. Choisissez parmi les modèles, tapez n’importe quel numéro (chaque numéro est une mélodie différente) ou prenez un fichier audio de votre appareil, d’où qu’il vienne.</p>
+      <p className="small muted">Actuelle sur cet appareil : <strong>{ringtoneLabel(cur)}</strong>. Choisis parmi les modèles, tape n’importe quel numéro (chaque numéro est une mélodie différente) ou prends un fichier audio de ton appareil, d’où qu’il vienne.</p>
       <div className="row wrap" role="group" aria-label="Modèles de sonneries">{PRESETS.map((p, i) => <button key={p} type="button" className={`chip-filter ${cur.kind === 'builtin' && cur.seed === i ? 'on' : ''}`} aria-pressed={cur.kind === 'builtin' && cur.seed === i} onClick={() => choose(i)}>{p}</button>)}</div>
       <div className="row wrap" style={{ alignItems: 'flex-end' }}>
         <TextField label="Numéro de sonnerie" type="number" min={0} max={9999999} value={String(seed)} onChange={(e) => choose(Number(e.target.value))} />
@@ -285,19 +285,19 @@ function DndCard() {
   if (q.isLoading || !q.data) return null;
   const d = q.data;
   const status = d.active
-    ? d.reason === 'class' ? `Actif en ce moment : vous êtes en cours (jusqu’à ${new Date(d.until!).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}).` : 'Actif en ce moment : vous l’avez activé.'
-    : 'Inactif en ce moment : vos appels sonnent et vos notifications apparaissent.';
+    ? d.reason === 'class' ? `Actif en ce moment : tu es en cours (jusqu’à ${new Date(d.until!).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}).` : 'Actif en ce moment : tu l’as activé.'
+    : 'Inactif en ce moment : tes appels sonnent et tes notifications apparaissent.';
   return (
     <div className="card stack" id="ne-pas-deranger">
       <h4>Ne pas déranger</h4>
-      <p className="small muted" style={{ margin: 0 }}>Quand c’est actif, vos appels ne sonnent pas (la personne qui appelle est prévenue que vous ne souhaitez pas être dérangé) et vos notifications n’apparaissent plus sur l’appareil. Rien n’est perdu : tout reste lisible dans l’application.</p>
+      <p className="small muted" style={{ margin: 0 }}>Quand c’est actif, tes appels ne sonnent pas (la personne qui appelle est prévenue que tu ne souhaites pas être dérangé) et tes notifications n’apparaissent plus sur l’appareil. Rien n’est perdu : tout reste lisible dans l’application.</p>
       <div>
         <label className="check"><input type="checkbox" aria-describedby="dnd-d1" checked={d.manual} onChange={(e) => set.mutate({ manual: e.target.checked })} /> Ne pas déranger maintenant</label>
-        <div id="dnd-d1" className="small faint">Actif tant que vous ne le désactivez pas, à l’heure que vous voulez.</div>
+        <div id="dnd-d1" className="small faint">Actif tant que tu ne le désactives pas, à l’heure que tu veux.</div>
       </div>
       <div>
         <label className="check"><input type="checkbox" aria-describedby="dnd-d2" checked={d.in_class} onChange={(e) => set.mutate({ in_class: e.target.checked })} /> Activer automatiquement pendant mes cours</label>
-        <div id="dnd-d2" className="small faint">D’après votre emploi du temps. Un cours annulé ne coupe rien. Désactivé tant que vous ne cochez pas cette case.</div>
+        <div id="dnd-d2" className="small faint">D’après ton emploi du temps. Un cours annulé ne coupe rien. Désactivé tant que tu ne coches pas cette case.</div>
       </div>
       {d.in_class && (
         <Field label="Marge avant et après chaque cours">{(id) => (
@@ -307,7 +307,7 @@ function DndCard() {
       )}
       <div>
         <label className="check"><input type="checkbox" aria-describedby="dnd-d3" checked={d.allow_urgent} onChange={(e) => set.mutate({ allow_urgent: e.target.checked })} /> Laisser passer les notifications urgentes</label>
-        <div id="dnd-d3" className="small faint">Les alertes de sécurité de votre compte passent toujours.</div>
+        <div id="dnd-d3" className="small faint">Les alertes de sécurité de ton compte passent toujours.</div>
       </div>
       <p className="small" role="status" style={{ margin: 0 }}><Badge kind={d.active ? 'warning' : 'success'} dot>{d.active ? 'Actif' : 'Inactif'}</Badge> {status}</p>
     </div>
@@ -322,7 +322,7 @@ function DisplayCard() {
       <div className="grid cols-2" style={{ ['--gap' as any]: '14px' }}>
         <Field label="Thème">{(id) => (
           <select id={id} className="select" value={d.theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-            <option value="system">Automatique (suit votre appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option>
+            <option value="system">Automatique (suit ton appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option>
           </select>)}</Field>
         <Field label="Taille du texte">{(id) => (
           <select id={id} className="select" value={d.size} onChange={(e) => setDisplay({ size: e.target.value as any })}>
@@ -334,7 +334,7 @@ function DisplayCard() {
           </select>)}</Field>
         <Field label="Animations">{(id) => (
           <select id={id} className="select" value={d.motion} onChange={(e) => setDisplay({ motion: e.target.value as any })}>
-            <option value="auto">Normales (suivent les réglages de votre appareil)</option><option value="reduce">Réduites au minimum</option>
+            <option value="auto">Normales (suivent les réglages de ton appareil)</option><option value="reduce">Réduites au minimum</option>
           </select>)}</Field>
       </div>
       <h5 style={{ margin: '4px 0 0' }}>Confort de lecture</h5>
@@ -353,7 +353,7 @@ function DisplayCard() {
           </select>)}</Field>
         {speechSupported() && <Field label="Vitesse de la lecture à voix haute">{(id) => <SpeechRate id={id} />}</Field>}
       </div>
-      <p className="small faint" style={{ margin: 0 }}>Ces choix restent sur cet appareil et ne sont jamais envoyés au serveur. La lecture à voix haute utilise la voix de votre appareil. L’espacement et l’interligne aident souvent plus que la police elle-même : essayez ce qui vous convient.</p>
+      <p className="small faint" style={{ margin: 0 }}>Ces choix restent sur cet appareil et ne sont jamais envoyés au serveur. La lecture à voix haute utilise la voix de ton appareil. L’espacement et l’interligne aident souvent plus que la police elle-même : essaie ce qui te convient.</p>
     </div>
   );
 }
@@ -426,8 +426,8 @@ export function OfflinePage() {
       <div className="card row spread wrap"><div><Badge kind={online ? 'success' : 'warning'} dot>{online ? 'En ligne' : 'Hors connexion'}</Badge><div className="small muted" style={{ marginTop: 6 }}>{bundle ? <>Dernière synchronisation : <strong>{fmtDateTime(bundle.syncedAt)}</strong> {stale && <Badge kind="warning">Données potentiellement périmées</Badge>}</> : 'Aucune donnée enregistrée sur cet appareil.'}</div></div><Button variant="primary" loading={busy} disabled={!online} onClick={sync}><I.download /> Synchroniser maintenant</Button></div>
       {queue.length > 0 && <div className="card"><h4 style={{ marginBottom: 8 }}>Opérations en attente ({queue.length})</h4>{queue.map((op) => <div key={op.client_op_id} className="list-row"><div className="grow small"><strong>{op.type}</strong> · {fmtDateTime(op.at)}</div></div>)}<p className="small muted">Elles seront envoyées automatiquement au retour du réseau. Aucune modification n’est perdue silencieusement : les conflits restent listés ici.</p></div>}
       {bundle?.timetable && <div className="card"><h4 style={{ marginBottom: 8 }}>Emploi du temps enregistré ({bundle.timetable.length} séances)</h4><div className="divider-list">{bundle.timetable.slice(0, 8).map((e: any) => <div key={e.id} className="list-row"><div className="mono small" style={{ width: 150 }}>{fmtDateTime(e.starts_at)}</div><div className="grow"><strong>{e.subject}</strong><div className="small muted">{e.kind} · {e.room}</div></div>{e.status === 'cancelled' && <Badge kind="danger">Annulé</Badge>}</div>)}</div></div>}
-      {bundle?.savedResources && <div className="card"><h4 style={{ marginBottom: 8 }}>Documents favoris ({bundle.savedResources.length})</h4>{bundle.savedResources.map((r: any) => <div key={r.id} className="list-row"><I.file className="faint" /><div className="grow"><strong>{r.title}</strong><div className="small muted">{r.course}</div></div>{r.file_id && cached.has(r.file_id) && <><Badge kind="success" dot>Disponible hors ligne</Badge><Button variant="secondary" size="sm" onClick={async () => { if (!(await openCachedDoc(r.file_id, r.file_name ?? r.title))) toast('Document introuvable sur cet appareil', 'error'); }}>Ouvrir</Button></>}{r.file_id && !cached.has(r.file_id) && online && <a className="btn btn-secondary btn-sm" href={`/api/files/${r.file_id}`}>Télécharger</a>}</div>)}{files.length > 0 && docsSupported() && <div className="row wrap" style={{ marginTop: 10 }}><Button variant="primary" loading={!!dl} disabled={!online} onClick={() => void download()}>{dl ? `Téléchargement ${dl.done} / ${dl.total}` : 'Télécharger mes documents à l’avance'}</Button><span className="small faint">{cached.size ? `${[...cached].filter((id) => files.some((f: any) => f.file_id === id)).length} sur ${files.length} déjà sur cet appareil. ` : ''}Ils seront lisibles sans réseau ; effacés à la déconnexion.</span></div>}{bundle.savedResources.length === 0 && <p className="muted small">Ajoutez des documents en favoris dans UniLearn pour les retrouver ici.</p>}</div>}
-      <div className="card"><h4 style={{ marginBottom: 6 }}>Appareil partagé ?</h4><p className="small muted" style={{ marginBottom: 12 }}>Efface les données locales d’UniConnect et vous déconnecte.</p><Button variant="danger" onClick={async () => { if (queue.length && !confirm(`${queue.length} opération(s) hors connexion ne sont pas synchronisées et seront définitivement perdues. Continuer ?`)) return; await logout(); nav('/connexion', { replace: true }); }}>Effacer les données locales et me déconnecter</Button></div>
+      {bundle?.savedResources && <div className="card"><h4 style={{ marginBottom: 8 }}>Documents favoris ({bundle.savedResources.length})</h4>{bundle.savedResources.map((r: any) => <div key={r.id} className="list-row"><I.file className="faint" /><div className="grow"><strong>{r.title}</strong><div className="small muted">{r.course}</div></div>{r.file_id && cached.has(r.file_id) && <><Badge kind="success" dot>Disponible hors ligne</Badge><Button variant="secondary" size="sm" onClick={async () => { if (!(await openCachedDoc(r.file_id, r.file_name ?? r.title))) toast('Document introuvable sur cet appareil', 'error'); }}>Ouvrir</Button></>}{r.file_id && !cached.has(r.file_id) && online && <a className="btn btn-secondary btn-sm" href={`/api/files/${r.file_id}`}>Télécharger</a>}</div>)}{files.length > 0 && docsSupported() && <div className="row wrap" style={{ marginTop: 10 }}><Button variant="primary" loading={!!dl} disabled={!online} onClick={() => void download()}>{dl ? `Téléchargement ${dl.done} / ${dl.total}` : 'Télécharger mes documents à l’avance'}</Button><span className="small faint">{cached.size ? `${[...cached].filter((id) => files.some((f: any) => f.file_id === id)).length} sur ${files.length} déjà sur cet appareil. ` : ''}Ils seront lisibles sans réseau ; effacés à la déconnexion.</span></div>}{bundle.savedResources.length === 0 && <p className="muted small">Ajoute des documents en favoris dans UniLearn pour les retrouver ici.</p>}</div>}
+      <div className="card"><h4 style={{ marginBottom: 6 }}>Appareil partagé ?</h4><p className="small muted" style={{ marginBottom: 12 }}>Efface les données locales d’UniConnect et te déconnecte.</p><Button variant="danger" onClick={async () => { if (queue.length && !confirm(`${queue.length} opération(s) hors connexion ne sont pas synchronisées et seront définitivement perdues. Continuer ?`)) return; await logout(); nav('/connexion', { replace: true }); }}>Effacer les données locales et me déconnecter</Button></div>
     </div>
   );
 }

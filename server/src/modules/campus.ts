@@ -132,7 +132,7 @@ router.post('/announcements/:id/remind', requirePerm('campus.publish'), (req, re
   if (!a || a.archived) throw notFound('Publication');
   const readSet = new Set(all<{ user_id: number }>('SELECT user_id FROM announcement_reads WHERE announcement_id = ?', a.id).map((r) => r.user_id));
   const pending = audienceOf(a).filter((id) => !readSet.has(id));
-  notify(pending, { category: 'campus', title: `Rappel : ${a.title}`, body: 'Merci de lire cette publication et de confirmer votre lecture.', link: `/campus/${a.id}`, priority: 'high', dedupeKey: `annr:${a.id}:${now().slice(0, 10)}` });
+  notify(pending, { category: 'campus', title: `Rappel : ${a.title}`, body: 'Merci de lire cette publication et de confirmer ta lecture.', link: `/campus/${a.id}`, priority: 'high', dedupeKey: `annr:${a.id}:${now().slice(0, 10)}` });
   audit(req, 'campus.reminded', 'announcement', a.id, { recipients: pending.length });
   res.json({ reminded: pending.length });
 });
@@ -156,7 +156,7 @@ const annSchema = z.object({
 
 router.post('/announcements', requirePerm('campus.publish'), (req, res) => {
   const b = parse(annSchema, req.body);
-  if (b.is_official && !can(req.user!, 'campus.official')) throw forbidden('Vous ne pouvez pas publier de communication officielle');
+  if (b.is_official && !can(req.user!, 'campus.official')) throw forbidden('Tu ne peux pas publier de communication officielle');
   const publishAt = b.publish_at ? new Date(b.publish_at).toISOString() : now();
   const r = run(
     `INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, service_id, publish_at, expires_at, target_program_id, target_level_id, target_group_id, requires_ack)

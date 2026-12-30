@@ -39,10 +39,10 @@ registerFileScope('chat', (user, convId) => isMember(convId, user.id));
 
 /** Ouvre (ou retrouve) la conversation privée entre deux personnes. Utilisée aussi par UniTrouve. */
 export function openDirectConversation(a: number, b: number, context?: { entity: string; id: number }) {
-  if (a === b) throw badRequest('Impossible de vous écrire à vous-même');
+  if (a === b) throw badRequest('Impossible de t’écrire à toi-même');
   const other = get<any>("SELECT id FROM users WHERE id = ? AND status = 'active'", b);
   if (!other) throw notFound('Destinataire');
-  if (blockedBetween(a, b)) throw forbidden('La conversation est bloquée entre vous et cette personne');
+  if (blockedBetween(a, b)) throw forbidden('La conversation est bloquée entre toi et cette personne');
   const key = `${Math.min(a, b)}:${Math.max(a, b)}`;
   const existing = get<any>('SELECT id FROM conversations WHERE direct_key = ?', key);
   if (existing) {
@@ -266,7 +266,7 @@ export function postMessage(user: AuthUser, convId: number, b: PostInput) {
   const ms = members(convId);
   if (conv.kind === 'direct') {
     const other = ms.find((m) => m !== uid);
-    if (other && blockedBetween(uid, other)) throw forbidden('Vous ne pouvez plus échanger avec cette personne');
+    if (other && blockedBetween(uid, other)) throw forbidden('Tu ne peux plus échanger avec cette personne');
   }
   // Idempotence : un renvoi (reconnexion, file hors ligne) retourne le message déjà enregistré
   const dup = get<any>('SELECT id, conversation_id FROM messages WHERE sender_id = ? AND client_id = ?', uid, b.client_id);
@@ -297,10 +297,10 @@ export function postMessage(user: AuthUser, convId: number, b: PostInput) {
   const hour = new Date().toISOString().slice(0, 13);
   // Une personne citée est prévenue à chaque fois, même connectée ailleurs dans l'application ; les autres, une fois par heure
   const cited: number[] = JSON.parse(mentions ?? '[]');
-  if (cited.length) notify(cited, { category: 'message', title: `${sender} vous a cité dans « ${conv.title} »`, body: b.body.slice(0, 140), link: `/chat/${convId}`, dedupeKey: `mention:${id}` });
+  if (cited.length) notify(cited, { category: 'message', title: `${sender} t’a cité dans « ${conv.title} »`, body: b.body.slice(0, 140), link: `/chat/${convId}`, dedupeKey: `mention:${id}` });
   notify(ms.filter((m) => m !== uid && !cited.includes(m) && !isOnline(m)), {
     category: 'message',
-    title: conv.kind === 'group' ? `${sender} dans « ${conv.title} »` : b.status ? `${sender} a répondu à votre statut` : `Nouveau message de ${sender}`,
+    title: conv.kind === 'group' ? `${sender} dans « ${conv.title} »` : b.status ? `${sender} a répondu à ton statut` : `Nouveau message de ${sender}`,
     body: `${b.poll ? 'Sondage : ' : ''}${b.body || 'Pièce jointe'}`.slice(0, 140),
     link: `/chat/${convId}`,
     priority: 'low',
@@ -338,7 +338,7 @@ router.post('/conversations/:id/members', requirePerm('chat.use'), (req, res) =>
   if (fresh.some((id) => blockedBetween(uid, id))) throw forbidden('Cette personne ne peut pas être ajoutée');
   const added = fresh.filter((id) => run(`INSERT INTO conversation_members(conversation_id, user_id) SELECT ?, id FROM users WHERE id = ? AND status = 'active'
          ON CONFLICT(conversation_id, user_id) DO UPDATE SET left_at = NULL, joined_at = ?, role = 'member', is_admin = 0`, convId, id, now()).changes);
-  notify(added, { category: 'message', title: `Vous avez été ajouté au groupe « ${conv.title} »`, body: `Par ${req.user!.first_name} ${req.user!.last_name}`, link: `/chat/${convId}`, dedupeKey: `group-add:${convId}:${now().slice(0, 13)}` });
+  notify(added, { category: 'message', title: `Tu as été ajouté au groupe « ${conv.title} »`, body: `Par ${req.user!.first_name} ${req.user!.last_name}`, link: `/chat/${convId}`, dedupeKey: `group-add:${convId}:${now().slice(0, 13)}` });
   emitToUsers(members(convId), 'conversation', { id: convId });
   res.json({ ok: true });
 });

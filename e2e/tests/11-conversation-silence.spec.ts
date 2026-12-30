@@ -21,7 +21,7 @@ const stubs = async (page: any, voiceCalls: number[]) => {
   await page.route('**/api/assist/voice', async (r: any) => {
     const body = r.request().postDataJSON();
     voiceCalls.push(Math.round((body.audio?.length ?? 0) * 0.75));   // taille approximative du WAV envoyé
-    await r.fulfill({ json: { conversation_id: 1, transcript: 'Quand sont mes examens ?', message: { role: 'assistant', content: 'Votre prochain examen est Algorithmique.', mode: 'ai' } } });
+    await r.fulfill({ json: { conversation_id: 1, transcript: 'Quand sont mes examens ?', message: { role: 'assistant', content: 'Ton prochain examen est Algorithmique.', mode: 'ai' } } });
   });
 };
 const flags = (file: string) => ({ permissions: ['microphone' as const], launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] } });

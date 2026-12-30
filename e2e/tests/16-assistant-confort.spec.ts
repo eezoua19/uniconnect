@@ -10,7 +10,7 @@ test('suggestions tirées de la vie réelle de l’étudiant, et utilisables', a
   const errors = trackErrors(page);
   await apiLogin(page, ACCOUNTS.student);
   await page.goto('/assistant');
-  await expect(page.getByText('Questions suggérées pour vous')).toBeVisible();
+  await expect(page.getByText('Questions suggérées pour toi')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Quels devoirs dois-je rendre cette semaine/ })).toBeVisible();        // devoirs réellement non rendus
   const next = page.getByRole('button', { name: /^Où est mon prochain cours \(.+\) \?/ });                               // nom de la matière du prochain cours
   await expect(next).toBeVisible();
@@ -63,7 +63,7 @@ test('texte en continu : il s’écrit morceau par morceau, puis le message fina
     };
   });
   await page.goto('/assistant');
-  await page.getByLabel('Votre question').fill('Dis-moi quelque chose');
+  await page.getByLabel('Ta question').fill('Dis-moi quelque chose');
   await page.getByRole('button', { name: 'Envoyer' }).click();
   // en cours : début du texte visible, curseur présent, PAS encore de boutons d'actions
   await expect(page.getByText(/^Voici $|^Voici la réponse $/).or(page.locator('.uni-caret')).first()).toBeVisible({ timeout: 4000 });
@@ -86,7 +86,7 @@ test('langue des réponses : choix conservé et transmis au serveur', async ({ p
   await page.goto('/assistant');
   await page.getByRole('button', { name: /Options/ }).click();
   await page.getByLabel('Langue des réponses').selectOption('en');
-  await page.getByLabel('Votre question').fill('When is my next exam?');
+  await page.getByLabel('Ta question').fill('When is my next exam?');
   await page.getByRole('button', { name: 'Envoyer' }).click();
   await expect(page.getByText('Your next exam is on Friday.')).toBeVisible();
   expect(sent).toMatchObject({ question: 'When is my next exam?', lang: 'en' });
@@ -118,13 +118,13 @@ test('sans IA configurée : pas de bouton « joindre », la recherche documentai
   await apiLogin(page, ACCOUNTS.student);
   await page.goto('/assistant');
   await expect(page.getByRole('button', { name: /Joindre un document/ })).toHaveCount(0);
-  await expect(page.getByLabel('Votre question')).toBeVisible();
+  await expect(page.getByLabel('Ta question')).toBeVisible();
 });
 
 test('« Où je peux dans les paramètres ? » : guide précis et bouton vers le Profil', async ({ page }) => {
   await apiLogin(page, ACCOUNTS.student);
   await page.goto('/assistant');
-  await page.getByLabel('Votre question').fill('Où je peux dans les paramètres ?');
+  await page.getByLabel('Ta question').fill('Où je peux dans les paramètres ?');
   await page.getByRole('button', { name: 'Envoyer' }).click();
   await expect(page.locator('main')).toContainText('Notifications', { timeout: 15_000 });
   await page.getByRole('button', { name: /Emmène-moi : Profil et sécurité/ }).click();

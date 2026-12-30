@@ -39,7 +39,7 @@ export function GroupCallLayer() {
   const [clean, setClean] = useState(false);   // un toucher sur l'écran reçu masque les boutons pour tout voir
   const zoom = useZoom(!!shown && !g.minimized, `${shown?.id}-${turn}-${g.minimized}`, () => setClean((v) => !v));
   const bare = clean && !!shown && !g.minimized;
-  const shareText = g.share === 'image' ? `Vous présentez${g.shareCount > 1 ? ` (page ${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Vous partagez votre écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'présente un document' : 'partage son écran'}` : '';
+  const shareText = g.share === 'image' ? `Tu présentes${g.shareCount > 1 ? ` (page ${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Tu partages ton écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'présente un document' : 'partage son écran'}` : '';
   useEffect(() => { if (!shown) { setTurn(0); setClean(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); } }, [shown?.id]);
   const cap = useCaptions();
   useEffect(() => { pauseCaptionsForMute(g.muted); }, [g.muted]);
@@ -75,7 +75,7 @@ export function GroupCallLayer() {
           {g.phase === 'active' && cap.show && !g.minimized && (
             <div className="gcall-cap-opts">
               <label className="check"><input type="checkbox" checked={cap.send} disabled={g.muted && !cap.send} onChange={(e) => setSendCaptions(e.target.checked)} /> Transcrire ma voix pour les autres</label>
-              <span className="small faint">Votre navigateur fait la transcription : sur Chrome et Edge, l’audio est envoyé à son fournisseur. Seul le texte est transmis aux participants, sans être enregistré.{g.muted ? ' Votre micro est coupé : rien n’est transcrit.' : ''}</span>
+              <span className="small faint">Ton navigateur fait la transcription : sur Chrome et Edge, l’audio est envoyé à son fournisseur. Seul le texte est transmis aux participants, sans être enregistré.{g.muted ? ' Ton micro est coupé : rien n’est transcrit.' : ''}</span>
               {cap.error && <span className="small" role="alert">{cap.error}</span>}
             </div>
           )}
@@ -84,8 +84,8 @@ export function GroupCallLayer() {
           <div className="gcall-grid" data-count={people}>
             {g.peers.map((p) => <Tile key={p.id} p={p} speaking={g.speaking.includes(p.id)} first={p.id === g.speaker} />)}
             <div className={`gcall-tile is-me ${g.speaking.includes(me!.user.id) ? 'is-speaking' : ''}`}>
-              {g.share === 'image' ? <LaserPad stream={g.shared} aspect={groupSlideAspect()} onPoint={groupSlideLaser} fit label="Ce que vous présentez : touchez pour montrer un point aux autres" /> : g.cam && g.local ? <Stream stream={g.local} muted className={`gcall-video ${g.facing === 'user' ? 'is-mirror' : ''}`} label="Votre caméra" /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(`${me!.user.first_name} ${me!.user.last_name}`)}</span>}
-              <span className="gcall-name">{g.muted && <I.micOff size={13} />}Vous</span>
+              {g.share === 'image' ? <LaserPad stream={g.shared} aspect={groupSlideAspect()} onPoint={groupSlideLaser} fit label="Ce que tu présentes : touche pour montrer un point aux autres" /> : g.cam && g.local ? <Stream stream={g.local} muted className={`gcall-video ${g.facing === 'user' ? 'is-mirror' : ''}`} label="Ta caméra" /> : <span className="avatar call-avatar big" aria-hidden="true">{initials(`${me!.user.first_name} ${me!.user.last_name}`)}</span>}
+              <span className="gcall-name">{g.muted && <I.micOff size={13} />}Toi</span>
               {g.hand && <span className="gcall-hand" aria-hidden="true">✋</span>}
             </div>
           </div>
@@ -101,7 +101,7 @@ export function GroupCallLayer() {
             </>}
             {g.share ? <button className="call-btn is-on" onClick={() => void stopGroupShare()} aria-pressed="true" aria-label={g.share === 'image' ? 'Arrêter la présentation' : 'Arrêter le partage d’écran'}>{g.share === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>
               : g.phase === 'active' && !g.minimized && !shown && (shareSupported() ? <button className="call-btn" onClick={() => void startGroupShare()} aria-label="Partager mon écran"><I.screen size={20} /></button>
-                : imageShareSupported() && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présentez un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>)}
+                : imageShareSupported() && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présente un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>)}
             {shown && !g.minimized && <>
               <button className="call-btn" onClick={() => setTurn((turn + 90) % 360)} aria-label="Pivoter l’image reçue d’un quart de tour"><I.rotate size={20} /></button>
               <button className={`call-btn ${zoom.zoom > 1 ? 'is-on' : ''}`} onClick={zoom.cycle} aria-label={`Agrandir les détails (zoom actuel × ${zoom.zoom.toFixed(1).replace('.', ',')})`}><I.zoomIn size={20} /></button>

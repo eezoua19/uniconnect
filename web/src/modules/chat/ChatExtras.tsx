@@ -137,7 +137,7 @@ export function ReminderModal({ message: m, current, onClose, onSaved }: { messa
         <p className="remind-text">{shortBody(m)}</p>
         <div className="row wrap" role="group" aria-label="Moments proposés" style={{ gap: 8 }}>{choices.map((c) => <button key={c.label} type="button" className="remind-chip" aria-pressed={at === localInput(c.at)} onClick={() => setAt(localInput(c.at))}>{c.label}</button>)}</div>
         <TextField label="Date et heure du rappel" type="datetime-local" min={localInput(new Date())} value={at} onChange={(e) => setAt(e.target.value)} />
-        <p className="muted small">Vous seul voyez ce rappel. Il arrive dans vos notifications, et sur votre appareil si vous les y avez autorisées.</p>
+        <p className="muted small">Toi seul vois ce rappel. Il arrive dans tes notifications, et sur ton appareil si tu les y as autorisées.</p>
       </div>
     </Modal>
   );
@@ -176,7 +176,7 @@ export function StarredModal({ onClose }: { onClose: () => void }) {
     <Modal title="Messages favoris et rappels" onClose={onClose}>
       {!!reminders.data?.length && <div className="stack" style={{ ['--gap' as any]: '4px', marginBottom: 14 }}><h4 style={{ margin: 0 }}>Rappels à venir</h4>
         {reminders.data.map((r: any) => <button key={r.message_id} className="hit" onClick={() => { onClose(); nav(`/chat/${r.conversation_id}?m=${r.message_id}`); }}><small>{when(r.remind_at)}</small><span>{shortBody(r)}</span></button>)}<h4 style={{ margin: '8px 0 0' }}>Favoris</h4></div>}
-      {list.isLoading ? <ListSkeleton rows={3} /> : list.error ? <ErrorBox error={list.error} /> : !list.data?.length ? <Empty title="Aucun favori" icon={<I.star size={30} />}>Gardez un message sous la main : ouvrez ses actions, puis « Ajouter aux favoris ». Vous seul voyez vos favoris.</Empty>
+      {list.isLoading ? <ListSkeleton rows={3} /> : list.error ? <ErrorBox error={list.error} /> : !list.data?.length ? <Empty title="Aucun favori" icon={<I.star size={30} />}>Garde un message sous la main : ouvre ses actions, puis « Ajouter aux favoris ». Toi seul vois tes favoris.</Empty>
         : <div className="stack" style={{ ['--gap' as any]: '4px' }}>{list.data.map((m: any) => <button key={m.id} className="hit" onClick={() => { onClose(); nav(`/chat/${m.conversation_id}?m=${m.id}`); }}><small>{m.sender_name} · {m.title} · {listStamp(m.created_at)}</small><span>{shortBody(m)}</span></button>)}</div>}
     </Modal>
   );

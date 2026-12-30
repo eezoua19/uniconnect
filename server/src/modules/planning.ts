@@ -31,7 +31,7 @@ function groupDepartment(groupId: number): number | null {
 /** Refuse toute action d'un secrétariat sur un groupe d'un autre département. */
 function assertGroupManaged(user: AuthUser, groupId: number) {
   const dep = managedDepartment(user);
-  if (dep !== null && groupDepartment(groupId) !== dep) throw forbidden('Ce groupe ne relève pas de votre département');
+  if (dep !== null && groupDepartment(groupId) !== dep) throw forbidden('Ce groupe ne relève pas de ton département');
 }
 
 /** Périmètre consultable : groupe de l'étudiant, cours de l'enseignant, tout pour les gestionnaires (leur département pour un secrétariat). */
@@ -46,7 +46,7 @@ function scope(user: AuthUser, q: any) {
   if (user.roles.includes('teacher')) {
     if (groupId) {
       const teaches = get('SELECT 1 FROM timetable_entries WHERE teacher_id = ? AND group_id = ? LIMIT 1', user.id, groupId);
-      if (!teaches) throw forbidden('Vous n’intervenez pas dans ce groupe');
+      if (!teaches) throw forbidden('Tu n’intervenes pas dans ce groupe');
       return { sql: 't.group_id = ?', params: [groupId] };
     }
     return { sql: 't.teacher_id = ?', params: [user.id] };
@@ -149,7 +149,7 @@ type Replace = { group_id: number; from: string; to: string };
 function analyseImport(csv: string, dep: number | null = null, replace?: Replace) {
   const table = parseCsv(csv);
   if (table.length < 2) throw badRequest('Le fichier doit contenir une ligne d’en-tête et au moins un créneau');
-  if (table.length - 1 > 1000) throw badRequest('Un import est limité à 1 000 créneaux : découpez le fichier');
+  if (table.length - 1 > 1000) throw badRequest('Un import est limité à 1 000 créneaux : découpe le fichier');
   const header = table[0].map(norm);
   const idx: Record<string, number> = {};
   for (const [key, names] of Object.entries(COLS)) { const i = header.findIndex((h) => names.includes(h)); if (i >= 0) idx[key] = i; }
@@ -192,9 +192,9 @@ function analyseImport(csv: string, dep: number | null = null, replace?: Replace
       if (cell('niveau')) cands = cands.filter((g) => [norm(g.lcode), norm(g.lname)].includes(norm(cell('niveau'))));
       if (cands.length === 1) {
         group = cands[0];
-        if (dep !== null && group.department_id !== dep) { msgs.push(`le groupe « ${cell('groupe')} » ne relève pas de votre département`); group = null; }
+        if (dep !== null && group.department_id !== dep) { msgs.push(`le groupe « ${cell('groupe')} » ne relève pas de ton département`); group = null; }
       }
-      else msgs.push(cands.length ? `groupe « ${cell('groupe')} » ambigu (${cands.map((g) => `${g.pcode} ${g.lcode}`).join(', ')}) : ajoutez les colonnes filiere et niveau` : `groupe inconnu « ${cell('groupe')} » (année en cours)`);
+      else msgs.push(cands.length ? `groupe « ${cell('groupe')} » ambigu (${cands.map((g) => `${g.pcode} ${g.lcode}`).join(', ')}) : ajoute les colonnes filiere et niveau` : `groupe inconnu « ${cell('groupe')} » (année en cours)`);
     }
     const sn = norm(cell('matiere'));
     const subjCands = subjects.filter((s2) => norm(s2.code) === sn || norm(s2.name) === sn);
@@ -255,7 +255,7 @@ router.post('/import', requirePerm('planning.manage'), (req, res) => {
   // une seule notification par groupe (pas une par créneau)
   const byGroup = new Map<number, { n: number; entryId: number; teacherId: number }>();
   a.creatable.forEach((c, i) => { const g = byGroup.get(c.group_id) ?? { n: 0, entryId: ids[i], teacherId: c.teacher_id }; g.n++; byGroup.set(c.group_id, g); });
-  for (const [groupId, g] of byGroup) publish('planning.entry_changed', { entryId: g.entryId, groupId, teacherId: g.teacherId, kind: 'created', summary: a.toCancel.length ? `Emploi du temps de la semaine mis à jour : ${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''}, ${a.toCancel.length} remplacé${a.toCancel.length > 1 ? 's' : ''}` : `${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''} à votre emploi du temps` });
+  for (const [groupId, g] of byGroup) publish('planning.entry_changed', { entryId: g.entryId, groupId, teacherId: g.teacherId, kind: 'created', summary: a.toCancel.length ? `Emploi du temps de la semaine mis à jour : ${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''}, ${a.toCancel.length} remplacé${a.toCancel.length > 1 ? 's' : ''}` : `${g.n} créneau${g.n > 1 ? 'x' : ''} ajouté${g.n > 1 ? 's' : ''} à ton emploi du temps` });
   res.status(201).json({ ...summary, written: ids.length, dry_run: false });
 });
 
@@ -323,7 +323,7 @@ router.patch('/:id', requirePerm('planning.manage'), (req, res) => {
   audit(req, 'planning.modified', 'timetable_entry', cur.id, changed);
   const e = get<any>(`SELECT ${SELECT} FROM timetable_entries t ${JOINS} WHERE t.id = ?`, cur.id);
   publish('planning.entry_changed', { entryId: cur.id, groupId: b.group_id, teacherId: b.teacher_id, kind: 'modified', summary: `${e.kind} ${e.subject_name} déplacé : ${fmt(e.starts_at)} en ${e.room_code}` });
-  if (cur.group_id !== b.group_id) publish('planning.entry_changed', { entryId: cur.id, groupId: cur.group_id, teacherId: cur.teacher_id, kind: 'cancelled', summary: `${e.subject_name} du ${fmt(cur.starts_at)} retiré de votre planning` });
+  if (cur.group_id !== b.group_id) publish('planning.entry_changed', { entryId: cur.id, groupId: cur.group_id, teacherId: cur.teacher_id, kind: 'cancelled', summary: `${e.subject_name} du ${fmt(cur.starts_at)} retiré de ton planning` });
   res.json(e);
 });
 

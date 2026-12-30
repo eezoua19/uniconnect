@@ -18,7 +18,7 @@ describe('Publications : confirmation de lecture, relance, mur', () => {
     const plain = await officer.post('/api/campus/announcements', { title: 'Annonce ordinaire', body: 'Contenu de l’annonce ordinaire.', category: 'annonce', ...target() });
     assert.equal(plain.status, 201);
     assert.equal((await s1.get(`/api/campus/announcements/${plain.json.id}`)).json.read_at != null, true, 'ouverture = lecture');
-    const must = await officer.post('/api/campus/announcements', { title: 'À confirmer', body: 'Merci de confirmer votre lecture.', category: 'annonce', requires_ack: true, ...target() });
+    const must = await officer.post('/api/campus/announcements', { title: 'À confirmer', body: 'Merci de confirmer ta lecture.', category: 'annonce', requires_ack: true, ...target() });
     id = must.json.id;
     const view = await s1.get(`/api/campus/announcements/${id}`);
     assert.equal(view.json.requires_ack, 1); assert.equal(view.json.read_at, null, 'ouvrir ne suffit pas');

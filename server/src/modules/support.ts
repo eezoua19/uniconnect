@@ -145,7 +145,7 @@ router.patch('/:id', requirePerm('support.handle', 'support.supervise'), (req, r
 router.post('/:id/rate', requirePerm('support.create'), (req, res) => {
   const t = get<any>('SELECT * FROM tickets WHERE id = ?', Number(req.params.id));
   if (!t || t.requester_id !== req.user!.id) throw notFound('Demande');
-  if (!['resolved', 'closed'].includes(t.status)) throw badRequest('Vous pourrez évaluer la demande une fois traitée');
+  if (!['resolved', 'closed'].includes(t.status)) throw badRequest('Tu pourras évaluer la demande une fois traitée');
   const b = parse(z.object({ rating: z.coerce.number().int().min(1).max(5), comment: optText(1000) }), req.body);
   run('UPDATE tickets SET rating = ?, rating_comment = ?, status = ? WHERE id = ?', b.rating, b.comment ?? null, 'closed', t.id);
   res.json({ ok: true });

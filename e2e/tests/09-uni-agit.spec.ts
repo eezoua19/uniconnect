@@ -9,7 +9,7 @@ test.describe('Uni agit (propose, ne fait jamais seul)', () => {
     const errors = trackErrors(page);
     await apiLogin(page, ACCOUNTS.student);
     await page.goto('/assistant');
-    await page.getByLabel('Votre question').fill('Emmène-moi à mon emploi du temps');
+    await page.getByLabel('Ta question').fill('Emmène-moi à mon emploi du temps');
     await page.getByRole('button', { name: 'Envoyer' }).click();
     const go = page.getByRole('button', { name: /Emmène-moi : Emploi du temps/ });
     await expect(go).toBeVisible({ timeout: 15_000 });
@@ -25,7 +25,7 @@ test.describe('Uni agit (propose, ne fait jamais seul)', () => {
     await apiLogin(page, ACCOUNTS.student);
     const before = db('SELECT COUNT(*) AS n FROM tickets')[0].n;
     await page.goto('/assistant');
-    await page.getByLabel('Votre question').fill('Fais-moi une demande pour une attestation de scolarité');
+    await page.getByLabel('Ta question').fill('Fais-moi une demande pour une attestation de scolarité');
     await page.getByRole('button', { name: 'Envoyer' }).click();
     await page.getByRole('button', { name: /Préparer ma demande d’assistance/ }).click();
     await expect(page).toHaveURL(/\/support\/nouveau/);
@@ -37,7 +37,7 @@ test.describe('Uni agit (propose, ne fait jamais seul)', () => {
     await apiLogin(page, ACCOUNTS.student);
     const before = db('SELECT COUNT(*) AS n FROM lost_items')[0].n;
     await page.goto('/assistant');
-    await page.getByLabel('Votre question').fill("J'ai perdu mon parapluie noir");
+    await page.getByLabel('Ta question').fill("J'ai perdu mon parapluie noir");
     await page.getByRole('button', { name: 'Envoyer' }).click();
     await page.getByRole('button', { name: /Préparer ma déclaration d’objet perdu/ }).click();
     await expect(page.getByRole('dialog', { name: 'Déclarer un objet' })).toBeVisible();

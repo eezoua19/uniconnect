@@ -50,7 +50,7 @@ export function StatusRail() {
             <span className="status-name">{g.user.first_name}</span><span className="sr-only">{g.all_seen ? ' : statut vu' : ' : nouveau statut'}</span>
           </button>
         </div>))}
-      {feed.length === 0 && <p className="status-hint">Les statuts de vos contacts s’affichent ici pendant 24 h.</p>}
+      {feed.length === 0 && <p className="status-hint">Les statuts de tes contacts s’affichent ici pendant 24 h.</p>}
       {viewing && <StatusViewer groups={viewing.groups} start={viewing.index} mine={viewing.groups[0]?.user.id === u.id} onClose={() => { setViewing(null); qc.invalidateQueries({ queryKey: ['statuses'] }); }} />}
       {composing && <StatusComposer onClose={() => setComposing(false)} />}
     </div>
@@ -157,7 +157,7 @@ export function StatusViewer({ groups, start, mine, onClose }: { groups: Group[]
         <Modal title={`Vu par ${viewers.length}`} onClose={() => setViewers(null)}>
           {viewers.length === 0 ? <p className="muted">Personne ne l’a encore vu.</p> : (
             <div className="stack">{viewers.map((v) => <div key={v.id} className="row"><Avatar first={v.first_name} last={v.last_name} fileId={v.avatar_file_id} /><span className="grow">{v.first_name} {v.last_name}</span><span className="small faint">{relative(v.viewed_at)}</span></div>)}</div>)}
-          <p className="small muted" style={{ marginTop: 12 }}>Seul vous voyez cette liste.</p>
+          <p className="small muted" style={{ marginTop: 12 }}>Seul tu vois cette liste.</p>
         </Modal>)}
     </div>,
     document.body,

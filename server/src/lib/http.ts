@@ -14,7 +14,7 @@ export class HttpError extends Error {
 }
 
 export const notFound = (what = 'Ressource') => new HttpError(404, `${what} introuvable`, 'not_found');
-export const forbidden = (msg = "Vous n'avez pas l'autorisation d'effectuer cette action") => new HttpError(403, msg, 'forbidden');
+export const forbidden = (msg = "Tu n'as pas l'autorisation d'effectuer cette action") => new HttpError(403, msg, 'forbidden');
 export const badRequest = (msg: string, details?: unknown) => new HttpError(400, msg, 'bad_request', details);
 export const conflict = (msg: string, details?: unknown) => new HttpError(409, msg, 'conflict', details);
 

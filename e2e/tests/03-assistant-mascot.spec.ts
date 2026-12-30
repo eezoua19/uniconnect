@@ -9,7 +9,7 @@ test.describe('Assistant (recherche documentaire) et navigation', () => {
     await apiLogin(page, ACCOUNTS.student);
     await page.goto('/assistant');
     await expect(page.getByText('Recherche documentaire')).toBeVisible();
-    await page.getByLabel('Votre question').fill('Quand sont mes prochains examens ?');
+    await page.getByLabel('Ta question').fill('Quand sont mes prochains examens ?');
     await page.getByRole('button', { name: 'Envoyer' }).click();
     await expect(page.locator('main')).toContainText('Algorithmique', { timeout: 15_000 });
     for (let i = 0; i < 3; i++) {
@@ -24,7 +24,7 @@ test.describe('Assistant (recherche documentaire) et navigation', () => {
   test('« interro demain » est compris ; un jour sans rien donne une réponse explicite', async ({ page }) => {
     await apiLogin(page, ACCOUNTS.student);
     await page.goto('/assistant');
-    await page.getByLabel('Votre question').fill('Donne-moi, j’ai quelle interro après-demain ?');
+    await page.getByLabel('Ta question').fill('Donne-moi, j’ai quelle interro après-demain ?');
     await page.getByRole('button', { name: 'Envoyer' }).click();
     await expect(page.locator('main')).toContainText(/Rien de prévu|Examen|Emploi du temps/, { timeout: 15_000 });
   });
@@ -52,7 +52,7 @@ test.describe('Mascotte Uni', () => {
     await uni.click();
     const panel = page.getByRole('dialog', { name: 'UniAssist' });
     await expect(panel).toBeVisible();
-    await expect(panel.getByLabel('Votre question')).toBeVisible();
+    await expect(panel.getByLabel('Ta question')).toBeVisible();
     await expect(uni).toHaveAttribute('aria-expanded', 'true');
     await panel.getByRole('button', { name: 'Fermer' }).click();
     await expect(panel).toBeHidden();

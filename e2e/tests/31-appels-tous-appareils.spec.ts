@@ -150,7 +150,7 @@ test('téléphone Android : montre des captures en pleine définition, passe de 
     return c.toDataURL('image/png').split(',')[1];
   }, [w, h, text] as const), 'base64');
   await b.getByTestId('call-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: await png(1080, 2400, 'Capture 1') }, { name: '2.png', mimeType: 'image/png', buffer: await png(1600, 900, 'Photo 2') }]);
-  await expect(b.locator('.call-status')).toContainText('Vous présentez (page 1 sur 2)', { timeout: 15_000 });
+  await expect(b.locator('.call-status')).toContainText('Tu présentes (page 1 sur 2)', { timeout: 15_000 });
   await expect(a.locator('.call-status')).toContainText('présente un document');
   const size = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => `${v.videoWidth}x${v.videoHeight}`);
   await expect.poll(size, { timeout: 25_000 }).toBe('1080x2400');
@@ -185,7 +185,7 @@ test('téléphone : présente un PDF page par page, et le point laser est vu en 
   const { a, b } = await call(browser, false, ANDROID);
   const errors = trackErrors(b);
   await b.getByTestId('call-images').setInputFiles([{ name: 'cours.pdf', mimeType: 'application/pdf', buffer: pdf2() }]);
-  await expect(b.locator('.call-status')).toContainText('Vous présentez (page 1 sur 2)', { timeout: 20_000 });
+  await expect(b.locator('.call-status')).toContainText('Tu présentes (page 1 sur 2)', { timeout: 20_000 });
   await expect(a.locator('.call-status')).toContainText('présente un document');
   const size = () => a.locator('video.call-remote').evaluate((v: HTMLVideoElement) => v.videoWidth > 0 ? v.videoHeight / v.videoWidth : 0);
   await expect.poll(size, { timeout: 25_000 }).toBeGreaterThan(1.2);   // page portrait (600 × 800)
@@ -228,7 +228,7 @@ for (const [name, video, other] of [['vocal, ordinateurs', false, {}], ['vidéo,
     if (!video) {   // le son reste là en réduisant puis en partageant (voie vidéo réservée)
       await b.getByRole('button', { name: 'Réduire l’appel' }).click(); await hears(b, 'appel réduit');
       await b.getByRole('button', { name: 'Agrandir l’appel' }).click();
-      if (!other || !('isMobile' in other)) { await a.getByRole('button', { name: 'Partager mon écran' }).click(); await expect(a.locator('.call-status')).toContainText('Vous partagez'); await hears(b, 'pendant le partage'); }
+      if (!other || !('isMobile' in other)) { await a.getByRole('button', { name: 'Partager mon écran' }).click(); await expect(a.locator('.call-status')).toContainText('Tu partages'); await hears(b, 'pendant le partage'); }
     }
     await a.getByRole('button', { name: 'Raccrocher' }).click();
   });

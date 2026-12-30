@@ -68,7 +68,7 @@ export function toOpportunity(o: ExternalOffer, today = now().slice(0, 10)) {
     kind: kindOf(o),
     title: clip(title, 200),
     organization: clip(o.entreprise?.trim() || 'Entreprise non précisée', 160),
-    description: `${facts}\nOffre reprise automatiquement de la page « Opportunités d’emploi externes » de l’Agence Emploi Jeunes. Lisez l’offre complète et postulez sur le site d’origine.`.trim(),
+    description: `${facts}\nOffre reprise automatiquement de la page « Opportunités d’emploi externes » de l’Agence Emploi Jeunes. Lis l’offre complète et postule sur le site d’origine.`.trim(),
     location: o.localisation ? clip(o.localisation.trim(), 160) : null,
     deadline,
     url: url.toString(),

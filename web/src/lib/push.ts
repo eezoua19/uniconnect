@@ -28,7 +28,7 @@ export async function pushState(): Promise<PushState> {
 export async function enablePush(): Promise<void> {
   if (!pushSupported()) throw new Error("Ce navigateur ne gère pas les notifications push.");
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error("Notifications refusées dans le navigateur : autorisez-les dans les réglages du site.");
+  if (perm !== 'granted') throw new Error("Notifications refusées dans le navigateur : autorise-les dans les réglages du site.");
   const reg = await registration();
   const { publicKey } = await api.get('/push/public-key');
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));

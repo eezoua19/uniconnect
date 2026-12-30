@@ -180,7 +180,7 @@ async function answer(u: AuthUser, question: string, conversationId?: number, op
         while (history[0]?.role === 'assistant') history.shift(); // l'échange doit commencer par l'utilisateur
         const r = await callProvider(history, contextBlock(u, g, doc), opts.lang ?? 'fr', opts.onDelta);
         calls = r.calls ?? [];
-        content = r.text.trim() || (calls.length ? 'Voici ce que je peux faire pour vous (rien ne se fait sans votre clic) :' : fallbackAnswer(g));
+        content = r.text.trim() || (calls.length ? 'Voici ce que je peux faire pour toi (rien ne se fait sans ton clic) :' : fallbackAnswer(g));
         mode = 'ai';
         tin = r.tin ?? null;
         tout = r.tout ?? null;
@@ -196,7 +196,7 @@ async function answer(u: AuthUser, question: string, conversationId?: number, op
   }
   // Actions proposées : déterministes (sans IA) + appels de fonctions du modèle, toutes validées (clés connues, droits, longueurs)
   const actions: UniAction[] = mergeActions(ruleActions(u, question), actionsFromCalls(u, calls));
-  if (actions.length && !g.facts.length && !g.hits.length && !g.help.length && content.startsWith("Je n'ai trouvé aucune information")) content = 'Voici ce que je peux faire pour vous (rien ne se fait sans votre clic) :';
+  if (actions.length && !g.facts.length && !g.hits.length && !g.help.length && content.startsWith("Je n'ai trouvé aucune information")) content = 'Voici ce que je peux faire pour toi (rien ne se fait sans ton clic) :';
   const r = run(
     "INSERT INTO assistant_messages(conversation_id, role, content, sources, mode, tokens_in, tokens_out, actions) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)",
     convId, content, JSON.stringify(sources), mode, tin, tout, actions.length ? JSON.stringify(actions) : null,
@@ -233,7 +233,7 @@ router.post('/ask/stream', requirePerm('assist.use'), async (req, res) => {
 // seul le texte (20 000 caractères au plus) reste, rattaché à la conversation, et disparaît avec elle.
 const ATTACH_EXT = new Set(['pdf', 'png', 'jpg', 'jpeg', 'webp', 'txt', 'md']);
 const ATTACH_DAILY_MAX = 8;
-const attachLimiter = rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 1000 : 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de documents envoyés, patientez un instant.' } } });
+const attachLimiter = rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 1000 : 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de documents envoyés, patiente un instant.' } } });
 const DOC_MAX_CHARS = 20_000;
 
 router.post('/attach', requirePerm('assist.use'), attachLimiter, ...uploadGuard, upload.single('file'), async (req, res) => {
@@ -245,7 +245,7 @@ router.post('/attach', requirePerm('assist.use'), attachLimiter, ...uploadGuard,
   try {
     if (!aiEnabled()) throw new HttpError(503, "Joindre un document nécessite l'assistant IA, qui n'est pas configuré.", 'ai_unavailable');
     const ext = req.file.originalname.split('.').pop()?.toLowerCase() ?? '';
-    if (!ATTACH_EXT.has(ext)) throw new HttpError(422, 'Formats acceptés : PDF, images (PNG, JPEG, WebP), .txt et .md. Enregistrez un document Word ou PowerPoint en PDF.', 'attach_format');
+    if (!ATTACH_EXT.has(ext)) throw new HttpError(422, 'Formats acceptés : PDF, images (PNG, JPEG, WebP), .txt et .md. Enregistre un document Word ou PowerPoint en PDF.', 'attach_format');
     if (req.file.size > 10 * 1024 * 1024) throw new HttpError(422, 'Document trop volumineux (10 Mo maximum).', 'attach_size');
     const meta = registerUpload(req.file, u, 'assist');   // vérifie la signature binaire du fichier (extension truquée refusée)
     metaId = meta.id;
@@ -258,7 +258,7 @@ router.post('/attach', requirePerm('assist.use'), attachLimiter, ...uploadGuard,
     else {
       if (!allowTranscription()) throw new HttpError(429, 'La limite de lecture de documents de la journée est atteinte pour l’établissement.', 'quota');
       try { extracted = await extractTextFromBuffer(fs.readFileSync(full), meta.mime); }
-      catch (e: any) { console.warn(`[assist] lecture du document impossible : ${e?.message}`); throw new HttpError(502, "Je n'ai pas pu lire ce document pour le moment. Réessayez dans un instant.", 'attach_failed'); }
+      catch (e: any) { console.warn(`[assist] lecture du document impossible : ${e?.message}`); throw new HttpError(502, "Je n'ai pas pu lire ce document pour le moment. Réessaie dans un instant.", 'attach_failed'); }
     }
     extracted = extracted.trim();
     if (extracted.length < 20) throw new HttpError(422, "Aucun texte exploitable n'a été trouvé dans ce document.", 'attach_empty');
@@ -287,7 +287,7 @@ router.delete('/conversations/:id/document', requirePerm('assist.use'), (req, re
 const AUDIO_MIME = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav']);
 const voiceLimiter = rateLimit({
   windowMs: 60_000, limit: config.env === 'test' ? 1000 : 12, standardHeaders: 'draft-8', legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Trop de messages vocaux, patientez un instant.' } },
+  message: { error: { code: 'rate_limited', message: 'Trop de messages vocaux, patiente un instant.' } },
 });
 
 export const voiceAvailable = () => aiEnabled() && config.ai.provider === 'gemini';
@@ -303,7 +303,7 @@ router.post('/voice', requirePerm('assist.use'), voiceLimiter, async (req, res) 
   }), req.body);
   const mime = b.mime.split(';')[0].trim().toLowerCase();
   if (!AUDIO_MIME.has(mime)) throw new HttpError(422, 'Format audio non pris en charge', 'audio_format');
-  if (quotaUsed(u.id) >= quotaLimit(u)) throw new HttpError(429, `Quota quotidien de l'assistant atteint (${quotaLimit(u)} questions IA par jour ; elles reviennent demain). Écrivez votre question : la recherche documentaire reste disponible.`, 'quota');
+  if (quotaUsed(u.id) >= quotaLimit(u)) throw new HttpError(429, `Quota quotidien de l'assistant atteint (${quotaLimit(u)} questions IA par jour ; elles reviennent demain). Écris ta question : la recherche documentaire reste disponible.`, 'quota');
   if (b.conversation_id && !get('SELECT 1 FROM assistant_conversations WHERE id = ? AND user_id = ?', b.conversation_id, u.id)) throw notFound('Conversation');
 
   let transcript = '';
@@ -316,11 +316,11 @@ router.post('/voice', requirePerm('assist.use'), voiceLimiter, async (req, res) 
     transcript = r.text.trim();
   } catch (e: any) {
     console.warn(`[assist] transcription vocale impossible : ${e?.message}`);
-    throw new HttpError(502, 'La transcription vocale est momentanément indisponible. Écrivez votre question.', 'voice_failed');
+    throw new HttpError(502, 'La transcription vocale est momentanément indisponible. Écris ta question.', 'voice_failed');
   }
   if (!transcript || /^\[?inaudible\]?\.?$/i.test(transcript)) {
     console.warn(`[assist] voix non comprise : ${mime}, ${Math.round(b.audio.length * 0.75 / 1024)} Ko, réponse ${transcript ? 'inaudible' : 'vide'}`);
-    throw new HttpError(422, "Je n'ai pas compris l'enregistrement. Réessayez plus près du micro ou écrivez votre question.", 'inaudible');
+    throw new HttpError(422, "Je n'ai pas compris l'enregistrement. Réessaie plus près du micro ou écris ta question.", 'inaudible');
   }
   const question = transcript.slice(0, 1000);
   res.json({ transcript: question, ...(await answer(u, question, b.conversation_id, { lang: b.lang })) });

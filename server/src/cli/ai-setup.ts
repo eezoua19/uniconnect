@@ -31,8 +31,8 @@ function upsert(text: string, key: string, val: string) {
 }
 
 try {
-  const key = await readHidden('Collez votre clé API Gemini (rien ne s\'affiche), puis Entrée : ');
-  if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) throw new Error(`Cette valeur n'a pas le format d'une clé Gemini (« AIza » + 35 caractères = 39 au total ; vous en avez collé ${key.length}). Recopiez-la avec l'icône de copie, collez UNE seule fois. Rien n'a été écrit.`);
+  const key = await readHidden('Colle ta clé API Gemini (rien ne s\'affiche), puis Entrée : ');
+  if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) throw new Error(`Cette valeur n'a pas le format d'une clé Gemini (« AIza » + 35 caractères = 39 au total ; tu en as collé ${key.length}). Recopie-la avec l'icône de copie, colle UNE seule fois. Rien n'a été écrit.`);
   const check = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   if (check && check.status === 400) throw new Error('Google refuse cette clé (API_KEY_INVALID). Rien n\'a été écrit.');
   console.log(check ? `Clé acceptée par Google (HTTP ${check.status}).` : 'Google injoignable : la clé n\'a pas pu être vérifiée, elle sera enregistrée telle quelle.');
@@ -44,7 +44,7 @@ try {
   fs.writeFileSync(envPath, text, { mode: 0o600 });
   console.log('✅ server/.env mis à jour (AI_PROVIDER=gemini, clé enregistrée, APP_SECRET généré si absent).');
   console.log('   Étape suivante : npm run ai:check -w server   (appel réel à Gemini : texte puis PDF)');
-  console.log('   Puis redémarrez le serveur. Ne partagez jamais server/.env.');
+  console.log('   Puis redémarre le serveur. Ne partage jamais server/.env.');
 } catch (e: any) {
   console.error(`❌ ${e?.message}`);
   process.exit(1);

@@ -28,7 +28,7 @@ test('parcours complet : fermée, ouverture, dépôt, suivi, décision', async (
   await root.page.goto('/admin/pre-inscriptions');
   await a11y(root.page, 'administration des pré-inscriptions');
   await root.page.getByRole('button', { name: 'Ouvrir les pré-inscriptions' }).click();
-  const reauth = root.page.getByRole('dialog', { name: 'Confirmer votre identité' });
+  const reauth = root.page.getByRole('dialog', { name: 'Confirmer ton identité' });
   await expect(reauth).toBeVisible();
   await reauth.getByLabel('Mot de passe').fill(PASSWORD);
   await reauth.getByRole('button', { name: 'Confirmer' }).click();
@@ -45,7 +45,7 @@ test('parcours complet : fermée, ouverture, dépôt, suivi, décision', async (
   await page.getByLabel('Niveau souhaité').selectOption({ index: 1 });
   await page.waitForTimeout(2200);   // un robot soumet en moins de 2 s
   await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
-  await expect(page.getByText('Cochez la case pour envoyer votre demande')).toBeVisible();   // consentement obligatoire
+  await expect(page.getByText('Coche la case pour envoyer ta demande')).toBeVisible();   // consentement obligatoire
   await page.getByLabel(/J’accepte que ces informations/).check();
   await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
   const code = (await page.getByTestId('prereg-code').innerText()).trim();
@@ -67,7 +67,7 @@ test('parcours complet : fermée, ouverture, dépôt, suivi, décision', async (
   const card = staff.page.getByRole('article', { name: `Dossier ${code}` });
   await expect(card).toBeVisible();
   await card.getByLabel('Statut').selectOption('accepted');
-  await card.getByLabel(/Message pour la personne/).fill('Présentez-vous à la scolarité avec une pièce d’identité.');
+  await card.getByLabel(/Message pour la personne/).fill('Présentes-tu à la scolarité avec une pièce d’identité.');
   await card.getByLabel(/Note interne/).fill('Dossier vérifié');
   await card.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(staff.page.getByText('Dossier mis à jour')).toBeVisible();
@@ -76,7 +76,7 @@ test('parcours complet : fermée, ouverture, dépôt, suivi, décision', async (
   await page.getByRole('button', { name: 'Voir l’état de ma demande' }).click();
   const region = page.getByRole('region', { name: 'État du dossier' });
   await expect(region).toContainText('Acceptée');
-  await expect(region).toContainText('Présentez-vous à la scolarité');
+  await expect(region).toContainText('Présentes-tu à la scolarité');
   await expect(region).not.toContainText('Dossier vérifié');
   expect(errors.filter((e) => !/favicon/i.test(e))).toEqual([]);
   await root.ctx.close(); await staff.ctx.close();

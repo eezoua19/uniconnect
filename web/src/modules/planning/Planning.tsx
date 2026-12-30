@@ -237,7 +237,7 @@ function MonthGrid({ start, month, entries, onPick }: { start: Date; month: numb
 }
 
 function ListView({ entries, onSelect }: { entries: any[]; onSelect: (e: any) => void }) {
-  if (!entries.length) return <Empty title="Aucune séance à venir" icon={<I.calendar size={36} />}>Votre emploi du temps est vide sur cette période.</Empty>;
+  if (!entries.length) return <Empty title="Aucune séance à venir" icon={<I.calendar size={36} />}>Ton emploi du temps est vide sur cette période.</Empty>;
   const byDay = entries.reduce((m: Record<string, any[]>, e) => { (m[ymd(new Date(e.starts_at))] ??= []).push(e); return m; }, {});
   return (
     <div className="stack">{Object.entries(byDay).map(([day, es]) => (
@@ -323,7 +323,7 @@ function OfflineTimetable({ error, retry, onSelect }: { error: unknown; retry: (
   if (!entries.length) return <ErrorBox error={error} retry={retry} />;
   return (
     <div className="stack">
-      <div className="alert warning" role="status"><I.wifiOff size={16} /><div className="grow">Connexion indisponible : voici votre emploi du temps tel qu’il était à la dernière synchronisation ({fmtDateTime(b!.syncedAt)}). Il peut avoir changé.</div><Button size="sm" onClick={retry}>Réessayer</Button></div>
+      <div className="alert warning" role="status"><I.wifiOff size={16} /><div className="grow">Connexion indisponible : voici ton emploi du temps tel qu’il était à la dernière synchronisation ({fmtDateTime(b!.syncedAt)}). Il peut avoir changé.</div><Button size="sm" onClick={retry}>Réessayer</Button></div>
       <ListView entries={entries} onSelect={onSelect} />
     </div>
   );

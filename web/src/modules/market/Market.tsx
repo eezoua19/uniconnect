@@ -77,15 +77,15 @@ export function SellPage() {
   if (cfg.error) return <Frame><ErrorBox error={cfg.error} /></Frame>;
   const c = cfg.data, me = c.me, active = me.status === 'active';
   const myId = auth.me?.user.id;
-  if (!c.can_sell) return <Frame><div className="alert">La vente est réservée aux comptes étudiants. Vous pouvez consulter les annonces.</div></Frame>;
+  if (!c.can_sell) return <Frame><div className="alert">La vente est réservée aux comptes étudiants. Tu peux consulter les annonces.</div></Frame>;
   return (
     <Frame actions={active && <Button variant="primary" onClick={() => setEditing('new')}><I.plus /> Nouvelle annonce</Button>}>
       {active && myId && <div className="row wrap"><Link to={`/marketplace/vendeur/${myId}`} className="btn btn-secondary"><I.users size={16} /> Voir mon profil Marketplace</Link></div>}
       {active && <div className="alert success">Abonnement vendeur actif{me.expires_at ? ` jusqu’au ${fmtDate(me.expires_at)}` : ''}.{me.pending ? ' Un renouvellement est en cours de vérification.' : ''}</div>}
-      {me.status === 'pending' && <div className="alert warning">Votre paiement est en cours de vérification par l’administration.</div>}
-      {me.status === 'rejected' && <div className="alert error">Paiement non validé{me.note ? ` : ${me.note}` : ''}. Vérifiez la référence et recommencez.</div>}
+      {me.status === 'pending' && <div className="alert warning">Ton paiement est en cours de vérification par l’administration.</div>}
+      {me.status === 'rejected' && <div className="alert error">Paiement non validé{me.note ? ` : ${me.note}` : ''}. Vérifie la référence et recommence.</div>}
       {me.status === 'revoked' && <div className="alert error">Compte vendeur désactivé{me.note ? ` : ${me.note}` : ''}.</div>}
-      {me.status === 'expired' && <div className="alert warning">Votre activation a expiré : vos annonces ne sont plus visibles.</div>}
+      {me.status === 'expired' && <div className="alert warning">Ton activation a expiré : tes annonces ne sont plus visibles.</div>}
       {!me.pending && <PaymentCard c={c} renew={active} />}
       {(mine.data?.length ?? 0) > 0 && <>
         <h2>Mes annonces</h2>
@@ -131,7 +131,7 @@ function PaymentCard({ c, renew }: { c: any; renew: boolean }) {
   return (
     <section className="card stack">
       <h2>{renew ? 'Renouveler mon abonnement vendeur' : 'S’abonner pour vendre'}</h2>
-      <p className="muted">Un abonnement vous permet de publier vos articles et services, et d’avoir votre profil Marketplace visible des autres étudiants.</p>
+      <p className="muted">Un abonnement te permet de publier tes articles et services, et d’avoir ton profil Marketplace visible des autres étudiants.</p>
       {c.plans.length > 1 && (
         <div className="market-plans" role="radiogroup" aria-label="Forfait">
           {c.plans.map((p: any) => (
@@ -148,23 +148,23 @@ function PaymentCard({ c, renew }: { c: any; renew: boolean }) {
       <div className="panel-tinted stack" style={{ ['--gap' as any]: '8px' }}>
         {link && <div className="row wrap">
           <a className="btn btn-primary" href={link.href} target="_blank" rel="noopener noreferrer">Payer {money(plan.fee)} avec {OPERATORS[operator]}</a>
-          <span className="small muted">Page de paiement : {link.hostname}. Vous reviendrez ici ensuite pour saisir la référence.</span>
+          <span className="small muted">Page de paiement : {link.hostname}. Tu reviendras ici ensuite pour saisir la référence.</span>
         </div>}
         {number && <div className="row wrap">
-          <span>{link ? 'Ou envoyez' : 'Envoyez'} {money(plan.fee)} sur le numéro {OPERATORS[operator]} : <strong>{number}</strong>{c.payee ? ` (${c.payee})` : ''}</span>
+          <span>{link ? 'Ou envoie' : 'Envoie'} {money(plan.fee)} sur le numéro {OPERATORS[operator]} : <strong>{number}</strong>{c.payee ? ` (${c.payee})` : ''}</span>
           <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(number).then(() => toast('Numéro copié', 'success'), () => {})}>Copier le numéro</Button>
         </div>}
         {!link && !number && <span className="small">Ce moyen de paiement n’est pas disponible.</span>}
       </div>
 
       <h3>2. Envoyer la référence</h3>
-      <p className="small muted">Après le paiement, vous recevez un SMS ou une notification avec une référence de transaction. Recopiez-la ici.</p>
+      <p className="small muted">Après le paiement, tu reçois un SMS ou une notification avec une référence de transaction. Recopie-la ici.</p>
       <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
         <TextField label="Numéro qui a payé" inputMode="tel" placeholder="07 00 00 00 00" value={f.phone} error={err.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         <TextField label="Référence de la transaction" value={f.reference} error={err.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
       </div>
       {c.instructions && <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}><strong>Consignes de l’administration</strong>{c.instructions.split('\n').filter(Boolean).map((l: string, i: number) => <p key={i} className="small" style={{ margin: 0 }}>{l}</p>)}</div>}
-      <p className="small muted">L’administration vérifie la réception puis active votre abonnement. Une fausse référence peut entraîner le blocage du compte.</p>
+      <p className="small muted">L’administration vérifie la réception puis active ton abonnement. Une fausse référence peut entraîner le blocage du compte.</p>
       <div><Button variant="primary" loading={send.isPending} disabled={!f.phone || f.reference.trim().length < 5} onClick={() => { setErr({}); send.mutate(); }}>J’ai payé, envoyer la référence</Button></div>
     </section>
   );
@@ -227,7 +227,7 @@ export function ListingPage() {
           {!l.mine && <Button variant="ghost" onClick={() => setDialog('report')}>Signaler</Button>}
           {!l.mine && l.can_moderate && l.status !== 'removed' && <Button variant="ghost" onClick={() => setDialog('remove')}>Retirer l’annonce</Button>}
         </div>
-        <p className="small muted">La vente se règle directement entre vous : vérifiez l’article avant de payer, et donnez-vous rendez-vous sur le campus.</p>
+        <p className="small muted">La vente se règle directement entre toi et l’autre personne : vérifie l’article avant de payer, et conviens d’un rendez-vous sur le campus.</p>
       </article>
       {dialog && <Modal title={dialog === 'report' ? 'Signaler cette annonce' : 'Retirer cette annonce'} onClose={() => setDialog(null)} footer={<><Button variant="ghost" onClick={() => setDialog(null)}>Annuler</Button><Button variant="primary" loading={act.isPending} disabled={reason.trim().length < 5} onClick={() => act.mutate()}>Envoyer</Button></>}>
         <Field label="Motif">{(fid) => <textarea id={fid} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field></Modal>}
@@ -248,7 +248,7 @@ export function MarketAdminPage() {
   return (
     <Frame>
       {cfg.data?.can_configure && <Settings c={cfg.data} />}
-      <div className="alert warning">Avant d’activer un compte, vérifiez dans votre application mobile money que la somme est bien arrivée, avec la même référence.</div>
+      <div className="alert warning">Avant d’activer un compte, vérifie dans ton application mobile money que la somme est bien arrivée, avec la même référence.</div>
       <select className="select" style={{ maxWidth: 240 }} aria-label="Filtrer les paiements" value={status} onChange={(e) => setStatus(e.target.value)}><option value="pending">À vérifier</option><option value="approved">Validés</option><option value="rejected">Refusés</option><option value="revoked">Désactivés</option><option value="all">Tous</option></select>
       {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucun paiement dans cette liste" /> : (
         <div className="stack">{list.data.map((p: any) => (
@@ -259,7 +259,7 @@ export function MarketAdminPage() {
               <div className="small muted">{fmtDateTime(p.created_at)}{p.expires_at ? ` · expire le ${fmtDate(p.expires_at)}` : ''}{p.note ? ` · ${p.note}` : ''}</div>
             </div>
             <div className="row wrap">
-              {p.status === 'pending' && <><Button variant="primary" onClick={() => confirm(`Avez-vous bien reçu ${money(p.amount)} (réf. ${p.reference}) ?`) && decide.mutate({ id: p.id, action: 'approve' })}>Activer</Button><Button variant="ghost" onClick={() => setRefusing({ p, action: 'reject' })}>Refuser</Button></>}
+              {p.status === 'pending' && <><Button variant="primary" onClick={() => confirm(`As-tu bien reçu ${money(p.amount)} (réf. ${p.reference}) ?`) && decide.mutate({ id: p.id, action: 'approve' })}>Activer</Button><Button variant="ghost" onClick={() => setRefusing({ p, action: 'reject' })}>Refuser</Button></>}
               {p.status === 'approved' && <Button variant="ghost" onClick={() => setRefusing({ p, action: 'revoke' })}>Désactiver</Button>}
             </div>
           </article>))}</div>)}
@@ -288,7 +288,7 @@ function Settings({ c }: { c: any }) {
     <details className="card" open={!c.configured}>
       <summary><strong>Abonnement : prix, moyens de paiement et consignes</strong>{!c.configured && <> <Badge kind="warning">À renseigner</Badge></>}</summary>
       <div className="stack" style={{ marginTop: 14 }}>
-        <p className="small muted">Ces informations sont montrées telles quelles aux étudiants. Vérifiez chaque numéro et chaque lien : c’est là que les étudiants envoient l’argent. Toute modification est enregistrée dans le journal avec votre nom, et les autres responsables sont prévenus.{c.last_change ? ` Dernière modification : ${c.last_change.updated_by_name || 'inconnu'}, le ${fmtDateTime(c.last_change.updated_at)}.` : ''}</p>
+        <p className="small muted">Ces informations sont montrées telles quelles aux étudiants. Vérifie chaque numéro et chaque lien : c’est là que les étudiants envoient l’argent. Toute modification est enregistrée dans le journal avec ton nom, et les autres responsables sont prévenus.{c.last_change ? ` Dernière modification : ${c.last_change.updated_by_name || 'inconnu'}, le ${fmtDateTime(c.last_change.updated_at)}.` : ''}</p>
 
         <h3>Forfaits d’abonnement</h3>
         {err.plans && <div className="alert error" role="alert">{err.plans}</div>}
@@ -306,7 +306,7 @@ function Settings({ c }: { c: any }) {
 
         <h3>Moyens de paiement</h3>
         <TextField label="Nom du bénéficiaire" value={f.payee} error={err.payee} hint="Tel qu’il apparaît dans l’application mobile money" onChange={(e) => setF({ ...f, payee: e.target.value })} />
-        <p className="small muted">Pour chaque moyen, renseignez un numéro, un lien de paiement, ou les deux. Avec un lien, le bouton « Payer » envoie l’étudiant directement sur la page de paiement. Écrivez <code>{'{montant}'}</code> dans le lien pour y mettre automatiquement le prix du forfait (ex. <code>https://pay.wave.com/m/…/?amount={'{montant}'}</code>). Laissez vide un moyen que vous ne proposez pas.</p>
+        <p className="small muted">Pour chaque moyen, renseigne un numéro, un lien de paiement, ou les deux. Avec un lien, le bouton « Payer » envoie l’étudiant directement sur la page de paiement. Écris <code>{'{montant}'}</code> dans le lien pour y mettre automatiquement le prix du forfait (ex. <code>https://pay.wave.com/m/…/?amount={'{montant}'}</code>). Laisse vide un moyen que tu ne proposes pas.</p>
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           {Object.entries(OPERATORS).map(([k, label]) => (
             <div key={k} className="card stack" style={{ ['--gap' as any]: '8px' }}>
@@ -316,7 +316,7 @@ function Settings({ c }: { c: any }) {
             </div>))}
         </div>
 
-        <Field label="Consignes pour les étudiants" hint="Une consigne par ligne. Laissez vide pour utiliser le texte par défaut." error={err.instructions}>{(id) => <textarea id={id} className="textarea" rows={4} maxLength={800} placeholder={c.default_instructions} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
+        <Field label="Consignes pour les étudiants" hint="Une consigne par ligne. Laisse vide pour utiliser le texte par défaut." error={err.instructions}>{(id) => <textarea id={id} className="textarea" rows={4} maxLength={800} placeholder={c.default_instructions} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
         <div className="panel-tinted stack" style={{ ['--gap' as any]: '4px' }}>
           <strong>Aperçu côté étudiant</strong>
           <span className="small">{plans.length ? plans.map((p) => `${p.label || 'Forfait'} : ${Number(p.fee) > 0 ? Number(p.fee).toLocaleString('fr-FR') + ' FCFA' : '?'}${Number(p.days) > 0 ? `, ${p.days} jours` : ', une seule fois'}`).join(' · ') : 'Abonnement désactivé'}{f.payee ? ` · bénéficiaire : ${f.payee}` : ''}</span>
@@ -348,7 +348,7 @@ export function SellerPage() {
         <Badge kind={s.active ? 'success' : 'warning'}>{s.active ? 'Abonnement actif' : 'Abonnement inactif'}</Badge>
         <span className="small muted">{s.listings.filter((l: any) => l.status === 'active').length} annonce(s) en ligne</span>
       </div>
-      {!s.active && <div className="alert warning">{s.mine ? 'Votre abonnement n’est pas actif : vos annonces ne sont pas visibles des autres étudiants.' : 'Cet abonnement n’est pas actif : ce profil n’est visible que de la modération.'}</div>}
+      {!s.active && <div className="alert warning">{s.mine ? 'Ton abonnement n’est pas actif : tes annonces ne sont pas visibles des autres étudiants.' : 'Cet abonnement n’est pas actif : ce profil n’est visible que de la modération.'}</div>}
       {s.listings.length === 0 ? <Empty title="Aucune annonce pour le moment" icon={<I.shop size={36} />} /> : <div className="market-grid">{s.listings.map((l: any) => <ListingCard key={l.id} l={l} showSeller={false}>{l.status === 'sold' && <Badge kind="success">Vendu</Badge>}{l.status === 'removed' && <Badge kind="danger">Retirée</Badge>}</ListingCard>)}</div>}
     </div>
   );

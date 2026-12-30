@@ -42,9 +42,9 @@ export function CopilotPanel() {
     <div className="stack">
       <div className="card stack">
         <h3>Copilote</h3>
-        <p className="small muted">Posez une question sur la plateforme. L’IA ne fait que <strong>choisir un indicateur</strong> parmi {list.data?.length ?? 9} prédéfinis (aucune requête libre, aucun nom d’étudiant) ; les chiffres viennent directement de la base.</p>
+        <p className="small muted">Pose une question sur la plateforme. L’IA ne fait que <strong>choisir un indicateur</strong> parmi {list.data?.length ?? 9} prédéfinis (aucune requête libre, aucun nom d’étudiant) ; les chiffres viennent directement de la base.</p>
         <form className="row" onSubmit={(e) => { e.preventDefault(); submit(q); }}>
-          <input className="input" aria-label="Votre question pour le copilote" placeholder="Ex. : quels services ont des demandes en retard ?" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} />
+          <input className="input" aria-label="Ta question pour le copilote" placeholder="Ex. : quels services ont des demandes en retard ?" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} />
           <Button type="submit" variant="primary" loading={ask.isPending} disabled={q.trim().length < 3}><I.sparkle /> Demander</Button>
         </form>
         <div className="row wrap" style={{ ['--gap' as any]: '6px' }}>{EXAMPLES.map((e) => <button key={e} type="button" className="btn btn-secondary btn-sm" onClick={() => { setQ(e); submit(e); }}>{e}</button>)}</div>

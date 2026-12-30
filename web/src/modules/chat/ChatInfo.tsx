@@ -49,7 +49,7 @@ function DirectPanel({ conv, onClose }: { conv: any; onClose: () => void }) {
   const block = useMutation({ mutationFn: (blocked: boolean) => api.put(`/chat/blocks/${other.id}`, { blocked }), onSuccess: () => { toast(conv.blocked ? 'Utilisateur débloqué' : 'Utilisateur bloqué', 'success'); qc.invalidateQueries({ queryKey: ['conversations'] }); onClose(); }, onError: (e) => toast(errMsg(e), 'error') });
   return (
     <>
-      {conv.members.map((m: any) => <div key={m.id} className="row"><PersonAvatar person={m} /><span className="grow">{m.first_name} {m.last_name}{m.id === me!.user.id && ' (vous)'}</span>{m.online && <Badge kind="success" dot>En ligne</Badge>}</div>)}
+      {conv.members.map((m: any) => <div key={m.id} className="row"><PersonAvatar person={m} /><span className="grow">{m.first_name} {m.last_name}{m.id === me!.user.id && ' (toi)'}</span>{m.online && <Badge kind="success" dot>En ligne</Badge>}</div>)}
       {other && <><hr style={{ margin: '4px 0' }} /><Button variant={conv.blocked ? 'secondary' : 'danger'} onClick={() => block.mutate(!conv.blocked)}>{conv.blocked ? 'Débloquer' : `Bloquer ${other.first_name}`}</Button></>}
     </>
   );
@@ -71,7 +71,7 @@ function GroupPanel({ conv }: { conv: any }) {
   });
   const url = `/chat/conversations/${conv.id}`;
   const photo = (f: File) => act.mutate({ done: 'Photo du groupe changée', run: async () => {
-    const small = await squarePhoto(f).catch(() => { throw new Error('Cette image n’a pas pu être ouverte. Choisissez une image PNG, JPEG ou WebP.'); });
+    const small = await squarePhoto(f).catch(() => { throw new Error('Cette image n’a pas pu être ouverte. Choisis une image PNG, JPEG ou WebP.'); });
     return api.patch(url, { avatar_file_id: (await api.upload(small, 'chat')).id });
   } });
   return (
@@ -99,7 +99,7 @@ function GroupPanel({ conv }: { conv: any }) {
           <div key={m.id}>
             <div className="row">
               <PersonAvatar person={m} />
-              <span className="grow" style={{ minWidth: 0 }}>{name}{m.id === myId && ' (vous)'}</span>
+              <span className="grow" style={{ minWidth: 0 }}>{name}{m.id === myId && ' (toi)'}</span>
               {m.online && <Badge kind="success" dot>En ligne</Badge>}
               {m.role !== 'member' && <Badge kind="accent">{m.role === 'owner' ? 'Créateur' : 'Responsable'}</Badge>}
               {manager && m.id !== myId && m.role !== 'owner' && <button className="chat-round ghost" aria-label={`Gérer ${name}`} aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}><I.dots size={17} /></button>}

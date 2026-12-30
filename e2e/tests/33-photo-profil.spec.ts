@@ -51,7 +51,7 @@ test('photo cliquable dans la messagerie : fiche, photo en grand, profil complet
   expect((await b.request.patch('/api/social/me', { data: { profile_visibility: 'private' }, headers })).ok()).toBe(true);
   await a.setViewportSize({ width: 1280, height: 800 }); await a.goto(`/chat/${conv}`);
   await a.locator('.chat-head').getByRole('button', { name: /^Voir la photo/ }).click();
-  await expect(card).toContainText('n’est pas visible pour vous');
+  await expect(card).toContainText('n’est pas visible pour toi');
   await expect(card).not.toContainText('Curieux de tout'); await expect(card.getByRole('link', { name: 'Profil complet' })).toHaveCount(0);
   await a.waitForTimeout(400); await shot(a, 'fiche-privee');
   expect((await b.request.patch('/api/social/me', { data: { profile_visibility: 'campus' }, headers })).ok()).toBe(true);

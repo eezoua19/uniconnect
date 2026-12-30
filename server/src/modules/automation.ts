@@ -38,9 +38,9 @@ function validate(b: z.infer<typeof ruleSchema>) {
   if (!ev) throw badRequest('Événement inconnu');
   if (!VALID_CATEGORIES.includes(b.category)) throw badRequest('Catégorie de notification non autorisée pour une automatisation');
   for (const c of b.conditions) if (!(c.field in ev.fields)) throw badRequest(`Condition : le champ « ${c.field} » n’existe pas pour cet événement`);
-  if (b.audience.type === 'concerned' && ev.fields[b.audience.field]?.kind !== 'user') throw badRequest('« Personne concernée » : choisissez un champ qui désigne une personne');
+  if (b.audience.type === 'concerned' && ev.fields[b.audience.field]?.kind !== 'user') throw badRequest('« Personne concernée » : choisis un champ qui désigne une personne');
   if (b.audience.type === 'permission' && !PERMISSIONS.some((p) => p.code === (b.audience as { permission: string }).permission)) throw badRequest('Droit inconnu');
-  if (b.audience.type === 'students' && !b.audience.program_id && !b.audience.level_id && !b.audience.group_id) throw badRequest('Précisez une filière, un niveau ou un groupe : un message à tous les étudiants passe par une annonce officielle');
+  if (b.audience.type === 'students' && !b.audience.program_id && !b.audience.level_id && !b.audience.group_id) throw badRequest('Précise une filière, un niveau ou un groupe : un message à tous les étudiants passe par une annonce officielle');
   if (b.link_tpl && !safeInternalLink(b.link_tpl.replace(/\{\w+\}/g, '1'))) throw badRequest('Le lien doit rester interne à UniConnect (il commence par « / »)');
   for (const tpl of [b.title_tpl, b.body_tpl ?? '', b.link_tpl ?? '']) for (const m of tpl.matchAll(/\{(\w+)\}/g)) if (!(m[1] in ev.fields)) throw badRequest(`Modèle : « {${m[1]}} » n’existe pas pour cet événement`);
 }

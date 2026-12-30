@@ -204,7 +204,7 @@ async function transcribeResource(resourceId: number, fileId: number) {
 router.post('/courses/:id/resources', requirePerm('learn.publish', 'learn.manage'), (req, res) => {
   const c = ownCourse(req.user!, Number(req.params.id));
   const b = parse(resourceSchema, req.body);
-  if (!b.file_id && !b.url) throw badRequest('Ajoutez un fichier ou un lien');
+  if (!b.file_id && !b.url) throw badRequest('Ajoute un fichier ou un lien');
   const out = tx(() => {
     let version = 1;
     if (b.replaces_id) {

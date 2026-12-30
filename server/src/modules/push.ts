@@ -8,7 +8,7 @@ import { parse, HttpError } from '../lib/http.ts';
 import { vapidKeys, endpointAllowed, pushToUser } from '../lib/push.ts';
 
 export const router = Router();
-const limiter = rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 1000 : 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patientez un instant.' } } });
+const limiter = rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 1000 : 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patiente un instant.' } } });
 const MAX_DEVICES = 10;
 
 router.get('/public-key', requireAuth, (_req, res) => {
@@ -27,7 +27,7 @@ router.post('/subscribe', requireAuth, limiter, (req, res) => {
   if (!endpointAllowed(b.endpoint)) throw new HttpError(422, "Cette adresse d'abonnement n'est pas celle d'un service de notification reconnu.", 'endpoint_refused');
   const u = req.user!;
   const existing = get<any>('SELECT user_id FROM push_subscriptions WHERE endpoint = ?', b.endpoint);
-  if (!existing && get<any>('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', u.id).n >= MAX_DEVICES) throw new HttpError(409, `Limite de ${MAX_DEVICES} appareils atteinte : désactivez-en un d'abord.`, 'too_many_devices');
+  if (!existing && get<any>('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', u.id).n >= MAX_DEVICES) throw new HttpError(409, `Limite de ${MAX_DEVICES} appareils atteinte : désactive-en un d'abord.`, 'too_many_devices');
   // un appareil partagé change de propriétaire à la connexion suivante : l'abonnement suit toujours le dernier compte qui l'a demandé
   run(`INSERT INTO push_subscriptions(user_id, endpoint, p256dh, auth, user_agent) VALUES (?,?,?,?,?)
        ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, failures = 0`,

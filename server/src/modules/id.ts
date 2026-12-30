@@ -80,7 +80,7 @@ router.get('/verify/:token', verifyLimiter, (req, res) => {
   run('INSERT INTO card_verifications(card_id, result, ip) VALUES (?,?,?)', card.id, valid ? 'valid' : expired ? 'token_expired' : status, req.ip);
   res.json({
     valid,
-    reason: valid ? null : expired ? 'QR code expiré : demandez au titulaire de rafraîchir sa carte' : status === 'suspended' ? 'Carte suspendue' : status === 'lost' ? 'Carte déclarée perdue' : 'Carte expirée',
+    reason: valid ? null : expired ? 'QR code expiré : demande au titulaire de rafraîchir sa carte' : status === 'suspended' ? 'Carte suspendue' : status === 'lost' ? 'Carte déclarée perdue' : 'Carte expirée',
     holder: valid ? { name: `${card.first_name} ${card.last_name.charAt(0)}.`, program: card.program, level: card.level, academic_year: card.academic_year, photo: !!card.avatar_file_id } : null,
     checked_at: now(),
   });
@@ -104,7 +104,7 @@ router.patch('/cards/:id', requirePerm('id.manage'), (req, res) => {
   if (!card) throw notFound('Carte');
   run('UPDATE student_cards SET status = ?, status_reason = ?, token_hash = NULL, token_expires_at = NULL WHERE id = ?', b.status, b.reason, card.id);
   audit(req, 'id.status_changed', 'student_card', card.id, { from: card.status, to: b.status, reason: b.reason }, 'warning');
-  notify([card.user_id], { category: 'security', title: b.status === 'active' ? 'Votre carte étudiante est réactivée' : 'Votre carte étudiante a été désactivée', body: b.reason, link: '/carte-etudiant', priority: 'high' });
+  notify([card.user_id], { category: 'security', title: b.status === 'active' ? 'Ta carte étudiante est réactivée' : 'Ta carte étudiante a été désactivée', body: b.reason, link: '/carte-etudiant', priority: 'high' });
   res.json({ ok: true });
 });
 

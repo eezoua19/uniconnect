@@ -69,17 +69,17 @@ export function registerGroupCallHandlers(io: Server, socket: Socket) {
     if (conv.kind !== 'group') return reply({ error: 'Cet appel est réservé aux groupes.' });
     let r = rooms.get(convId);
     const before = r?.members.get(uid);
-    if (before?.socketId === socket.id) return reply({ error: 'Vous êtes déjà dans cet appel.' });
+    if (before?.socketId === socket.id) return reply({ error: 'Tu es déjà dans cet appel.' });
     if (before) {   // même personne, autre appareil (ou reconnexion) : le plus récent prend la place
       io.to(before.socketId).emit('gcall:kicked', { conversationId: convId, taken: true });
       for (const o of r!.members.values()) if (o.userId !== uid) io.to(o.socketId).emit('gcall:left', { conversationId: convId, userId: uid });
       r!.members.delete(uid); clearBusy(uid, r!.id);
     }
-    if (isBusy(uid)) return reply({ error: 'Vous êtes déjà en appel.' });
+    if (isBusy(uid)) return reply({ error: 'Tu es déjà en appel.' });
     if (r && r.members.size >= MAX_GROUP_CALL) return reply({ error: `Cet appel est complet (${MAX_GROUP_CALL} personnes au maximum).` });
     const starting = !r;
     if (!r) {
-      if (!allowInvite(uid)) return reply({ error: 'Trop d’appels en peu de temps. Patientez une minute.' });
+      if (!allowInvite(uid)) return reply({ error: 'Trop d’appels en peu de temps. Patiente une minute.' });
       r = { id: crypto.randomBytes(12).toString('base64url'), conversationId: convId, video: p?.video === true, startedBy: uid, startedAt: Date.now(), most: 0, members: new Map() };
       rooms.set(convId, r);
     }
@@ -95,7 +95,7 @@ export function registerGroupCallHandlers(io: Server, socket: Socket) {
     for (const u of all_) {
       if (u === uid || isBusy(u) || dndState(u).active) continue;   // « ne pas déranger » : elle verra l'appel en cours dans la conversation
       io.to(`user:${u}`).emit('gcall:ring', { ...view(r), title: conv.title, from });
-      if (canRingByPush(u)) void pushToUser(u, { title: `Appel ${r.video ? 'vidéo' : 'vocal'} : ${conv.title}`, body: `${from} appelle le groupe. Touchez pour rejoindre`, link: `/chat/${convId}`, tag: `call-${r.id}`, urgent: true, ttl: config.calls.ringSeconds });
+      if (canRingByPush(u)) void pushToUser(u, { title: `Appel ${r.video ? 'vidéo' : 'vocal'} : ${conv.title}`, body: `${from} appelle le groupe. Touche pour rejoindre`, link: `/chat/${convId}`, tag: `call-${r.id}`, urgent: true, ttl: config.calls.ringSeconds });
     }
   });
 

@@ -15,7 +15,7 @@ export function StudentCardPage() {
     const tick = () => setLeft(Math.max(0, Math.round((Date.parse(card.data.tokenExpiresAt) - Date.now()) / 1000)));
     tick(); const t = setInterval(tick, 1000); return () => clearInterval(t);
   }, [card.data?.tokenExpiresAt]);
-  const lost = useMutation({ mutationFn: () => api.post('/id/card/report-lost'), onSuccess: () => { toast('Carte désactivée. Contactez la scolarité pour en obtenir une nouvelle.', 'success'); qc.invalidateQueries({ queryKey: ['id-card'] }); }, onError: (e) => toast(errMsg(e), 'error') });
+  const lost = useMutation({ mutationFn: () => api.post('/id/card/report-lost'), onSuccess: () => { toast('Carte désactivée. Contacte la scolarité pour en obtenir une nouvelle.', 'success'); qc.invalidateQueries({ queryKey: ['id-card'] }); }, onError: (e) => toast(errMsg(e), 'error') });
 
   if (card.isLoading) return <ListSkeleton rows={2} />;
   if (card.error) return <ErrorBox error={card.error} />;
@@ -24,7 +24,7 @@ export function StudentCardPage() {
   const label = { active: 'Active', suspended: 'Suspendue', lost: 'Déclarée perdue', expired: 'Expirée' }[c.status as string];
   return (
     <div className="stack" style={{ ['--gap' as any]: '24px' }}>
-      <PageHead eyebrow="UniID" title="Carte étudiante numérique" subtitle="Présentez ce QR code au personnel habilité. Il se renouvelle automatiquement." />
+      <PageHead eyebrow="UniID" title="Carte étudiante numérique" subtitle="Présente ce QR code au personnel habilité. Il se renouvelle automatiquement." />
       <div className="id-card" data-uni="card-qr" data-status={c.status}>
         <div className="id-top"><div className="brand" style={{ padding: 0, fontSize: '1rem' }}><BrandMark />UniConnect</div><span className="mono small" style={{ opacity: 0.8 }}>{c.card_number}</span></div>
         <div className="id-body">
@@ -41,7 +41,7 @@ export function StudentCardPage() {
       </div>
       <div className="grid cols-2">
         <div className="card"><h4 style={{ marginBottom: 6 }}>Sécurité</h4><p className="small muted">Le QR code ne contient aucune donnée personnelle : seulement un jeton temporaire, vérifié côté serveur. Une capture d’écran devient invalide après quelques minutes.</p></div>
-        <div className="card"><h4 style={{ marginBottom: 6 }}>Carte perdue ou volée ?</h4><p className="small muted" style={{ marginBottom: 12 }}>Désactivez-la immédiatement. Le personnel verra qu’elle n’est plus valide.</p>{active && <Button variant="danger" loading={lost.isPending} onClick={() => confirm('Déclarer cette carte perdue ? Elle sera désactivée immédiatement.') && lost.mutate()}>Déclarer perdue</Button>}</div>
+        <div className="card"><h4 style={{ marginBottom: 6 }}>Carte perdue ou volée ?</h4><p className="small muted" style={{ marginBottom: 12 }}>Désactive-la immédiatement. Le personnel verra qu’elle n’est plus valide.</p>{active && <Button variant="danger" loading={lost.isPending} onClick={() => confirm('Déclarer cette carte perdue ? Elle sera désactivée immédiatement.') && lost.mutate()}>Déclarer perdue</Button>}</div>
       </div>
     </div>
   );

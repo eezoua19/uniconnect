@@ -78,10 +78,10 @@ describe('Pré-inscription des futurs étudiants', () => {
     const item = list.json.items[0];
     const bad = await officer.patch(`/api/admissions/${item.id}`, { status: 'inconnu' });
     assert.equal(bad.status, 422);
-    const d = await officer.patch(`/api/admissions/${item.id}`, { status: 'accepted', public_note: 'Présentez-vous à la scolarité.', staff_note: 'Dossier complet' });
+    const d = await officer.patch(`/api/admissions/${item.id}`, { status: 'accepted', public_note: 'Présentes-tu à la scolarité.', staff_note: 'Dossier complet' });
     assert.equal(d.status, 200);
     const view = await anon.post('/api/admissions/status', { code: item.code, email: item.email });
-    assert.equal(view.json.status, 'accepted'); assert.equal(view.json.public_note, 'Présentez-vous à la scolarité.'); assert.equal(view.json.staff_note, undefined);
+    assert.equal(view.json.status, 'accepted'); assert.equal(view.json.public_note, 'Présentes-tu à la scolarité.'); assert.equal(view.json.staff_note, undefined);
     const mail = db.get<any>('SELECT subject FROM mail_outbox WHERE to_email = ? ORDER BY id DESC', item.email);
     assert.match(mail.subject, /Acceptée/);
     const search = await officer.get('/api/admissions?q=kouassi');

@@ -20,11 +20,11 @@ import { meResponse } from './auth.ts';
 export const router = Router();
 
 const isTest = process.env.NODE_ENV === 'test';
-const limiter = rateLimit({ windowMs: 15 * 60_000, limit: isTest ? 1000 : 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } } });
+const limiter = rateLimit({ windowMs: 15 * 60_000, limit: isTest ? 1000 : 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans quelques minutes.' } } });
 
 const rpID = () => new URL(config.publicUrl).hostname;
 const origin = () => new URL(config.publicUrl).origin;
-const FAILED = 'Connexion biométrique impossible. Utilisez votre e-mail et votre mot de passe.';
+const FAILED = 'Connexion biométrique impossible. Utilise ton e-mail et ton mot de passe.';
 
 // Défis à usage unique, valables 5 minutes, gardés en mémoire (un seul serveur)
 const challenges = new Map<string, { challenge: string; type: 'register' | 'login'; userId: number | null; exp: number }>();
@@ -60,7 +60,7 @@ router.get('/', requireAuth, (req, res) => {
 router.post('/register/options', requireAuth, limiter, requireRecentReauth, async (req, res) => {
   const uid = req.user!.id;
   if (!eligible(uid)) throw new HttpError(403, 'La connexion par Face ID ou empreinte est réservée aux comptes étudiants actifs.', 'passkey_not_eligible');
-  if ((get<any>('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?', uid)).n >= 5) throw new HttpError(409, 'Cinq appareils au maximum : retirez-en un avant d’en ajouter.', 'passkey_limit');
+  if ((get<any>('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?', uid)).n >= 5) throw new HttpError(409, 'Cinq appareils au maximum : retire-en un avant d’en ajouter.', 'passkey_limit');
   const existing = all<any>('SELECT id, transports FROM passkeys WHERE user_id = ?', uid);
   const options = await generateRegistrationOptions({
     rpName: 'UniConnect', rpID: rpID(), userName: req.user!.email, userDisplayName: `${req.user!.first_name} ${req.user!.last_name}`,
@@ -76,7 +76,7 @@ router.post('/register/verify', requireAuth, limiter, async (req, res) => {
   const b = parse(z.object({ challenge_id: z.string().max(80), response: z.any(), name: z.string().trim().max(60).optional() }), req.body);
   if (!eligible(uid)) throw new HttpError(403, 'Compte non éligible', 'passkey_not_eligible');
   const expected = takeChallenge(b.challenge_id, 'register', uid);
-  if (!expected) throw badRequest('Demande expirée : recommencez.');
+  if (!expected) throw badRequest('Demande expirée : recommence.');
   let v;
   try {
     v = await verifyRegistrationResponse({ response: b.response, expectedChallenge: expected, expectedOrigin: origin(), expectedRPID: rpID(), requireUserVerification: true });

@@ -38,8 +38,8 @@ export function dayReading(week: any[], nowIso = new Date().toISOString()): stri
   const today = nowIso.slice(0, 10);
   const hm = (iso: string) => { const [h, m] = new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Abidjan' }).split(':'); return m === '00' ? `${Number(h)} heures` : `${Number(h)} heures ${Number(m)}`; };
   const items = week.filter((s) => s.status !== 'cancelled' && s.starts_at.slice(0, 10) === today).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  if (!items.length) return 'Vous n’avez aucun cours aujourd’hui.';
-  return `Aujourd’hui, vous avez ${items.length} cours. ` + items.map((s) => `De ${hm(s.starts_at)} à ${hm(s.ends_at)} : ${s.subject}, salle ${s.room_name ?? s.room}${s.status === 'modified' ? ', horaire modifié' : ''}.`).join(' ');
+  if (!items.length) return 'Tu n’as aucun cours aujourd’hui.';
+  return `Aujourd’hui, tu as ${items.length} cours. ` + items.map((s) => `De ${hm(s.starts_at)} à ${hm(s.ends_at)} : ${s.subject}, salle ${s.room_name ?? s.room}${s.status === 'modified' ? ', horaire modifié' : ''}.`).join(' ');
 }
 
 const dayLabel = (iso: string) => fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -161,11 +161,11 @@ export function Dashboard() {
                   <Mini label="Groupes" v={d.overview.groups} /><Mini label="Événements" v={d.overview.events} />
                 </div>
                 <hr />
-                <div className="small muted">{d.overview.lastBackup ? `Dernière sauvegarde : ${fmtDateTime(d.overview.lastBackup.created_at)} (${d.overview.lastBackup.status})` : 'Aucune sauvegarde enregistrée — exécutez « npm run backup -w server ».'}</div>
+                <div className="small muted">{d.overview.lastBackup ? `Dernière sauvegarde : ${fmtDateTime(d.overview.lastBackup.created_at)} (${d.overview.lastBackup.status})` : 'Aucune sauvegarde enregistrée — exécute « npm run backup -w server ».'}</div>
               </Block>
             </div>
           )}
-          {!d.overview && !d.tickets && !d.security && <Empty title="Votre espace est prêt">Les outils de votre périmètre sont accessibles depuis le menu Administration.</Empty>}
+          {!d.overview && !d.tickets && !d.security && <Empty title="Ton espace est prêt">Les outils de ton périmètre sont accessibles depuis le menu Administration.</Empty>}
         </>
       )}
     </div>

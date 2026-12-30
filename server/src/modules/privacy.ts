@@ -21,7 +21,7 @@ export const router = Router();
 
 const limiter = rateLimit({
   windowMs: 15 * 60_000, limit: config.env === 'test' ? 1000 : 10, standardHeaders: 'draft-8', legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez dans quelques minutes.' } },
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans quelques minutes.' } },
 });
 
 // Tables dont chaque ligne appartient à l'utilisateur : [clé de l'export, table, colonne propriétaire]
@@ -60,7 +60,7 @@ router.get('/export', requireAuth, limiter, (req, res) => {
      FROM users WHERE id = ?`, id);
   const out: Record<string, unknown> = {
     genere_le: now(),
-    notice: "Export de vos données personnelles dans UniConnect. Les messages d'autres personnes, les notes internes du personnel et les secrets de sécurité (mot de passe, double authentification) n'y figurent pas.",
+    notice: "Export de tes données personnelles dans UniConnect. Les messages d'autres personnes, les notes internes du personnel et les secrets de sécurité (mot de passe, double authentification) n'y figurent pas.",
     profil: profile,
     roles: all('SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?', id).map((r: any) => r.code),
   };
@@ -84,7 +84,7 @@ router.post('/delete-account', requireAuth, limiter, (req, res) => {
     throw new HttpError(401, 'Mot de passe incorrect', 'invalid_credentials');
   }
   if (u.roles.some((r) => r === 'admin' || r === 'superadmin')) {
-    throw new HttpError(409, "Un compte d'administration ne peut pas se supprimer lui-même : demandez-le à un Super Administrateur.", 'admin_account');
+    throw new HttpError(409, "Un compte d'administration ne peut pas se supprimer lui-même : demande-le à un Super Administrateur.", 'admin_account');
   }
   tx(() => {
     // Données purement personnelles : supprimées

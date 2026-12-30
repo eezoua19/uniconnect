@@ -19,7 +19,7 @@ test('devoir validé hors connexion : gardé sur l’appareil, envoyé tout seul
   await expect(page.getByRole('heading', { name: target.title })).toBeVisible();
 
   await context.setOffline(true);
-  await expect(page.getByText('Vous êtes hors connexion : votre travail sera gardé')).toBeVisible();
+  await expect(page.getByText('Tu es hors connexion : ton travail sera gardé')).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({ name: 'rapport-hors-ligne.pdf', mimeType: 'application/pdf', buffer: PDF });
   await page.getByRole('button', { name: 'Garder pour l’envoyer au retour du réseau' }).click();
   const pending = page.getByRole('status').filter({ hasText: 'En attente d’envoi' });

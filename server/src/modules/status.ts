@@ -115,11 +115,11 @@ const createSchema = z.object({
 router.post('/', requirePerm('chat.use'), (req, res) => {
   const b = parse(createSchema, req.body);
   const u = req.user!;
-  if (b.kind === 'text' && !b.body) throw badRequest('Écrivez quelque chose pour votre statut');
-  if (b.kind === 'image' && !b.file_id) throw badRequest('Choisissez une photo');
+  if (b.kind === 'text' && !b.body) throw badRequest('Écris quelque chose pour ton statut');
+  if (b.kind === 'image' && !b.file_id) throw badRequest('Choisis une photo');
   if (b.kind === 'text' && b.file_id) throw badRequest('Un statut texte ne porte pas de photo');
   const active = get<any>('SELECT COUNT(*) AS n FROM statuses WHERE user_id = ? AND expires_at > ?', u.id, nowIso()).n;
-  if (active >= MAX_ACTIVE) throw new HttpError(429, `Vous avez déjà ${MAX_ACTIVE} statuts en ligne`, 'too_many');
+  if (active >= MAX_ACTIVE) throw new HttpError(429, `Tu as déjà ${MAX_ACTIVE} statuts en ligne`, 'too_many');
   const expires = new Date(Date.now() + STATUS_TTL_MS).toISOString();
   const id = tx(() => {
     const r = run('INSERT INTO statuses(user_id, kind, body, bg, audience, expires_at) VALUES (?,?,?,?,?,?)', u.id, b.kind, b.body || null, b.bg, b.audience, expires);
@@ -172,7 +172,7 @@ router.post('/:id/reply', requirePerm('chat.use'), (req, res) => {
   const u = req.user!;
   const b = parse(z.object({ body: text(1, 2000), client_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/) }), req.body);
   const s = visibleStatus(u.id, Number(req.params.id));
-  if (s.user_id === u.id) throw badRequest('Impossible de répondre à votre propre statut');
+  if (s.user_id === u.id) throw badRequest('Impossible de répondre à ta propre statut');
   const convId = openDirectConversation(u.id, s.user_id);
   const preview = s.kind === 'image' ? `📷 ${s.body ?? 'Photo'}` : String(s.body);
   const { msg, created } = postMessage(u, convId, { body: b.body, client_id: b.client_id, status: { id: s.id, preview: preview.slice(0, 160) } });

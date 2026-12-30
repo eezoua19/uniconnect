@@ -47,7 +47,7 @@ function xhrUpload(fd: FormData, o: UploadOptions): Promise<any> {
       if (x.status === 401 && e.code === 'unauthenticated') window.dispatchEvent(new Event('uc:unauthenticated'));
       reject(new ApiError(x.status, e.code ?? 'error', e.message ?? 'Une erreur est survenue'));
     };
-    x.onerror = () => reject(new ApiError(0, 'network', 'Connexion impossible : vérifiez votre réseau et réessayez.'));
+    x.onerror = () => reject(new ApiError(0, 'network', 'Connexion impossible : vérifie ton réseau et réessaie.'));
     x.onabort = () => reject(new ApiError(0, 'aborted', 'Envoi annulé'));
     o.signal?.addEventListener('abort', () => x.abort(), { once: true });
     x.send(fd);

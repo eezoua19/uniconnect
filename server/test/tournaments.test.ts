@@ -63,7 +63,7 @@ describe('Jouer', () => {
     assert.ok(a > 2900 && a <= 3000, `réponses justes et rapides : ${a}`);
     const a2 = await playRound(s1, 'stu1', t, 0);
     assert.equal(a2, 0);
-    assert.match((await s1.post(`/api/tournaments/${t}/play`)).json.error.message, /toutes vos manches/);
+    assert.match((await s1.post(`/api/tournaments/${t}/play`)).json.error.message, /toutes tes manches/);
     const b = await playRound(s2, 'stu2', t, 1);
     const c = await playRound(s3, 'stu3', t, 2);
 

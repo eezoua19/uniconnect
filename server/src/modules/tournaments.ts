@@ -87,7 +87,7 @@ router.post('/', requirePerm('games.author'), (req, res) => {
   if (end - start < 10 * 60_000) throw badRequest('Le tournoi doit durer au moins 10 minutes');
   if (end - start > MAX_DAYS * 86_400_000) throw badRequest(`Le tournoi ne peut pas durer plus de ${MAX_DAYS} jours`);
   const programs = [...new Set(b.program_ids)];
-  if (programs.length === 1) throw badRequest('Choisissez au moins deux filières, ou aucune pour les inviter toutes');
+  if (programs.length === 1) throw badRequest('Choisis au moins deux filières, ou aucune pour les inviter toutes');
   if (programs.some((p) => !get('SELECT 1 FROM programs WHERE id = ?', p))) throw badRequest('Filière inconnue');
   const subject = b.subject || null;
   if (drawItems(['qcm', 'vf'], subject, b.questions).length < b.questions) throw badRequest('Pas assez de questions dans cette matière pour une manche');
@@ -129,7 +129,7 @@ router.get('/:id', (req, res) => {
 
 router.delete('/:id', requirePerm('games.author'), (req, res) => {
   const t = load(parse(id, req.params.id));
-  if (!canManage(req.user!, t)) throw forbidden('Vous ne pouvez annuler que vos propres tournois');
+  if (!canManage(req.user!, t)) throw forbidden('Tu ne peux annuler que tes propres tournois');
   run('UPDATE tournaments SET cancelled_at = ? WHERE id = ?', now(), t.id);
   audit(req, 'games.tournament.cancel', 'tournament', t.id, { title: t.title });
   res.json({ ok: true });
@@ -186,7 +186,7 @@ router.post('/:id/play', (req, res) => {
   const open = current(t, u.id);
   if (open) return void res.json(view(tx(() => settle(open, t)), t));
   const past = all<{ questions: string }>('SELECT questions FROM tournament_runs WHERE tournament_id = ? AND user_id = ?', t.id, u.id);
-  if (past.length >= t.rounds) throw conflict('Vous avez joué toutes vos manches');
+  if (past.length >= t.rounds) throw conflict('Tu as joué toutes tes manches');
   // Questions nouvelles d'abord ; celles des manches précédentes ne reviennent que si la banque est trop petite
   const seen = new Set(past.flatMap((p) => (JSON.parse(p.questions) as Question[]).map((q) => q.id)));
   const pool = drawItems(['qcm', 'vf'], t.subject, 1000);
@@ -218,7 +218,7 @@ router.post('/:id/next', (req, res) => {
   const t = openFor(req.user!, req.params.id);
   const b = parse(z.object({ round: z.number().int(), index: z.number().int() }), req.body);
   const r = current(t, req.user!.id);
-  if (!r || r.phase !== 'reveal' || r.round !== b.round || r.idx + 1 !== b.index) throw conflict('Répondez d’abord à la question en cours');
+  if (!r || r.phase !== 'reveal' || r.round !== b.round || r.idx + 1 !== b.index) throw conflict('Réponds d’abord à la question en cours');
   const last = r.idx + 1 >= (JSON.parse(r.questions) as Question[]).length;
   if (last) run("UPDATE tournament_runs SET phase = 'done' WHERE id = ?", r.id);
   else run("UPDATE tournament_runs SET phase = 'question', idx = idx + 1, choice = NULL, gained = 0, deadline = ? WHERE id = ?", Date.now() + t.seconds * 1000, r.id);
@@ -233,7 +233,7 @@ export function tickTournaments(at: string) {
       `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
        WHERE r.code = 'student' AND u.status = 'active' AND u.program_id IS NOT NULL AND u.level_id IS NOT NULL
          AND (NOT EXISTS (SELECT 1 FROM tournament_programs WHERE tournament_id = ?) OR u.program_id IN (SELECT program_id FROM tournament_programs WHERE tournament_id = ?))`, t.id, t.id);
-    notify(students.map((s) => s.id), { category: 'event', title: `Tournoi ouvert : ${t.title}`, body: 'Jouez vos manches et marquez des points pour votre filière.', link: `/jeux/tournois/${t.id}`, dedupeKey: `tournoi:debut:${t.id}` });
+    notify(students.map((s) => s.id), { category: 'event', title: `Tournoi ouvert : ${t.title}`, body: 'Joue tes manches et marque des points pour ta filière.', link: `/jeux/tournois/${t.id}`, dedupeKey: `tournoi:debut:${t.id}` });
   }
   for (const t of all<Tournament>('SELECT * FROM tournaments WHERE cancelled_at IS NULL AND end_notified_at IS NULL AND ends_at <= ?', at)) {
     run('UPDATE tournaments SET end_notified_at = ? WHERE id = ?', at, t.id);

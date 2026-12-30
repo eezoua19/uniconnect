@@ -21,7 +21,7 @@ if (cloud === 'restored') console.log('[cloud] base restaurée depuis le stockag
 let seeded = false;
 if (cloud === 'absent') {
   console.log('[cloud] aucune copie distante : premier démarrage');
-  if (config.firstBootDemoPassword && config.firstBootDemoPassword.toLowerCase() === 'uniconnect2026!') throw new Error("FIRST_BOOT_DEMO_PASSWORD ne peut pas être le mot de passe de démonstration public (UniConnect2026!) : choisissez-en un autre.");
+  if (config.firstBootDemoPassword && config.firstBootDemoPassword.toLowerCase() === 'uniconnect2026!') throw new Error("FIRST_BOOT_DEMO_PASSWORD ne peut pas être le mot de passe de démonstration public (UniConnect2026!) : choisis-en un autre.");
   if (config.firstBootDemoPassword && !fs.existsSync(config.dbPath)) seeded = seedDemo(config.firstBootDemoPassword);
 }
 
@@ -46,7 +46,7 @@ const applied = migrate();
 if (applied.length) console.log(`[db] migrations appliquées : ${applied.join(', ')}`);
 
 if (!get("SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'superadmin'")) {
-  console.warn('[⚠] Aucun Super Administrateur. Exécutez : npm run bootstrap:superadmin -w server');
+  console.warn('[⚠] Aucun Super Administrateur. Exécute : npm run bootstrap:superadmin -w server');
 }
 
 startCloudSync(getDb);

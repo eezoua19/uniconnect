@@ -13,8 +13,8 @@ export function ReauthModal({ onClose, onDone }: { onClose: () => void; onDone: 
   const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   async function go() { setBusy(true); setErr(''); try { await api.post('/auth/reauth', { password: pw }); onDone(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); } }
   return (
-    <Modal title="Confirmer votre identité" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={busy} disabled={!pw} onClick={go}>Confirmer</Button></>}>
-      <div className="stack"><p className="muted">Cette opération est sensible. Saisissez à nouveau votre mot de passe (valable 10 minutes).</p>{err && <div className="alert error">{err}</div>}<TextField label="Mot de passe" type="password" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pw && go()} /></div>
+    <Modal title="Confirmer ton identité" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" loading={busy} disabled={!pw} onClick={go}>Confirmer</Button></>}>
+      <div className="stack"><p className="muted">Cette opération est sensible. Saisis à nouveau ton mot de passe (valable 10 minutes).</p>{err && <div className="alert error">{err}</div>}<TextField label="Mot de passe" type="password" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pw && go()} /></div>
     </Modal>
   );
 }
@@ -111,7 +111,7 @@ function CreateUser({ run, onClose }: { run: (fn: () => Promise<any>, onOk?: (r:
   const submit = async () => {
     setBusy(true); setErr({});
     try {
-      await run(() => api.post('/admin/users', { ...f, department_id: f.role === 'secretary' && f.department_id ? Number(f.department_id) : undefined, roles: [f.role] }), () => { toast('Compte créé. Transmettez le mot de passe temporaire par un canal sûr.', 'success'); qc.invalidateQueries({ queryKey: ['admin-users'] }); onClose(); });
+      await run(() => api.post('/admin/users', { ...f, department_id: f.role === 'secretary' && f.department_id ? Number(f.department_id) : undefined, roles: [f.role] }), () => { toast('Compte créé. Transmets le mot de passe temporaire par un canal sûr.', 'success'); qc.invalidateQueries({ queryKey: ['admin-users'] }); onClose(); });
     } catch (e: any) { setErr(e.fields ?? {}); toast(errMsg(e), 'error'); } finally { setBusy(false); }
   };
   return (

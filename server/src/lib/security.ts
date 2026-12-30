@@ -150,6 +150,6 @@ export function assertSafeEnvironment() {
   const host = (() => { try { return new URL(config.publicUrl).hostname; } catch { return ''; } })();
   const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost') || host.endsWith('.test');
   if (config.env === 'test' && !local) {
-    throw new Error(`NODE_ENV=test désactive les protections contre les abus : refusé pour l'adresse publique ${config.publicUrl}. Utilisez NODE_ENV=production.`);
+    throw new Error(`NODE_ENV=test désactive les protections contre les abus : refusé pour l'adresse publique ${config.publicUrl}. Utilise NODE_ENV=production.`);
   }
 }

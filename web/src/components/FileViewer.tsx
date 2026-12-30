@@ -102,7 +102,7 @@ function TextView({ url, csv }: { url: string; csv: boolean }) {
   const { buf, err } = useBytes(url);
   if (!buf) return <Loading err={err} />;
   const full = new TextDecoder().decode(buf), t = full.slice(0, MAX_TEXT);
-  return <>{csv ? <Grid rows={csvRows(t)} /> : <pre className="viewer-text">{t}</pre>}{full.length > MAX_TEXT && <p className="muted small viewer-msg">Aperçu limité au début du fichier. Téléchargez-le pour tout lire.</p>}</>;
+  return <>{csv ? <Grid rows={csvRows(t)} /> : <pre className="viewer-text">{t}</pre>}{full.length > MAX_TEXT && <p className="muted small viewer-msg">Aperçu limité au début du fichier. Télécharge-le pour tout lire.</p>}</>;
 }
 
 // ── Word, Excel, PowerPoint : lecture du contenu (le fichier est une archive ZIP de fichiers XML), sans la mise en page d'origine ──
@@ -190,7 +190,7 @@ function Body({ file }: { file: ViewedFile }) {
     case 'docx': return <Searchable><DocxView url={view} /></Searchable>;
     case 'xlsx': return <Searchable><XlsxView url={view} /></Searchable>;
     case 'pptx': return <Searchable><PptxView url={view} /></Searchable>;
-    default: return <p className="muted viewer-msg">Ce type de fichier ({extOf(file.name) ? `.${extOf(file.name)}` : 'inconnu'}) ne peut pas s’afficher dans l’application. Téléchargez-le pour l’ouvrir avec une autre application.</p>;
+    default: return <p className="muted viewer-msg">Ce type de fichier ({extOf(file.name) ? `.${extOf(file.name)}` : 'inconnu'}) ne peut pas s’afficher dans l’application. Télécharge-le pour l’ouvrir avec une autre application.</p>;
   }
 }
 

@@ -16,10 +16,10 @@ export function GroupsHome() {
   const list = useQuery({ queryKey: ['groups', scope], queryFn: () => api.get(`/groups?scope=${scope}`) });
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
-      <PageHead eyebrow="UniGroup" title="Groupes de travail" subtitle="Organisez vos projets : tâches, fichiers et échanges au même endroit."
+      <PageHead eyebrow="UniGroup" title="Groupes de travail" subtitle="Organise tes projets : tâches, fichiers et échanges au même endroit."
         actions={<Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un groupe</Button>} />
       <Tabs value={scope} onChange={setScope} items={[{ id: 'mine', label: 'Mes groupes' }, { id: 'public', label: 'Groupes publics' }]} />
-      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title={scope === 'mine' ? 'Vous n’êtes dans aucun groupe' : 'Aucun groupe public'} icon={<I.users size={36} />} action={<Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un groupe</Button>}>Créez un groupe pour votre prochain projet et invitez vos camarades.</Empty> : (
+      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title={scope === 'mine' ? 'Tu n’es dans aucun groupe' : 'Aucun groupe public'} icon={<I.users size={36} />} action={<Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Créer un groupe</Button>}>Crée un groupe pour ton prochain projet et invite tes camarades.</Empty> : (
         <div className="grid cols-3">{list.data.map((g: any) => (
           <Link key={g.id} to={`/groupes/${g.id}`} className="card interactive" style={{ color: 'inherit', textDecoration: 'none' }}>
             <div className="row spread" style={{ marginBottom: 6 }}><Badge kind={g.visibility === 'public' ? 'accent' : undefined}>{g.visibility === 'public' ? 'Public' : 'Privé'}</Badge>{g.my_status === 'invited' && <Badge kind="warning">Invitation</Badge>}</div>
@@ -58,7 +58,7 @@ export function GroupDetail() {
   const [taskModal, setTaskModal] = useState<any>(null);
   const [inviting, setInviting] = useState(false);
   const [newProject, setNewProject] = useState(false);
-  const join = useMutation({ mutationFn: () => api.post(`/groups/${id}/join`), onSuccess: () => { toast('Vous avez rejoint le groupe', 'success'); qc.invalidateQueries({ queryKey: ['group'] }); qc.invalidateQueries({ queryKey: ['groups'] }); }, onError: (e) => toast(errMsg(e), 'error') });
+  const join = useMutation({ mutationFn: () => api.post(`/groups/${id}/join`), onSuccess: () => { toast('Tu as rejoint le groupe', 'success'); qc.invalidateQueries({ queryKey: ['group'] }); qc.invalidateQueries({ queryKey: ['groups'] }); }, onError: (e) => toast(errMsg(e), 'error') });
   const leave = useMutation({ mutationFn: () => api.post(`/groups/${id}/leave`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['groups'] }); nav('/groupes'); }, onError: (e) => toast(errMsg(e), 'error') });
   const move = useMutation({
     mutationFn: (v: { id: number; status: string }) => api.patch(`/groups/tasks/${v.id}`, { status: v.status }),
@@ -121,7 +121,7 @@ export function GroupDetail() {
           })}
         </div>)}
 
-      {tab === 'list' && (allTasks.length === 0 ? <Empty title="Aucune tâche">Créez la première tâche du projet.</Empty> : (
+      {tab === 'list' && (allTasks.length === 0 ? <Empty title="Aucune tâche">Crée la première tâche du projet.</Empty> : (
         <div className="table-wrap"><table className="table"><thead><tr><th>Tâche</th><th>Statut</th><th>Responsable</th><th>Échéance</th></tr></thead>
           <tbody>{allTasks.map((t) => <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => setTaskModal(t)}><td><strong>{t.title}</strong><div className="small faint">{t.project_name}</div></td><td><Badge kind={t.status === 'done' ? 'success' : t.status === 'review' ? 'warning' : undefined}>{COLUMNS.find(([k]) => k === t.status)![1]}</Badge></td><td>{t.assignee_name ?? '—'}</td><td className="mono">{t.due_on ? fmtDate(t.due_on) : '—'}</td></tr>)}</tbody></table></div>))}
 
@@ -201,7 +201,7 @@ function Posts({ group }: { group: any }) {
       {group.posts.map((p: any) => (
         <div key={p.id} className="card"><div className="row" style={{ marginBottom: 6 }}><strong>{p.author_name}</strong><span className="small faint">{relative(p.created_at)}</span></div>
           {p.body && <p style={{ whiteSpace: 'pre-wrap' }}>{p.body}</p>}{p.file_id && <a className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} href={fileUrl(p.file_id)}><I.download size={15} /> {p.file_name} ({fmtSize(p.file_size)})</a>}</div>))}
-      {group.posts.length === 0 && <Empty title="Aucun échange">Partagez le premier message ou fichier.</Empty>}
+      {group.posts.length === 0 && <Empty title="Aucun échange">Partage le premier message ou fichier.</Empty>}
     </div>
   );
 }
@@ -214,7 +214,7 @@ function Members({ group, isLead, meId }: { group: any; isLead: boolean; meId: n
   return (
     <div className="card divider-list" style={{ padding: '0 20px', maxWidth: 720 }}>
       {group.members.map((m: any) => (
-        <div key={m.id} className="list-row"><PersonAvatar person={m} /><div className="grow"><strong>{m.first_name} {m.last_name}</strong>{m.id === meId && <span className="faint"> (vous)</span>}</div>
+        <div key={m.id} className="list-row"><PersonAvatar person={m} /><div className="grow"><strong>{m.first_name} {m.last_name}</strong>{m.id === meId && <span className="faint"> (toi)</span>}</div>
           {m.status === 'invited' ? <Badge kind="warning">Invité</Badge> : <Badge kind={m.role === 'lead' ? 'accent' : undefined}>{m.role === 'lead' ? 'Responsable' : 'Membre'}</Badge>}
           {isLead && m.id !== meId && <><Button size="sm" onClick={() => role.mutate({ id: m.id, role: m.role === 'lead' ? 'member' : 'lead' })}>{m.role === 'lead' ? 'Retirer responsable' : 'Nommer responsable'}</Button><Button size="sm" variant="ghost" icon aria-label="Retirer du groupe" onClick={() => confirm('Retirer ce membre ?') && remove.mutate(m.id)}><I.x size={15} /></Button></>}
         </div>))}

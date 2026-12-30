@@ -24,7 +24,7 @@ export function ScanModal({ onDone, onClose }: { onDone: (pdf: File) => void; on
       const d = new Date(); const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       onDone(new File([imagesToPdf(pages) as BlobPart], `Scan ${stamp}.pdf`, { type: 'application/pdf' }));
       onClose();
-    } catch { setErr('Une photo n’a pas pu être traitée. Retirez-la et réessayez.'); setBusy(false); }
+    } catch { setErr('Une photo n’a pas pu être traitée. Retire-la et réessaie.'); setBusy(false); }
   }
   return (
     <Modal title="Scanner un document" onClose={onClose} footer={<>
@@ -32,7 +32,7 @@ export function ScanModal({ onDone, onClose }: { onDone: (pdf: File) => void; on
       <Button variant="primary" disabled={!shots.length} loading={busy} onClick={finish}>Créer le PDF{shots.length > 1 ? ` (${shots.length} pages)` : ''}</Button>
     </>}>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden data-testid="scan-input" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ''; }} />
-      {!shots.length && <p className="muted">Posez le document à plat, bien éclairé, puis prenez-le en photo. Vous pouvez ajouter plusieurs pages : elles seront réunies dans un seul PDF.</p>}
+      {!shots.length && <p className="muted">Pose le document à plat, bien éclairé, puis prends-le en photo. Tu peux ajouter plusieurs pages : elles seront réunies dans un seul PDF.</p>}
       <ul className="scan-list">
         {shots.map((s, i) => (
           <li key={s.key} className="scan-shot">

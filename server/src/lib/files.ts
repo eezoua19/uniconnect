@@ -65,7 +65,7 @@ export const upload = multer({
 const uploadRate = rateLimit({
   windowMs: 60_000, limit: config.env === 'test' ? 100000 : 30, standardHeaders: 'draft-8', legacyHeaders: false,
   keyGenerator: (req) => (req.user ? `u${req.user.id}` : ipKeyGenerator(req.ip ?? '')),
-  message: { error: { code: 'rate_limited', message: "Trop d'envois de fichiers, patientez un instant." } },
+  message: { error: { code: 'rate_limited', message: "Trop d'envois de fichiers, patiente un instant." } },
 });
 export function usedBytes(userId: number): number {
   return get<{ n: number }>('SELECT COALESCE(SUM(size), 0) AS n FROM files WHERE owner_id = ? AND deleted_at IS NULL', userId)?.n ?? 0;
@@ -75,12 +75,12 @@ export function freeDiskMb(): number | null {
 }
 function quotaGuard(req: any, _res: any, next: any) {
   if (usedBytes(req.user.id) + 1 > config.userQuotaMb * 1048576) {
-    return next(new HttpError(413, `Espace de stockage plein (${config.userQuotaMb} Mo par personne). Supprimez d'anciens fichiers.`, 'quota_exceeded'));
+    return next(new HttpError(413, `Espace de stockage plein (${config.userQuotaMb} Mo par personne). Supprime d'anciens fichiers.`, 'quota_exceeded'));
   }
   const free = freeDiskMb();
   if (free !== null && free < config.minFreeDiskMb) {
     console.error(`[stockage] espace disque presque plein (${free} Mo libres) : envois refusés`);
-    return next(new HttpError(507, "Le stockage du serveur est temporairement saturé. Réessayez plus tard.", 'storage_full'));
+    return next(new HttpError(507, "Le stockage du serveur est temporairement saturé. Réessaie plus tard.", 'storage_full'));
   }
   next();
 }
@@ -204,7 +204,7 @@ export function assertFileAccess(user: AuthUser, fileId: number) {
   if (!f) throw notFound('Fichier');
   if (f.owner_id === user.id) return f;
   const check = checkers.get(f.scope);
-  if (!check || !f.scope_id || !check(user, f.scope_id, f)) throw forbidden("Vous n'avez pas accès à ce fichier");
+  if (!check || !f.scope_id || !check(user, f.scope_id, f)) throw forbidden("Tu n'as pas accès à ce fichier");
   return f;
 }
 

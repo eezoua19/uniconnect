@@ -32,7 +32,7 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
-      cb.current.onError(denied ? 'Accès au micro refusé : autorisez-le dans les réglages du navigateur.' : 'Aucun micro détecté sur cet appareil.');
+      cb.current.onError(denied ? 'Accès au micro refusé : autorise-le dans les réglages du navigateur.' : 'Aucun micro détecté sur cet appareil.');
       return;
     }
     const type = TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
@@ -45,7 +45,7 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
       const secs = (Date.now() - r.t0) / 1000;
       release(r);
       if (!r.send) return;
-      if (secs < 1) { cb.current.onError('Message vocal trop court : maintenez la parole au moins une seconde.'); return; }
+      if (secs < 1) { cb.current.onError('Message vocal trop court : maintene la parole au moins une seconde.'); return; }
       const blob = new Blob(r.chunks, { type: r.mime });
       cb.current.onDone(new File([blob], voiceFileName(secs, voiceExt(r.mime)), { type: r.mime.split(';')[0] }));
     };

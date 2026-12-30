@@ -56,9 +56,9 @@ function PersonCard({ person }: { person: PersonRef }) {
         <div className="person-pop">
           {p.avatar_file_id ? <button type="button" className="person-photo" onClick={() => setZoom(true)} aria-label="Agrandir la photo"><img src={`/api/files/${p.avatar_file_id}/preview`} alt={name} /></button>
             : <div className="person-photo is-empty"><span aria-hidden="true">{`${p.first_name?.[0] ?? ''}${p.last_name?.[0] ?? ''}`.toUpperCase()}</span></div>}
-          {!p.avatar_file_id && <small className="muted">{mine ? 'Vous n’avez pas encore de photo.' : 'Pas encore de photo.'}</small>}
+          {!p.avatar_file_id && <small className="muted">{mine ? 'Tu n’as pas encore de photo.' : 'Pas encore de photo.'}</small>}
           {q.isLoading && <Skeleton h={40} />}
-          {hidden && <p className="muted small">Le reste de ce profil n’est pas visible pour vous.</p>}
+          {hidden && <p className="muted small">Le reste de ce profil n’est pas visible pour toi.</p>}
           {q.error && !hidden && <ErrorBox error={q.error} retry={() => q.refetch()} />}
           {q.data && <>
             <div className="muted">{q.data.program_name ? `${q.data.level_code ?? ''} ${q.data.program_name}`.trim() : q.data.role_name}</div>

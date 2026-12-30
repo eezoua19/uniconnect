@@ -144,7 +144,7 @@ function wire() {
     links.get(m.userId)?.pc.close(); links.delete(m.userId);
     set({ peers: state.peers.filter((p) => p.id !== m.userId) });
   });
-  onSocket('gcall:kicked', (m) => { if (m.conversationId === state.conversationId) cleanup(m.taken ? 'Appel repris sur un autre appareil' : 'Vous ne faites plus partie de ce groupe'); });
+  onSocket('gcall:kicked', (m) => { if (m.conversationId === state.conversationId) cleanup(m.taken ? 'Appel repris sur un autre appareil' : 'Tu ne fais plus partie de ce groupe'); });
   onSocket('gcall:state', (r: Room) => {
     const rooms = { ...state.rooms };
     if (r.members.length) rooms[r.conversationId] = r; else delete rooms[r.conversationId];
@@ -180,7 +180,7 @@ function enter() {
 
 export async function joinGroupCall(conversationId: number, title: string, video: boolean) {
   if (state.phase !== 'idle' || getCall().phase !== 'idle') return;
-  if (!getSocket()?.connected) { set({ error: 'Connexion temps réel indisponible : réessayez dans un instant.' }); return; }
+  if (!getSocket()?.connected) { set({ error: 'Connexion temps réel indisponible : réessaie dans un instant.' }); return; }
   stopRing();
   set({ ...IDLE, phase: 'joining', conversationId, title, cam: video, error: '' });
   try {
@@ -191,7 +191,7 @@ export async function joinGroupCall(conversationId: number, title: string, video
     set({ local });
     enter();
   } catch (e: any) {
-    cleanup(e?.name === 'NotAllowedError' ? 'Autorisez le micro (et la caméra pour la vidéo) dans votre navigateur, puis réessayez.'
+    cleanup(e?.name === 'NotAllowedError' ? 'Autorise le micro (et la caméra pour la vidéo) dans ton navigateur, puis réessaie.'
       : e?.name === 'NotFoundError' ? 'Aucun micro ou aucune caméra détecté sur cet appareil.' : 'Impossible de rejoindre l’appel.');
   }
 }
@@ -224,7 +224,7 @@ async function beginShare(stream: MediaStream, share: ShareKind, key: string, co
   const other = sharer();
   if (!t || key !== callKey() || state.share || other) {
     stream.getTracks().forEach((x) => x.stop());
-    if (other && key === callKey()) set({ error: `${other.name} partage déjà. Attendez la fin de son partage.` });
+    if (other && key === callKey()) set({ error: `${other.name} partage déjà. Attends la fin de son partage.` });
     return false;
   }
   try { t.contentHint = 'detail'; } catch { /* non pris en charge */ }

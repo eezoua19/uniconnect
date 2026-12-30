@@ -25,7 +25,7 @@ export function registerIntegrations() {
   });
 
   on('learn.submission_graded', (e) => {
-    notify([e.studentId], { category: 'assignment', title: 'Votre travail a été corrigé', body: e.assignmentTitle, link: `/learn/devoirs/${e.assignmentId}`, dedupeKey: `grade:${e.submissionId}` });
+    notify([e.studentId], { category: 'assignment', title: 'Ton travail a été corrigé', body: e.assignmentTitle, link: `/learn/devoirs/${e.assignmentId}`, dedupeKey: `grade:${e.submissionId}` });
   });
 
   on('learn.submission_received', (e) => {
@@ -36,7 +36,7 @@ export function registerIntegrations() {
     const students = audienceStudents({ group_id: e.groupId });
     const targets = e.kind === 'created' ? students : [...students];
     notify(targets, { category: 'planning', title: e.kind === 'cancelled' ? 'Cours annulé' : e.kind === 'created' ? 'Nouveau créneau' : 'Emploi du temps modifié', body: e.summary, link: '/planning', priority: e.kind === 'cancelled' ? 'high' : 'normal', dedupeKey: `tt:${e.entryId}:${e.kind}:${Date.now()}` });
-    if (e.kind !== 'created') notify([e.teacherId], { category: 'planning', title: 'Votre planning a changé', body: e.summary, link: '/planning', dedupeKey: `ttt:${e.entryId}:${Date.now()}` });
+    if (e.kind !== 'created') notify([e.teacherId], { category: 'planning', title: 'Ton planning a changé', body: e.summary, link: '/planning', dedupeKey: `ttt:${e.entryId}:${Date.now()}` });
   });
 
   on('campus.announcement_published', (e) => {
@@ -52,7 +52,7 @@ export function registerIntegrations() {
 
   on('lost.status_changed', (e) => {
     if (e.actorId === e.reporterId) return;
-    notify([e.reporterId], { category: 'lost', title: `Mise à jour de votre déclaration`, body: `${e.title} — statut : ${e.status}`, link: `/trouve/${e.itemId}`, dedupeKey: `lost:${e.itemId}:${e.status}` });
+    notify([e.reporterId], { category: 'lost', title: `Mise à jour de ton déclaration`, body: `${e.title} — statut : ${e.status}`, link: `/trouve/${e.itemId}`, dedupeKey: `lost:${e.itemId}:${e.status}` });
   });
 
   on('group.member_added', (e) => {
@@ -60,7 +60,7 @@ export function registerIntegrations() {
   });
 
   on('group.task_assigned', (e) => {
-    notify([e.assigneeId], { category: 'group', title: 'Une tâche vous a été assignée', body: e.title, link: `/groupes/${e.groupId}`, dedupeKey: `task:${e.taskId}:${e.assigneeId}` });
+    notify([e.assigneeId], { category: 'group', title: 'Une tâche t’a été assignée', body: e.title, link: `/groupes/${e.groupId}`, dedupeKey: `task:${e.taskId}:${e.assigneeId}` });
   });
 
   on('event.registration', (e) => {
@@ -78,7 +78,7 @@ export function registerIntegrations() {
   });
 
   on('support.ticket_updated', (e) => {
-    notify([e.requesterId].filter((id) => id !== e.actorId), { category: 'support', title: `Votre demande ${e.number} a été mise à jour`, body: e.message, link: `/support/${e.ticketId}`, dedupeKey: `ticketu:${e.ticketId}:${new Date().toISOString().slice(0, 16)}` });
+    notify([e.requesterId].filter((id) => id !== e.actorId), { category: 'support', title: `Ta demande ${e.number} a été mise à jour`, body: e.message, link: `/support/${e.ticketId}`, dedupeKey: `ticketu:${e.ticketId}:${new Date().toISOString().slice(0, 16)}` });
   });
 
   on('opportunity.approved', (e) => {

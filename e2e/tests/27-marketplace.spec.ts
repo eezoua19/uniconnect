@@ -33,10 +33,10 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
   await root.getByLabel('Nom du bénéficiaire').fill('CERAP Test');
   await root.getByLabel('Numéro Orange Money').fill('07 08 09 10 11');
   await root.getByLabel('Lien de paiement Wave').fill('https://pay.wave.com/m/M_ci_e2e/c/ci/?amount={montant}');
-  await root.getByLabel('Consignes pour les étudiants').fill('Payez avant midi.');
+  await root.getByLabel('Consignes pour les étudiants').fill('Paie avant midi.');
   await root.getByRole('button', { name: 'Enregistrer' }).click();
   // Selon l'ancienneté de la session, le serveur demande (428) de reconfirmer le mot de passe : on attend l'un ou l'autre résultat
-  const reauth = root.getByRole('dialog', { name: 'Confirmer votre identité' });
+  const reauth = root.getByRole('dialog', { name: 'Confirmer ton identité' });
   const saved = root.getByText('Réglages enregistrés');
   await expect(reauth.or(saved)).toBeVisible();
   if (await reauth.isVisible()) {
@@ -47,7 +47,7 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
 
   const seller = await open(ACCOUNTS.student);
   await seller.goto('/marketplace/vendre');
-  await expect(seller.getByText('Payez avant midi.')).toBeVisible();   // consigne de l’administration
+  await expect(seller.getByText('Paie avant midi.')).toBeVisible();   // consigne de l’administration
   await expect(seller.getByText('0708091011')).toBeVisible();
   // Wave : le bouton « Payer » mène à la page de paiement avec le montant du forfait
   await a11y(seller, 'abonnement vendeur (paiement)');
@@ -60,7 +60,7 @@ test('marketplace : activation du vendeur puis annonce visible par un autre étu
   await seller.getByLabel('Numéro qui a payé').fill('0700000001');
   await seller.getByLabel('Référence de la transaction').fill('OM-E2E-0001');
   await seller.getByRole('button', { name: /J’ai payé/ }).click();
-  await expect(seller.getByText('Votre paiement est en cours de vérification')).toBeVisible();
+  await expect(seller.getByText('Ton paiement est en cours de vérification')).toBeVisible();
 
   await root.reload();
   root.once('dialog', (d) => d.accept());

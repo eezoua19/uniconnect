@@ -12,7 +12,7 @@ export function LaserPad({ stream, aspect, onPoint, label, fit }: { stream: Medi
     onPoint((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
   };
   return (
-    <div className={`laser-pad${fit ? ' is-fit' : ''}`} style={{ aspectRatio: String(aspect) }} role="application" aria-label={label} title="Touchez pour montrer un point"
+    <div className={`laser-pad${fit ? ' is-fit' : ''}`} style={{ aspectRatio: String(aspect) }} role="application" aria-label={label} title="Touche pour montrer un point"
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at(e); }}
       onPointerMove={(e) => { if (e.buttons) at(e); }}
       onPointerUp={() => onPoint()} onPointerCancel={() => onPoint()}>

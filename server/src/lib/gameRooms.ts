@@ -186,7 +186,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
   type Ack = (r: any) => void;
   const safe = (fn: (p: any) => any) => (payload: any, ack?: Ack) => {
     const done: Ack = typeof ack === 'function' ? ack : () => {};
-    if (!me.canGames) return done(fail('Les jeux ne sont pas activés pour votre compte'));
+    if (!me.canGames) return done(fail('Les jeux ne sont pas activés pour ton compte'));
     Promise.resolve().then(() => fn(payload ?? {})).then(done, () => done(fail('Action impossible')));
   };
   const roomOf = (code: unknown) => { const r = typeof code === 'string' ? rooms.get(code.toUpperCase()) : undefined; return r && r.players.has(me.id) ? r : undefined; };
@@ -201,8 +201,8 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     else if (mode === 'salon' && p.max !== undefined) { max = Math.floor(Number(p.max)); if (!Number.isFinite(max) || max < 2 || max > 100_000) return fail('Nombre de joueurs invalide'); }
     const seconds = Math.max(TIMINGS.minSeconds, Math.min(60, Math.floor(Number(p.seconds)) || 20));
     const existing = inRoom.get(me.id) && rooms.get(inRoom.get(me.id)!);
-    if (existing) { if (existing.phase === 'lobby' || existing.phase === 'done') leave(existing, me.id); else return fail('Vous êtes déjà dans une partie en cours'); }
-    if (rooms.size >= 500) return fail('Trop de parties en cours, réessayez dans un instant');
+    if (existing) { if (existing.phase === 'lobby' || existing.phase === 'done') leave(existing, me.id); else return fail('Tu es déjà dans une partie en cours'); }
+    if (rooms.size >= 500) return fail('Trop de parties en cours, réessaie dans un instant');
     await ensureStarterContent();
     const items = drawItems(['qcm', 'vf'], subject, count);
     if (items.length < MIN_QUESTIONS) return fail(`Pas assez de questions pour cette matière (${MIN_QUESTIONS} au minimum)`);
@@ -226,7 +226,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     if (r.phase !== 'lobby') return fail('La partie a déjà commencé');
     if (r.players.size >= cap(r)) return fail(r.mode === 'duel' ? 'Ce duel est déjà complet' : 'Ce salon est complet');
     const other = inRoom.get(me.id) && rooms.get(inRoom.get(me.id)!);
-    if (other) { if (other.phase === 'lobby' || other.phase === 'done') leave(other, me.id); else return fail('Vous êtes déjà dans une partie en cours'); }
+    if (other) { if (other.phase === 'lobby' || other.phase === 'done') leave(other, me.id); else return fail('Tu es déjà dans une partie en cours'); }
     r.players.set(me.id, { id: me.id, name: me.name, score: 0, choice: null, answeredAt: null, gained: 0, connected: true });
     inRoom.set(me.id, r.code); push(r);
     return { ok: true, state: view(r, me.id) };

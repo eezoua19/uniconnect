@@ -28,7 +28,7 @@ test('l’administrateur rattache un étudiant à un autre groupe par CSV : vér
   expect(db<any>('SELECT group_id FROM users WHERE id = ?', stu.id)[0].group_id, 'la vérification à blanc a modifié le compte').toBe(stu.group_id);
   await dialog.getByRole('button', { name: 'Rattacher 1 étudiant' }).click();
   // l'écriture en masse demande le mot de passe
-  const reauth = page.getByRole('dialog', { name: 'Confirmer votre identité' });
+  const reauth = page.getByRole('dialog', { name: 'Confirmer ton identité' });
   await expect(reauth).toBeVisible();
   await reauth.getByLabel('Mot de passe').fill(PASSWORD);
   await reauth.getByRole('button', { name: 'Confirmer' }).click();

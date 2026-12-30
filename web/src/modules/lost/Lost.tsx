@@ -19,7 +19,7 @@ export function LostHome() {
   const list = useQuery({ queryKey: ['lost', q, kind, category, tab], queryFn: () => api.get(`/lost${qs({ q, kind, category, mine: tab === 'mine' ? 1 : '', status: tab === 'all' ? 'all' : 'active' })}`), placeholderData: (p) => p });
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
-      <PageHead eyebrow="UniTrouve" title="Objets perdus et retrouvés" subtitle="Déclarez, cherchez et récupérez. Vos coordonnées restent privées : le contact passe par UniChat."
+      <PageHead eyebrow="UniTrouve" title="Objets perdus et retrouvés" subtitle="Déclare, cherche et récupère. Tes coordonnées restent privées : le contact passe par UniChat."
         actions={<Button variant="primary" data-uni="lost-declare" onClick={() => setDeclaring(true)}><I.plus /> Déclarer un objet</Button>} />
       <Tabs value={tab} onChange={setTab} items={[{ id: 'active', label: 'En cours' }, { id: 'mine', label: 'Mes déclarations' }, { id: 'all', label: 'Historique' }]} />
       <div className="row wrap">
@@ -27,7 +27,7 @@ export function LostHome() {
         <div className="segmented" role="group" aria-label="Type"><button aria-pressed={kind === ''} onClick={() => setKind('')}>Tous</button><button aria-pressed={kind === 'lost'} onClick={() => setKind('lost')}>Perdus</button><button aria-pressed={kind === 'found'} onClick={() => setKind('found')}>Trouvés</button></div>
         <select className="select" style={{ width: 200 }} aria-label="Catégorie" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Toutes catégories</option>{meta.data?.categories.map((c: string) => <option key={c}>{c}</option>)}</select>
       </div>
-      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucune déclaration" icon={<I.box size={36} />} action={<Button variant="primary" onClick={() => setDeclaring(true)}><I.plus /> Déclarer un objet</Button>}>Rien ne correspond. Déclarez votre objet pour que la communauté puisse vous aider.</Empty> : (
+      {list.isLoading ? <ListSkeleton /> : list.error ? <ErrorBox error={list.error} /> : list.data.length === 0 ? <Empty title="Aucune déclaration" icon={<I.box size={36} />} action={<Button variant="primary" onClick={() => setDeclaring(true)}><I.plus /> Déclarer un objet</Button>}>Rien ne correspond. Déclare ton objet pour que la communauté puisse t’aider.</Empty> : (
         <div className="grid cols-3">
           {list.data.map((i: any) => (
             <Link to={`/trouve/${i.id}`} key={i.id} className="card interactive" style={{ color: 'inherit', textDecoration: 'none', padding: 0, overflow: 'hidden', opacity: i.hidden ? 0.5 : 1 }}>

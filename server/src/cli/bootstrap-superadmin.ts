@@ -27,7 +27,7 @@ const [first, ...rest] = name.trim().split(/\s+/);
 const last = rest.join(' ');
 
 if (get('SELECT 1 FROM users WHERE email = ?', email)) {
-  console.error(`Un compte existe déjà pour ${email}. Promouvez-le via l'interface Super Administrateur.`);
+  console.error(`Un compte existe déjà pour ${email}. Promeus-le via l'interface Super Administrateur.`);
   process.exit(1);
 }
 
@@ -53,7 +53,7 @@ const run_ = async () => {
   });
   console.log(`\n✅ Super Administrateur créé (#${id}) : ${email}`);
   if (generated) console.log(`   Mot de passe temporaire : ${password}`);
-  console.log(`   ⚠ Activez la double authentification dès la première connexion.`);
+  console.log(`   ⚠ Active la double authentification dès la première connexion.`);
   if (count > 0) console.log(`   (Il y avait déjà ${count} Super Administrateur·s.)`);
   process.exit(0);
 };

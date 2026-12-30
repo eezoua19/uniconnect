@@ -129,7 +129,7 @@ router.post('/paths', requirePerm('map.manage'), (req, res) => {
   const b = parse(z.object({ a: idf, b: idf, from_building: idf, to_building: idf }), req.body);
   const a = b.from_building && b.to_building ? entranceNode(b.from_building) : b.a;
   const c = b.from_building && b.to_building ? entranceNode(b.to_building) : b.b;
-  if (!a || !c) throw badRequest('Indiquez deux bâtiments (from_building, to_building) ou deux nœuds (a, b)');
+  if (!a || !c) throw badRequest('Indique deux bâtiments (from_building, to_building) ou deux nœuds (a, b)');
   if (a === c) throw badRequest('Une allée relie deux lieux distincts');
   if (!get('SELECT 1 FROM map_nodes WHERE id = ?', a) || !get('SELECT 1 FROM map_nodes WHERE id = ?', c)) throw notFound('Nœud');
   const r = run('INSERT OR IGNORE INTO map_edges(a, b) VALUES (?,?)', Math.min(a, c), Math.max(a, c));

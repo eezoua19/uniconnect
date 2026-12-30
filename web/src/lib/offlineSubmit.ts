@@ -41,8 +41,8 @@ export const queueingSupported = supported;
 
 /** Garde le travail sur l'appareil. Renvoie un message si c'est impossible (fichier trop gros, stockage refusé). */
 export async function queueSubmission(assignmentId: number, title: string, file: File, comment: string): Promise<string | null> {
-  if (!supported()) return 'Ce navigateur ne peut pas garder le travail hors connexion : réessayez quand le réseau est revenu.';
-  if (file.size > MAX_QUEUED_BYTES) return 'Fichier trop volumineux pour être gardé hors connexion (20 Mo au plus). Réessayez avec le réseau.';
+  if (!supported()) return 'Ce navigateur ne peut pas garder le travail hors connexion : réessaie quand le réseau est revenu.';
+  if (file.size > MAX_QUEUED_BYTES) return 'Fichier trop volumineux pour être gardé hors connexion (20 Mo au plus). Réessaie avec le réseau.';
   const item: PendingSubmission = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, assignmentId, title, file, comment, at: new Date().toISOString() };
   try { await tx('readwrite', (s) => s.put(item)); } catch { return 'Le stockage de l’appareil est plein ou refusé : le travail n’a pas pu être gardé.'; }
   await loadPending();
@@ -85,7 +85,7 @@ async function flushNow(): Promise<{ sent: number; kept: number }> {
         window.dispatchEvent(new CustomEvent('uc:submitted'));
       } catch (e) {
         if (e instanceof ApiError) {
-          if (e.status === 401) { await markError(p, 'Reconnectez-vous pour envoyer ce travail.'); break; }
+          if (e.status === 401) { await markError(p, 'Reconnecte-toi pour envoyer ce travail.'); break; }
           await markError(p, e.message);   // refusé par le serveur : on garde, avec la raison
         } else break;   // pas de réseau : on réessaiera
       }

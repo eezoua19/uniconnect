@@ -6,7 +6,7 @@ const ME = 'etudiant7@demo.uniconnect.ci';
 const OTHER = 'etudiant8@demo.uniconnect.ci';
 
 async function ask(page: Page, q: string) {
-  await page.getByLabel('Votre question').fill(q);
+  await page.getByLabel('Ta question').fill(q);
   await page.getByRole('button', { name: 'Envoyer' }).click();
   await expect(page.getByText(q, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('group', { name: 'Actions sur cette réponse' }).last()).toBeVisible({ timeout: 20_000 });

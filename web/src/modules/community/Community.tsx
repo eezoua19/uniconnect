@@ -30,7 +30,7 @@ function useWriteTo() {
   });
 }
 
-/** Le personnel (enseignants, scolarité, administration) voit un « Annuaire » et un texte au vouvoiement ; les étudiants, des « Camarades ». */
+/** Le personnel (enseignants, scolarité, administration) voit un « Annuaire » et un texte adapté ; les étudiants, des « Camarades ». */
 function useIsStudent() { const { me } = useAuth(); return !!me?.roles.includes('student'); }
 
 function SectionTabs() {
@@ -45,7 +45,7 @@ function SectionTabs() {
 function Head() {
   const student = useIsStudent();
   return <PageHead eyebrow="Communauté" title={student ? 'Connecte-toi au campus' : 'La vie du campus'}
-    subtitle={student ? 'Trouve des camarades de ta filière ou d’ailleurs, rejoins un club, demande ou propose de l’aide.' : 'Retrouvez les étudiants et le personnel, suivez les clubs et l’entraide entre étudiants.'}
+    subtitle={student ? 'Trouve des camarades de ta filière ou d’ailleurs, rejoins un club, demande ou propose de l’aide.' : 'Retrouve les étudiants et le personnel, suis les clubs et l’entraide entre étudiants.'}
     actions={<Link to="/profil#profil-public" className="btn btn-secondary"><I.edit size={16} /> Mon profil public</Link>} />;
 }
 

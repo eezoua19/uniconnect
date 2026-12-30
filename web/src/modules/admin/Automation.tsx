@@ -57,7 +57,7 @@ function Rules({ meta }: { meta: Meta }) {
   return (
     <div className="stack">
       <div className="row spread wrap"><p className="small muted" style={{ margin: 0, maxWidth: '60ch' }}>Limites de sécurité : {meta.limits.maxRecipients} destinataires au plus par exécution, {meta.limits.maxRunsPerHour} exécutions par règle et par heure. Les préférences et plages de silence de chacun sont respectées.</p><Button variant="primary" onClick={() => setEdit({ ...blank })}>Nouvelle règle</Button></div>
-      {!q.data?.length && <Empty title="Aucune règle">Créez votre première règle, par exemple : quand un objet perdu est récupéré, prévenir son déclarant.</Empty>}
+      {!q.data?.length && <Empty title="Aucune règle">Crée ta première règle, par exemple : quand un objet perdu est récupéré, prévenir son déclarant.</Empty>}
       <div className="stack">{q.data?.map((r) => (
         <div className="card" key={r.id}>
           <div className="row spread wrap">
@@ -115,7 +115,7 @@ function RuleForm({ meta, initial, onClose, onSaved }: { meta: Meta; initial: an
               {f.audience.type === 'concerned' && <Field label="Qui exactement ?">{(id) => <select id={id} className="select" value={f.audience.field} onChange={(e) => setAud({ field: e.target.value })}>{userFields.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>}</Field>}
               {f.audience.type === 'role' && <Field label="Rôle">{(id) => <select id={id} className="select" value={f.audience.role} onChange={(e) => setAud({ role: e.target.value })}>{meta.roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select>}</Field>}
               {f.audience.type === 'permission' && <TextField label="Code du droit" value={f.audience.permission} onChange={(e) => setAud({ permission: e.target.value })} hint="Exemple : support.handle" />}
-              {f.audience.type === 'students' && <p className="small muted" style={{ alignSelf: 'end' }}>Indiquez le n° de groupe, de niveau ou de filière ci-dessous.</p>}
+              {f.audience.type === 'students' && <p className="small muted" style={{ alignSelf: 'end' }}>Indique le n° de groupe, de niveau ou de filière ci-dessous.</p>}
             </div>
             {f.audience.type === 'students' && (
               <div className="grid cols-3" style={{ ['--gap' as any]: '10px' }}>
@@ -143,7 +143,7 @@ function RuleTest({ meta, rule, onClose }: { meta: Meta; rule: any; onClose: () 
   return (
     <Modal title={`Tester : ${rule.name}`} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Fermer</Button><Button variant="primary" loading={t.isPending} onClick={() => t.mutate()}>Lancer l’essai</Button></>}>
       <div className="stack">
-        <p className="small muted">Saisissez un exemple d’événement. Rien n’est envoyé : l’essai indique seulement combien de personnes seraient prévenues et avec quel texte.</p>
+        <p className="small muted">Saisis un exemple d’événement. Rien n’est envoyé : l’essai indique seulement combien de personnes seraient prévenues et avec quel texte.</p>
         {ev.fields.map((f) => <TextField key={f.key} label={f.label} value={vals[f.key] ?? ''} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} hint={f.kind === 'user' ? 'N° de compte de la personne' : undefined} />)}
         {t.error && <ErrorBox error={t.error} />}
         {t.data && (

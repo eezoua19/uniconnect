@@ -31,7 +31,7 @@ test('ne pas déranger : rien d’activé d’office, deux options indépendante
   await expect(top).toHaveAttribute('aria-pressed', 'false');
 
   await manual.click(); await expect(manual).toBeChecked();
-  await expect(card.getByRole('status')).toContainText('Actif en ce moment : vous l’avez activé');
+  await expect(card.getByRole('status')).toContainText('Actif en ce moment : tu l’as activé');
   await expect(top).toHaveAttribute('aria-pressed', 'true');
   await page.reload();                                           // conservé côté serveur
   await page.getByRole('tab', { name: 'Notifications' }).click();

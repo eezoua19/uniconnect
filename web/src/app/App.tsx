@@ -76,7 +76,7 @@ function Guard({ children, perm }: { children: ReactNode; perm?: string }) {
   if (loading) return <Splash />;
   if (!me) return <Navigate to="/connexion" replace state={{ from: loc.pathname }} />;
   if (me.mfa.required && !me.mfa.verified) return <Navigate to="/mfa" replace />;
-  if (perm && !can(perm)) return <Empty title="Accès non autorisé">Votre rôle ne donne pas accès à cette page.</Empty>;
+  if (perm && !can(perm)) return <Empty title="Accès non autorisé">Ton rôle ne donne pas accès à cette page.</Empty>;
   return <>{children}</>;
 }
 

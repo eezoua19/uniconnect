@@ -81,7 +81,7 @@ router.put('/users/:id/roles', requirePerm('users.manage_admins'), requireRecent
   });
   audit(req, 'superadmin.roles_changed', 'user', uid, { before, after: roles }, 'critical');
   if (willSuper && !wasSuper) publish('security.alert', { userId: null, title: 'Promotion Super Administrateur', body: `${u.first_name} ${u.last_name} a été promu Super Administrateur.` });
-  notify([uid], { category: 'security', title: 'Vos rôles ont été modifiés', body: `Rôles actuels : ${roles.join(', ')}`, priority: 'high', link: '/' });
+  notify([uid], { category: 'security', title: 'Tes rôles ont été modifiés', body: `Rôles actuels : ${roles.join(', ')}`, priority: 'high', link: '/' });
   res.json({ ok: true });
 });
 

@@ -45,9 +45,9 @@ export function TournamentsPage() {
   const create = can('games.author') && <Button variant="primary" onClick={() => setCreating(true)}><I.plus size={16} /> Créer un tournoi</Button>;
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
-      <PageHead eyebrow="UniJeux" title="Tournois entre filières" subtitle="Jouez vos manches quand vous voulez : chaque point compte pour votre filière et votre promo." actions={<><Link className="btn btn-ghost" to="/jeux">Tous les jeux</Link>{create}</>} />
+      <PageHead eyebrow="UniJeux" title="Tournois entre filières" subtitle="Joue tes manches quand tu veux : chaque point compte pour ta filière et ta promo." actions={<><Link className="btn btn-ghost" to="/jeux">Tous les jeux</Link>{create}</>} />
       {list.isLoading ? <ListSkeleton rows={3} /> : list.error ? <ErrorBox error={list.error} retry={() => list.refetch()} /> : list.data!.length === 0
-        ? <Empty title="Aucun tournoi pour l’instant" icon={<I.flame size={36} />}>{can('games.author') ? 'Créez le premier tournoi : les étudiants invités seront prévenus à l’ouverture.' : 'Vous serez prévenu dès qu’un tournoi ouvrira pour votre filière.'}</Empty>
+        ? <Empty title="Aucun tournoi pour l’instant" icon={<I.flame size={36} />}>{can('games.author') ? 'Crée le premier tournoi : les étudiants invités seront prévenus à l’ouverture.' : 'Tu seras prévenu dès qu’un tournoi ouvrira pour ta filière.'}</Empty>
         : <div className="grid cols-2">{list.data!.map((t) => <TournamentCard key={t.id} t={t} />)}</div>}
       {creating && <CreateTournament onClose={() => setCreating(false)} />}
     </div>
@@ -135,7 +135,7 @@ export function TournamentPage() {
             </dl>
             {t.status === 'open' && (t.resume || left > 0
               ? <Button variant="primary" loading={play.isPending} onClick={() => play.mutate()}>{t.resume ? `Reprendre la manche ${t.resume}` : `Jouer la manche ${t.mine.started + 1} sur ${t.rounds}`}</Button>
-              : <p role="status">Vous avez joué vos {t.rounds > 1 ? `${t.rounds} manches` : 'questions'}. Encouragez votre promo !</p>)}
+              : <p role="status">Tu as joué tes {t.rounds > 1 ? `${t.rounds} manches` : 'questions'}. Encourage ta promo !</p>)}
           </>}
           <div className="small muted"><strong>Règles.</strong> {t.rounds} manche{s(t.rounds)} de {t.questions} questions, {t.seconds} secondes par question. Une bonne réponse rapporte de 500 à 1 000 points selon la vitesse. Le score d’une équipe est la somme de ses {t.counted} meilleurs joueurs.</div>
           {t.can_manage && t.status !== 'ended' && <div><Button size="sm" variant="ghost" loading={cancel.isPending} onClick={() => { if (window.confirm('Annuler ce tournoi ? Les étudiants ne le verront plus.')) cancel.mutate(); }}>Annuler le tournoi</Button></div>}
@@ -143,7 +143,7 @@ export function TournamentPage() {
         <section className="card stack" style={{ ['--gap' as any]: '14px' }} aria-labelledby="tour-board">
           <div className="row spread"><h2 id="tour-board" className="game-q">Classement</h2><span className="small faint">{t.players} joueur{s(t.players)}</span></div>
           <Tabs value={tab} onChange={setTab} items={[{ id: 'program', label: 'Filières' }, { id: 'promo', label: 'Promos' }, { id: 'player', label: 'Joueurs' }]} />
-          {t.by_player.length === 0 ? <p className="muted small">Personne n’a encore joué. Ouvrez le score !</p>
+          {t.by_player.length === 0 ? <p className="muted small">Personne n’a encore joué. Ouvre le score !</p>
             : tab === 'player'
               ? <ol className="live-board">{t.by_player.map((p) => <li key={p.user_id} className={p.me ? 'is-me' : ''}><span className="live-rank">{p.rank}</span><span className="grow">{p.name} <span className="small faint">{p.promo}</span></span><strong>{p.points}</strong></li>)}</ol>
               : <TeamBoard teams={tab === 'program' ? t.by_program : t.by_promo} />}
@@ -199,7 +199,7 @@ function PlayRound({ title, tid, first, onQuit }: { title: string; tid: number; 
       <section className="card game-card" aria-label={`Manche ${v.round}`}>
         {v.phase === 'done' ? <>
           <h2 className="game-q" tabIndex={-1} ref={heading}>Manche terminée</h2>
-          <p><span className="stat">{v.score}</span> points pour votre filière et votre promo.</p>
+          <p><span className="stat">{v.score}</span> points pour ta filière et ta promo.</p>
           <div><Button variant="primary" onClick={onQuit}>Voir le classement</Button></div>
         </> : <>
           <div className="row spread small"><span>Question {v.index} sur {v.total} · {v.score} points</span>{v.phase === 'question' && <span className={`badge ${left <= 5 ? 'danger' : 'accent'}`} role="timer" aria-label={`Temps restant ${left} secondes`}>{left} s</span>}</div>
@@ -216,7 +216,7 @@ function PlayRound({ title, tid, first, onQuit }: { title: string; tid: number; 
           </div>
           {v.phase === 'reveal'
             ? <div><Button variant="primary" loading={busy} onClick={() => void send('next', {})}>{v.index === v.total ? 'Terminer la manche' : 'Question suivante'}</Button></div>
-            : <p className="small faint">Le chronomètre continue même si vous quittez la page. Vous pouvez faire une pause entre deux questions.</p>}
+            : <p className="small faint">Le chronomètre continue même si tu quittes la page. Tu peux faire une pause entre deux questions.</p>}
         </>}
       </section>
     </div>

@@ -17,7 +17,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
       </div>
       {!cats ? <p className="small muted" style={{ padding: 8 }}>Chargement…</p> : (
         <div className="emoji-grid" role="tabpanel" aria-label={cur.label}>
-          {cur.items.length === 0 && <p className="small muted" style={{ padding: 8, gridColumn: '1 / -1' }}>Vos émojis récents apparaîtront ici.</p>}
+          {cur.items.length === 0 && <p className="small muted" style={{ padding: 8, gridColumn: '1 / -1' }}>Tes émojis récents apparaîtront ici.</p>}
           {cur.items.map((e) => <button key={e} type="button" aria-label={e} onClick={() => pick(e)}>{e}</button>)}
         </div>)}
     </div>

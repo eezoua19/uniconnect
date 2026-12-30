@@ -95,7 +95,7 @@ async function flushSubmissions() {
       } catch { throw new Error('réseau indisponible'); }   // le navigateur réessaiera plus tard
       if (res.ok) { await idbDo(db, 'readwrite', (s) => s.delete(p.id)); titles.push(String(p.title || 'Devoir')); continue; }
       const body = await res.json().catch(() => null);
-      const msg = res.status === 401 ? 'Reconnectez-vous pour envoyer ce travail.' : (body && body.error && body.error.message) || 'Envoi refusé';
+      const msg = res.status === 401 ? 'Reconnecte-toi pour envoyer ce travail.' : (body && body.error && body.error.message) || 'Envoi refusé';
       await idbDo(db, 'readwrite', (s) => s.put({ ...p, error: msg }));
     }
   } finally { db.close(); }

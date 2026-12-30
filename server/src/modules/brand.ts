@@ -39,7 +39,7 @@ export function checkPng(b64: string, key: Key): Buffer {
   const spec = SPEC[key];
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw new HttpError(422, `Image « ${key} » : encodage invalide`, 'logo_invalid');
   const buf = Buffer.from(b64, 'base64');
-  if (buf.length > spec.max) throw new HttpError(422, `Image « ${key} » trop lourde (${Math.round(buf.length / 1000)} ko, maximum ${Math.round(spec.max / 1000)} ko) : utilisez un logo plus simple`, 'logo_too_big');
+  if (buf.length > spec.max) throw new HttpError(422, `Image « ${key} » trop lourde (${Math.round(buf.length / 1000)} ko, maximum ${Math.round(spec.max / 1000)} ko) : utilise un logo plus simple`, 'logo_too_big');
   if (buf.length < 100 || !buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) || buf.toString('latin1', 12, 16) !== 'IHDR')
     throw new HttpError(422, `Image « ${key} » : ce n'est pas un PNG valide`, 'logo_invalid');
   const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);

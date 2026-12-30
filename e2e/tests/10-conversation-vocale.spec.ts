@@ -21,7 +21,7 @@ const stubs = async (page: any, voiceCalls: number[]) => {
   await page.route('**/api/assist/voice', async (r: any) => {
     const body = r.request().postDataJSON();
     voiceCalls.push(Math.round((body.audio?.length ?? 0) * 0.75));   // taille approximative du WAV envoyé
-    await r.fulfill({ json: { conversation_id: 1, transcript: 'Quand sont mes examens ?', message: { role: 'assistant', content: 'Votre prochain examen est Algorithmique.', mode: 'ai' } } });
+    await r.fulfill({ json: { conversation_id: 1, transcript: 'Quand sont mes examens ?', message: { role: 'assistant', content: 'Ton prochain examen est Algorithmique.', mode: 'ai' } } });
   });
 };
 const flags = (file: string) => ({ permissions: ['microphone' as const], launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] } });
@@ -33,9 +33,9 @@ test('écoute, fin de phrase détectée seule, réponse parlée (bouche animée)
     await page.goto('/');
     await page.locator('.mascot').click();
     await page.getByRole('button', { name: 'Parler avec Uni' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /vous écoute/ })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /t’écoute/ })).toBeVisible();
     // la phrase part toute seule (aucun clic), la réponse s'affiche
-    await expect(page.getByText('Votre prochain examen est Algorithmique.').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Ton prochain examen est Algorithmique.').first()).toBeVisible({ timeout: 20_000 });
     expect(voiceCalls[0], 'le WAV envoyé doit contenir ≈ 2-4 s de voix, pas 20 s').toBeLessThan(16000 * 2 * 6);
     // la bouche bouge pendant la lecture à voix haute si le navigateur a une voix (sinon on le dit sans échouer à tort)
     const talked = await page.locator('.mascot[data-talking="1"]').first().waitFor({ timeout: 4000 }).then(() => true, () => false);
@@ -47,6 +47,6 @@ test('écoute, fin de phrase détectée seule, réponse parlée (bouche animée)
     await expect(page.getByRole('button', { name: 'Parler avec Uni' })).toBeVisible();
     await page.waitForTimeout(6000);
     expect(voiceCalls.length, 'plus aucun envoi après « Terminer »').toBeLessThanOrEqual(n);
-    await expect(page.getByRole('status').filter({ hasText: /vous écoute/ })).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /t’écoute/ })).toHaveCount(0);
     expect(errors, errors.join(' | ')).toEqual([]);
   });

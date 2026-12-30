@@ -35,7 +35,7 @@ describe('Uni propose des actions SANS IA (règles déterministes)', () => {
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.message.actions.map((a: any) => [a.type, a.page]), [['navigate', 'planning']]);
     assert.equal(r.json.message.actions[0].anchor, 'planning-actions');
-    assert.match(r.json.message.content, /rien ne se fait sans votre clic/);
+    assert.match(r.json.message.content, /rien ne se fait sans ton clic/);
   });
   test('« montre-moi mes devoirs » → page des devoirs', async () => {
     noAi();

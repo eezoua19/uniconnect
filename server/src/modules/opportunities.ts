@@ -96,7 +96,7 @@ router.post('/:id/review', requirePerm('opportunities.approve'), (req, res) => {
   run('UPDATE opportunities SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?, verified_at = CASE WHEN ? = \'approved\' THEN ? ELSE verified_at END WHERE id = ?',
     b.decision, b.note ?? null, req.user!.id, now(), b.decision, now(), o.id);
   audit(req, 'opportunities.reviewed', 'opportunity', o.id, { decision: b.decision });
-  notify([o.submitted_by], { category: 'opportunity', title: b.decision === 'approved' ? 'Votre opportunité est publiée' : 'Votre opportunité a été refusée', body: b.note ?? o.title, link: '/opportunites' });
+  notify([o.submitted_by], { category: 'opportunity', title: b.decision === 'approved' ? 'Ton opportunité est publiée' : 'Ton opportunité a été refusée', body: b.note ?? o.title, link: '/opportunites' });
   if (b.decision === 'approved') publish('opportunity.approved', { opportunityId: o.id, kind: o.kind, title: o.title, submittedBy: o.submitted_by });
   res.json({ ok: true });
 });
@@ -126,7 +126,7 @@ function csvDate(v: string): string | null {
 export function analyseOpportunityCsv(csv: string, today = now().slice(0, 10)) {
   const table = parseCsv(csv);
   if (table.length < 2) throw badRequest('Le fichier doit contenir une ligne d’en-tête et au moins une offre');
-  if (table.length - 1 > 500) throw badRequest('Un import est limité à 500 offres : découpez le fichier');
+  if (table.length - 1 > 500) throw badRequest('Un import est limité à 500 offres : découpe le fichier');
   const header = table[0].map((h) => CSV_COLUMNS[norm(h)]);
   const missing = (['kind', 'title', 'organization', 'description', 'url'] as const).filter((c) => !header.includes(c));
   if (missing.length) throw badRequest(`Colonnes manquantes : ${missing.join(', ')} (attendu : type;titre;organisme;description;eligibilite;lieu;date_limite;lien;source)`);

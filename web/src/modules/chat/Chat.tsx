@@ -106,14 +106,14 @@ export function ChatPage() {
               <button key={m.id} className="chat-item" onClick={() => { setSearch(''); setSearching(false); nav(`/chat/${m.conversation_id}?m=${m.id}`); }}>
                 <div className="grow" style={{ minWidth: 0 }}><div className="chat-item-top"><strong>{m.title ?? m.sender_name}</strong><span className="chat-stamp">{listStamp(m.created_at)}</span></div><div className="chat-preview">{m.sender_name} : {m.body}</div></div>
               </button>)) : <div className="empty small">Aucun message trouvé.</div>
-          ) : convs.isLoading ? <div style={{ padding: 12 }}><ListSkeleton rows={5} /></div> : convs.error ? <div style={{ padding: 12 }}><ErrorBox error={convs.error} /></div> : list.length === 0 ? <Empty title="Aucune conversation" icon={<I.chat size={32} />}>Démarrez une discussion avec un camarade ou un enseignant.</Empty>
+          ) : convs.isLoading ? <div style={{ padding: 12 }}><ListSkeleton rows={5} /></div> : convs.error ? <div style={{ padding: 12 }}><ErrorBox error={convs.error} /></div> : list.length === 0 ? <Empty title="Aucune conversation" icon={<I.chat size={32} />}>Démarre une discussion avec un camarade ou un enseignant.</Empty>
             : shown.length === 0 ? <div className="empty small">{filter === 'unread' ? 'Tout est lu 👌' : 'Aucun groupe pour l’instant.'}</div>
             : shown.map((c: any) => <ConvItem key={c.id} conv={c} active={c.id === active} typingUser={typing[c.id]} myId={myId} onOpen={() => nav(`/chat/${c.id}`)} />)}
         </div>
       </aside>
       <section className={`chat-thread ${active ? 'has-active' : ''}`}>
         {active && current ? <Thread key={active} conv={current} typingUser={typing[active]} onBack={() => nav('/chat')} /> : (
-          <div className="grow chat-wall" style={{ display: 'grid', placeItems: 'center' }}><Empty title="Sélectionnez une discussion" icon={<I.chat size={40} />}>Vos échanges sont privés : seuls les membres d’une conversation peuvent la lire.</Empty></div>)}
+          <div className="grow chat-wall" style={{ display: 'grid', placeItems: 'center' }}><Empty title="Sélectionne une discussion" icon={<I.chat size={40} />}>Tes échanges sont privés : seuls les membres d’une conversation peuvent la lire.</Empty></div>)}
       </section>
       {starred && <StarredModal onClose={() => setStarred(false)} />}
       {creating && <NewConversation onClose={() => setCreating(false)} onCreated={(cid) => { setCreating(false); nav(`/chat/${cid}`); }} />}
@@ -348,7 +348,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   const minOf = (map: Record<number, number>) => others.length ? Math.min(...others.map((o: any) => map[o.id] ?? 0)) : 0;
   const otherRead = minOf(reads);
   const otherDelivered = Math.max(minOf(delivered), otherRead);
-  const nameOf = (id: number) => { if (id === myId) return 'Vous'; const p = conv.members.find((x: any) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : 'Ancien membre'; };
+  const nameOf = (id: number) => { if (id === myId) return 'Toi'; const p = conv.members.find((x: any) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : 'Ancien membre'; };
   const typist = typingUser ? conv.members.find((m: any) => m.id === typingUser) : null;
 
   // Séparateurs de jour et regroupement des bulles consécutives d'une même personne
@@ -358,7 +358,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
     return { m, newDay, cont: !newDay && prev?.sender_id === m.sender_id };
   }), [msgs]);
 
-  const status = typist ? (conv.kind === 'group' ? `${typist.first_name} écrit…` : 'écrit…') : conv.kind === 'group' ? conv.members.map((m: any) => m.id === myId ? 'Vous' : m.first_name).join(', ') : others[0]?.online ? 'en ligne' : '';
+  const status = typist ? (conv.kind === 'group' ? `${typist.first_name} écrit…` : 'écrit…') : conv.kind === 'group' ? conv.members.map((m: any) => m.id === myId ? 'Toi' : m.first_name).join(', ') : others[0]?.online ? 'en ligne' : '';
 
   return (
     <>
@@ -401,13 +401,13 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
                   {!mine && !cont && conv.kind === 'group' && <button type="button" className="bubble-author" aria-haspopup="dialog" style={{ color: nameColor(m.sender_id) }} onClick={() => { const p = conv.members.find((x: any) => x.id === m.sender_id); if (p) openPerson(p); }}>{nameOf(m.sender_id)}</button>}
                   {m.deleted_at ? <em className="bubble-deleted">🚫 Message supprimé</em> : <>
                     {m.forwarded && <small className="bubble-fwd"><I.forward size={12} /> Transféré</small>}
-                    {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'votre contact'}` : 'Votre statut'}</b><span>{m.status_reply.preview}</span></div>}
+                    {m.status_reply && <div className="bubble-quote status"><b>{m.status_reply.expired ? 'Statut expiré' : mine ? `Statut de ${others[0]?.first_name ?? 'ton contact'}` : 'Ton statut'}</b><span>{m.status_reply.preview}</span></div>}
                     {m.reply_to && <div className="bubble-quote"><b>{nameOf(m.reply_to.sender_id)}</b><span>{m.reply_to.deleted ? 'Message supprimé' : m.reply_to.body ?? (m.reply_to.voice ? '🎤 Message vocal' : m.reply_to.has_file ? '📎 Pièce jointe' : '')}</span></div>}
                     {m.file_id && (isVoice(m.file_mime) ? <VoicePlayer fileId={m.file_id} name={m.file_name} /> : m.file_mime?.startsWith('image/') ? <a href={fileUrl(m.file_id)} onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Image', mime: m.file_mime, size: m.file_size })} aria-label={`Ouvrir ${m.file_name ?? 'l’image'}`}><img src={fileUrl(m.file_id, true)} alt={m.file_name} className="bubble-img" /></a> : <a href={fileUrl(m.file_id)} className="bubble-file" onClick={viewClick({ id: m.file_id, name: m.file_name ?? 'Fichier', mime: m.file_mime, size: m.file_size, share: (f) => pickFiles([f]) })}><span className="bubble-file-ico">{(m.file_name?.split('.').pop() ?? '').slice(0, 4).toUpperCase() || <I.file size={16} />}</span><span><strong>{m.file_name}</strong><small>{fmtSize(m.file_size)}</small></span></a>)}
                     {m.poll && numeric ? <PollCard id={m.id as number} poll={m.poll} mine={mine} nameOf={nameOf} disabled={conv.blocked} onChange={replace} /> : m.body && <RichText text={m.body} names={names} />}
                     {m.preview && <LinkCard p={m.preview} />}</>}
                   <span className="bubble-meta">{numeric && stars.has(m.id as number) && !m.deleted_at && <span role="img" aria-label="Favori"><I.star size={12} /></span>}{remindAt(m.id) && !m.deleted_at && <span role="img" aria-label="Rappel prévu"><I.bell size={12} /></span>}{m.edited_at && !m.deleted_at && 'modifié · '}{fmtTime(m.created_at)}{mine && !m.deleted_at && <Ticks state={tickFor(m, otherDelivered, otherRead)} />}</span>
-                  {reactions.length > 0 && <span className="bubble-reactions">{reactions.map((r) => <button key={r.emoji} className={r.mine ? 'mine' : ''} aria-label={`${r.emoji} ${r.count}${r.mine ? ', dont vous' : ''}`} onClick={() => numeric && react.mutate({ id: m.id as number, emoji: r.emoji })}>{r.emoji}{r.count > 1 && ` ${r.count}`}</button>)}</span>}
+                  {reactions.length > 0 && <span className="bubble-reactions">{reactions.map((r) => <button key={r.emoji} className={r.mine ? 'mine' : ''} aria-label={`${r.emoji} ${r.count}${r.mine ? ', dont te' : ''}`} onClick={() => numeric && react.mutate({ id: m.id as number, emoji: r.emoji })}>{r.emoji}{r.count > 1 && ` ${r.count}`}</button>)}</span>}
                 </div>
                 {m.failed && <div className="small msg-failed">Non envoyé · <button className="link-btn" onClick={() => send(m.body ?? '', m.file_id, m.client_id, true)}>Réessayer</button></div>}
                 {numeric && !m.deleted_at && (
@@ -449,7 +449,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
               <button type="button" className="chat-round ghost" aria-label="Annuler l’enregistrement" onClick={() => voice.stop(false)}><I.trash size={18} /></button>
               <span className="rec-dot" aria-hidden="true" />
               <strong className="rec-time" role="timer" aria-label={`Durée ${fmtClock(voice.seconds)}`}>{fmtClock(voice.seconds)}</strong>
-              <span className="grow muted small">Enregistrement… parlez maintenant</span>
+              <span className="grow muted small">Enregistrement… parle maintenant</span>
               <button type="button" className="chat-send" aria-label="Envoyer le message vocal" onClick={() => voice.stop(true)}><I.send size={18} /></button>
             </div>
           ) : (
@@ -460,7 +460,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
             <button type="button" className="chat-round ghost" aria-label="Émojis" aria-pressed={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><I.smile size={19} /></button>
             <label className="chat-round ghost" aria-label="Joindre un fichier" style={{ cursor: 'pointer' }}><I.paperclip size={18} /><input type="file" multiple hidden data-testid="chat-attach" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; pickFiles(fs); }} /></label>
             {voiceSupported() && <button type="button" className="chat-round ghost" aria-label="Enregistrer un message vocal" title="Message vocal" onClick={() => voice.start()}><I.mic size={19} /></button>}
-            <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Votre message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => {
+            <textarea ref={inputRef} className="chat-input" rows={1} aria-label="Ton message" placeholder="Écrire un message…" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => {
               if (choices.length && cite) {
                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setCite({ ...cite, at: (cite.at + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length }); return; }
                 if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickName(choices[Math.min(cite.at, choices.length - 1)]); return; }

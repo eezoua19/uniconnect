@@ -94,7 +94,7 @@ export function createApp() {
   app.use('/api', rateLimit({
     windowMs: 60_000, limit: (req) => (isTest ? 100000 : req.user ? 600 : 300), standardHeaders: 'draft-8', legacyHeaders: false,
     keyGenerator: (req) => (req.user ? `u${req.user.id}` : ipKeyGenerator(req.ip ?? '')),
-    message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patientez un instant.' } },
+    message: { error: { code: 'rate_limited', message: 'Trop de requêtes, patiente un instant.' } },
   }));
   // Derrière un proxy (Render, Nginx…) sans TRUST_PROXY, toutes les requêtes semblent venir de la même adresse : les limites par IP
   // (visiteurs anonymes, connexion) s'appliqueraient alors à TOUT le monde ensemble. On le signale une fois dans les journaux.
@@ -102,7 +102,7 @@ export function createApp() {
   app.use((req, _res, next) => {
     if (!proxyWarned && config.isProd && config.trustProxy === 0 && req.headers['x-forwarded-for']) {
       proxyWarned = true;
-      console.warn('[⚠] En-tête X-Forwarded-For reçu alors que TRUST_PROXY=0 : un proxy est devant le serveur. Réglez TRUST_PROXY=1 (nombre de proxys), sinon les limites par adresse IP s\'appliquent à tous les utilisateurs ensemble.');
+      console.warn('[⚠] En-tête X-Forwarded-For reçu alors que TRUST_PROXY=0 : un proxy est devant le serveur. Règle TRUST_PROXY=1 (nombre de proxys), sinon les limites par adresse IP s\'appliquent à tous les utilisateurs ensemble.');
     }
     next();
   });

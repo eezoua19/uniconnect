@@ -118,7 +118,7 @@ router.post('/:id/contact', requirePerm('lost.declare'), (req, res) => {
   const u = req.user!;
   const i = get<any>('SELECT * FROM lost_items WHERE id = ? AND hidden = 0', Number(req.params.id));
   if (!i) throw notFound('Déclaration');
-  if (i.reporter_id === u.id) throw badRequest('Vous êtes le déclarant de cet objet');
+  if (i.reporter_id === u.id) throw badRequest('Tu es le déclarant de cet objet');
   const conversationId = openDirectConversation(u.id, i.reporter_id, { entity: 'lost_item', id: i.id });
   res.json({ conversationId });
 });

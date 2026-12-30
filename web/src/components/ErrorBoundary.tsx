@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div className="empty" role="alert">
         <h4>Cette page a rencontré un problème</h4>
-        <p style={{ margin: '0 auto 16px' }}>Le reste de UniConnect fonctionne. Vos données n’ont pas été modifiées.</p>
+        <p style={{ margin: '0 auto 16px' }}>Le reste de UniConnect fonctionne. Tes données n’ont pas été modifiées.</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn btn-primary" onClick={() => this.setState({ error: null })}>Réessayer</button>
           <a className="btn btn-secondary" href="/">Retour à l’accueil</a>

@@ -22,7 +22,7 @@ async function newGroup(p: Page, title: string) {
   const r = await p.request.post('/api/chat/conversations', { data: { kind: 'group', title, member_ids: EMAILS.slice(1).map((e) => user(e).id) }, headers: { origin: BASE } });
   return (await r.json()).id as number;
 }
-const write = async (p: Page, text: string) => { await p.getByLabel('Votre message').fill(text); await p.keyboard.press('Enter'); await expect(p.locator('.msg', { hasText: text }).last()).toBeVisible(); };
+const write = async (p: Page, text: string) => { await p.getByLabel('Ton message').fill(text); await p.keyboard.press('Enter'); await expect(p.locator('.msg', { hasText: text }).last()).toBeVisible(); };
 const action = async (p: Page, text: string, name: string | RegExp) => {
   const m = p.locator('.msg', { hasText: text }).last();
   await m.hover(); await m.getByRole('button', { name: 'Plus d’actions' }).click();
@@ -36,7 +36,7 @@ test('sondage, citation, épinglé, modification et recherche : chacun le voit e
   const a = await enter(browser, EMAILS[0]), b = await enter(browser, EMAILS[1], PHONE);
   const errors = [trackErrors(a), trackErrors(b)];
   const conv = await newGroup(a, 'Exposé de droit');
-  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Votre message')).toBeVisible(); }
+  for (const p of [a, b]) { await p.goto(`/chat/${conv}`); await expect(p.getByLabel('Ton message')).toBeVisible(); }
   await a.waitForTimeout(2500);   // connexion temps réel des deux pages
 
   // sondage
@@ -53,19 +53,19 @@ test('sondage, citation, épinglé, modification et recherche : chacun le voit e
 
   // citer avec @ : la liste propose le nom, Entrée le choisit
   const who = user(EMAILS[1]);
-  await a.getByLabel('Votre message').pressSequentially(`Merci @${who.first_name.slice(0, 3)}`);
+  await a.getByLabel('Ton message').pressSequentially(`Merci @${who.first_name.slice(0, 3)}`);
   await expect(a.getByRole('option', { name: new RegExp(who.last_name) })).toBeVisible();
   await a.keyboard.press('Enter');
-  await a.getByLabel('Votre message').pressSequentially('pour hier'); await a.keyboard.press('Enter');
+  await a.getByLabel('Ton message').pressSequentially('pour hier'); await a.keyboard.press('Enter');
   await expect(b.locator('.msg.cites-me .mention')).toHaveText(`@${who.first_name} ${who.last_name}`);
 
   // épingler, modifier
   await write(a, 'Salle B12 à 14h'); await action(a, 'Salle B12', 'Épingler');
   await expect(b.getByRole('button', { name: /^Message épinglé : Salle B12/ })).toBeVisible();
   await action(a, 'Salle B12', 'Modifier');
-  await a.getByLabel('Votre message').fill('Salle C3 à 15h'); await a.getByRole('button', { name: 'Enregistrer la modification' }).click();
+  await a.getByLabel('Ton message').fill('Salle C3 à 15h'); await a.getByRole('button', { name: 'Enregistrer la modification' }).click();
   await expect(b.locator('.msg', { hasText: 'Salle C3 à 15h' })).toContainText('modifié');
-  await expect(a.getByLabel('Votre message')).toHaveValue('');
+  await expect(a.getByLabel('Ton message')).toHaveValue('');
   await noOverflow(b);
 
   // chercher un vieux message, au-delà de ceux chargés à l'ouverture
@@ -102,7 +102,7 @@ test('transférer, garder en favori, programmer un message', async ({ browser })
   await a.getByRole('dialog').getByRole('button', { name: /Consigne à relayer/ }).click();
   await expect(a.locator('.msg.flash')).toContainText('Consigne à relayer');
 
-  await a.getByLabel('Votre message').fill('À demain !');
+  await a.getByLabel('Ton message').fill('À demain !');
   await a.getByRole('button', { name: 'Plus d’options' }).click();
   await a.getByRole('button', { name: 'Programmer un message' }).click();
   await expect(a.getByLabel('Message à envoyer')).toHaveValue('À demain !');
@@ -143,7 +143,7 @@ test('appel de groupe à trois : tout le monde s’entend, caméra allumée en c
   await c.getByRole('button', { name: 'Couper le micro' }).click();
   await expect(a.locator('.gcall-name svg')).toHaveCount(1);
   await a.getByRole('button', { name: 'Réduire l’appel' }).click();
-  await expect(a.getByLabel('Votre message')).toBeVisible(); await shot(a, 'groupe-reduit');
+  await expect(a.getByLabel('Ton message')).toBeVisible(); await shot(a, 'groupe-reduit');
 
   await b.getByRole('button', { name: 'Quitter l’appel' }).click();
   await expect(c.getByTestId('gcall-peer')).toHaveCount(1);
@@ -170,7 +170,7 @@ test('partage d’écran en groupe : reçu par tous, par celui qui arrive après
   await b.getByRole('button', { name: 'Rejoindre', exact: true }).click();
   await connected(a, 1);
   await a.getByRole('button', { name: 'Partager mon écran' }).click();
-  await expect(a.getByText('Vous partagez votre écran')).toBeVisible({ timeout: 15_000 });
+  await expect(a.getByText('Tu partages ton écran')).toBeVisible({ timeout: 15_000 });
   // c arrive alors que le partage est déjà en cours
   await c.getByRole('button', { name: 'Rejoindre', exact: true }).click();
   await connected(c, 2);
@@ -203,7 +203,7 @@ test('partage d’écran en groupe : reçu par tous, par celui qui arrive après
   await expect(c.getByRole('button', { name: 'Partager mon écran' })).toHaveCount(0);
   const png = Buffer.from(await c.evaluate(() => { const k = document.createElement('canvas'); k.width = 1080; k.height = 1920; const x = k.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#123'; x.font = '60px sans-serif'; x.fillText('Capture du cours', 80, 200); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
   await c.getByTestId('gcall-images').setInputFiles([{ name: '1.png', mimeType: 'image/png', buffer: png }, { name: '2.png', mimeType: 'image/png', buffer: png }]);
-  await expect(c.getByText('Vous présentez (page 1 sur 2)')).toBeVisible();
+  await expect(c.getByText('Tu présentes (page 1 sur 2)')).toBeVisible();
   for (const p of [a, b]) await expect.poll(() => width(p), { timeout: 25_000 }).toBe(1080);
   await shot(a, 'gimage-ordi'); await shot(c, 'gimage-tel');
   await c.getByRole('button', { name: 'Page suivante' }).click(); await expect(c.getByText('(page 2 sur 2)')).toBeVisible();

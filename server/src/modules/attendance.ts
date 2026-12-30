@@ -64,10 +64,10 @@ router.post('/sessions', requirePerm('attendance.manage'), (req, res) => {
   let subjectId = b.subject_id, groupId = b.group_id, title = '';
   if (b.timetable_entry_id) {
     const t = get<any>('SELECT t.*, s.name AS subject FROM timetable_entries t JOIN subjects s ON s.id = t.subject_id WHERE t.id = ?', b.timetable_entry_id);
-    if (!t || (t.teacher_id !== req.user!.id && !can(req.user!, 'learn.manage'))) throw forbidden('Ce créneau ne vous est pas attribué');
+    if (!t || (t.teacher_id !== req.user!.id && !can(req.user!, 'learn.manage'))) throw forbidden('Ce créneau ne t’est pas attribué');
     subjectId = t.subject_id; groupId = t.group_id; title = `${t.kind} ${t.subject}`;
   }
-  if (!subjectId || !groupId) throw badRequest('Choisissez un créneau ou une matière et un groupe');
+  if (!subjectId || !groupId) throw badRequest('Choisis un créneau ou une matière et un groupe');
   if (!title) title = get<any>('SELECT name FROM subjects WHERE id = ?', subjectId)?.name ?? 'Séance';
   const opens = now();
   const closes = new Date(Date.now() + b.duration_minutes * 60_000).toISOString();
@@ -129,12 +129,12 @@ router.post('/check-in', requirePerm('attendance.check_in'), (req, res) => {
   if (get<any>('SELECT status FROM attendance_sessions WHERE id = ?', s.id).status !== 'open') throw new HttpError(410, 'La séance est close', 'closed');
   if (u.group_id !== s.group_id) {
     audit(req, 'attendance.wrong_group', 'attendance_session', s.id, null, 'warning');
-    throw forbidden('Cette séance ne concerne pas votre groupe');
+    throw forbidden('Cette séance ne concerne pas ton groupe');
   }
   const w = windowIndex(s.rotation_seconds);
   // Fenêtre courante ou précédente (tolérance de latence réseau)
   const valid = [w, w - 1].some((i) => rotatingCode(s.secret, i) === b.code);
-  if (!valid) throw new HttpError(422, 'Code expiré ou invalide : scannez le QR code affiché actuellement', 'invalid_code');
+  if (!valid) throw new HttpError(422, 'Code expiré ou invalide : scanne le QR code affiché actuellement', 'invalid_code');
   if (s.require_pin && b.pin !== s.pin) throw new HttpError(422, 'Code oral incorrect', 'invalid_pin');
   const existing = get<any>('SELECT * FROM attendance_records WHERE session_id = ? AND student_id = ?', s.id, u.id);
   if (existing) return res.json({ ok: true, status: existing.status, already: true });

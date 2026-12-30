@@ -23,7 +23,7 @@ export function LearnHome() {
   const [creating, setCreating] = useState(false);
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
-      <PageHead eyebrow="UniLearn" title="Cours et ressources" subtitle="Supports, exercices et devoirs de votre promotion."
+      <PageHead eyebrow="UniLearn" title="Cours et ressources" subtitle="Supports, exercices et devoirs de ta promotion."
         actions={can('learn.publish') && <Button variant="primary" onClick={() => setCreating(true)}><I.plus /> Nouveau cours</Button>} />
       <div className="row wrap spread" data-uni="learn-courses">
         <Tabs value={tab} onChange={setTab} items={[{ id: 'courses', label: 'Cours' }, { id: 'library', label: 'Bibliothèque' }, { id: 'assignments', label: 'Devoirs' }]} />
@@ -47,7 +47,7 @@ function CourseList({ q }: { q: string }) {
     <div className="stack" style={{ ['--gap' as any]: '24px' }}>
       {!!recs.data?.length && !q && (
         <div className="panel-tinted">
-          <div className="eyebrow" style={{ marginBottom: 10 }}>Recommandé pour vous</div>
+          <div className="eyebrow" style={{ marginBottom: 10 }}>Recommandé pour toi</div>
           <div className="grid cols-3" style={{ ['--gap' as any]: '12px' }}>
             {recs.data.slice(0, 3).map((r: any) => (
               <Link key={r.id} to={`/learn/cours/${r.course_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -56,7 +56,7 @@ function CourseList({ q }: { q: string }) {
           </div>
         </div>
       )}
-      {courses.data.length === 0 ? <Empty title="Aucun cours" icon={<I.book size={36} />}>{can('learn.publish') ? 'Créez votre premier cours pour le publier à vos étudiants.' : 'Aucun cours n’est publié pour votre promotion pour le moment.'}</Empty> : (
+      {courses.data.length === 0 ? <Empty title="Aucun cours" icon={<I.book size={36} />}>{can('learn.publish') ? 'Crée ton premier cours pour le publier à tes étudiants.' : 'Aucun cours n’est publié pour ta promotion pour le moment.'}</Empty> : (
         <div className="grid cols-2 stagger">
           {courses.data.map((c: any) => (
             <Link key={c.id} to={`/learn/cours/${c.id}`} className="card interactive course-card" data-hue={hueOf(c.subject_code)} style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -116,7 +116,7 @@ function AssignmentList() {
   if (list.isLoading) return <ListSkeleton />;
   if (list.error) return <ErrorBox error={list.error} />;
   const student = me!.roles.includes('student');
-  if (!list.data.length) return <Empty title="Aucun devoir">Les devoirs de vos cours apparaîtront ici.</Empty>;
+  if (!list.data.length) return <Empty title="Aucun devoir">Les devoirs de tes cours apparaîtront ici.</Empty>;
   return (
     <div className="table-wrap"><table className="table">
       <thead><tr><th>Devoir</th><th>Matière</th><th>Échéance</th><th>{student ? 'Statut' : 'Dépôts'}</th></tr></thead>
@@ -185,7 +185,7 @@ export function CourseDetail() {
 
       <section>
         <h3 style={{ marginBottom: 14 }}>Ressources</h3>
-        {c.resources.length === 0 ? <Empty title="Aucune ressource">{c.canEdit ? 'Ajoutez des supports, TD ou corrigés.' : 'L’enseignant n’a pas encore publié de ressource.'}</Empty> : (
+        {c.resources.length === 0 ? <Empty title="Aucune ressource">{c.canEdit ? 'Ajoute des supports, TD ou corrigés.' : 'L’enseignant n’a pas encore publié de ressource.'}</Empty> : (
           <div className="card divider-list" style={{ padding: '0 20px' }}>
             {c.resources.map((r: any) => (
               <div className="list-row" key={r.id} id={`r${r.id}`}>
@@ -308,11 +308,11 @@ export function AssignmentDetail() {
   async function keepOffline(f: File) {
     const err = await queueSubmission(Number(id), a.title, f, comment);
     if (err) return toast(err, 'error');
-    toast('Hors connexion : votre travail est gardé sur cet appareil et sera envoyé dès que le réseau revient.', 'success');
+    toast('Hors connexion : ton travail est gardé sur cet appareil et sera envoyé dès que le réseau revient.', 'success');
     setFile(null); setComment('');
   }
   async function submit() {
-    if (!file) return toast('Choisissez un fichier à déposer', 'error');
+    if (!file) return toast('Choisis un fichier à déposer', 'error');
     if (!online) return keepOffline(file);   // pas de réseau : on garde le travail et on l'enverra au retour de la connexion
     setBusy(true);
     try {
@@ -345,7 +345,7 @@ export function AssignmentDetail() {
             <div key={p.id} className={`alert ${p.error ? 'danger' : 'info'}`} role="status" style={{ marginBottom: 14 }}>
               <div className="grow">
                 <strong>{p.error ? 'Envoi refusé' : 'En attente d’envoi'}</strong> · {p.file.name} · validé le {fmtDateTime(p.at)}
-                {p.error ? <div className="small">{p.error} Le fichier reste ici : vous pouvez le récupérer, puis contacter votre enseignant.</div> : <div className="small">Il partira tout seul dès que le réseau revient.</div>}
+                {p.error ? <div className="small">{p.error} Le fichier reste ici : tu peux le récupérer, puis contacter ton enseignant.</div> : <div className="small">Il partira tout seul dès que le réseau revient.</div>}
               </div>
               {p.error && <Button variant="secondary" size="sm" onClick={() => { const u = URL.createObjectURL(p.file); const l = document.createElement('a'); l.href = u; l.download = p.file.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }}>Récupérer le fichier</Button>}
               <Button variant="ghost" size="sm" onClick={() => void removePending(p.id)}>{p.error ? 'Supprimer' : 'Annuler'}</Button>
@@ -356,7 +356,7 @@ export function AssignmentDetail() {
             <div className="stack">
               <div className="row wrap"><FilePicker onPick={setFile} accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.txt" label={a.mine ? 'Remplacer mon fichier' : 'Choisir mon fichier'} /></div>
               <Field label="Commentaire (facultatif)">{(fid) => <textarea id={fid} className="textarea" value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
-              {!online && <p className="small" role="status">Vous êtes hors connexion : votre travail sera gardé sur cet appareil et envoyé automatiquement dès que le réseau revient. L’heure à laquelle vous validez est enregistrée.</p>}
+              {!online && <p className="small" role="status">Tu es hors connexion : ton travail sera gardé sur cet appareil et envoyé automatiquement dès que le réseau revient. L’heure à laquelle tu valides est enregistrée.</p>}
               <div><Button variant="primary" loading={busy} disabled={!file} onClick={submit}>{!online ? 'Garder pour l’envoyer au retour du réseau' : a.mine ? 'Redéposer' : 'Déposer mon travail'}</Button></div>
             </div>))}
         </div>

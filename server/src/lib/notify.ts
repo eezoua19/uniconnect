@@ -136,8 +136,8 @@ export function sendDigests(nowMs = Date.now()) {
   for (const [, items] of byUser) {
     const NL = '\n';
     const lines = items.slice(0, 40).map((i) => `• ${NOTIFICATION_CATEGORIES[i.category as Category] ?? i.category} : ${i.title}${i.link ? NL + '  ' + config.publicUrl + i.link : ''}`);
-    queueMail(items[0].email, `[UniConnect] Votre récapitulatif (${items.length} notification${items.length > 1 ? 's' : ''})`,
-      ['Voici ce que vous n’avez pas encore lu :', '', ...lines, '', 'Vous pouvez changer la fréquence dans Profil → Notifications.'].join(NL));
+    queueMail(items[0].email, `[UniConnect] Ton récapitulatif (${items.length} notification${items.length > 1 ? 's' : ''})`,
+      ['Voici ce que tu n’as pas encore lu :', '', ...lines, '', 'Tu peux changer la fréquence dans Profil → Notifications.'].join(NL));
     for (const i of items) run('UPDATE notifications SET emailed_at = ? WHERE id = ?', new Date(nowMs).toISOString(), i.id);
     mails++;
   }

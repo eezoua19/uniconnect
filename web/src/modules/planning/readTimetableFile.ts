@@ -32,9 +32,9 @@ export function splitWords(text: string, x0: number, x1: number, y0: number, y1:
 
 export async function extractFile(file: File, onProgress: Progress): Promise<Extracted> {
   const kind = kindOfFile(file);
-  if (!kind) throw new Error('Format non pris en charge. Déposez un PDF, une image (PNG, JPG) ou un fichier Excel (.xlsx).');
-  if (kind === 'csv') throw new Error('Pour un fichier CSV, utilisez le bouton « Importer (CSV) ».');
-  if (kind === 'old-excel') throw new Error('Ce fichier Excel est au format ancien (.xls). Ouvrez-le dans Excel puis « Enregistrer sous » au format .xlsx, ou exportez-le en PDF.');
+  if (!kind) throw new Error('Format non pris en charge. Dépose un PDF, une image (PNG, JPG) ou un fichier Excel (.xlsx).');
+  if (kind === 'csv') throw new Error('Pour un fichier CSV, utilise le bouton « Importer (CSV) ».');
+  if (kind === 'old-excel') throw new Error('Ce fichier Excel est au format ancien (.xls). Ouvre-le dans Excel puis « Enregistrer sous » au format .xlsx, ou exporte-le en PDF.');
   if (file.size > MAX_BYTES) throw new Error('Fichier trop volumineux (15 Mo maximum).');
   if (kind === 'excel') return readExcel(file, onProgress);
   if (kind === 'image') return { method: 'image', pages: [{ words: await ocr(await loadImage(file), onProgress), exact: false, label: file.name }] };

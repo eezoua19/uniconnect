@@ -91,8 +91,8 @@ export function EventDetail() {
         <div className="card stack">
           {e.capacity && <><Progress value={(e.registered / e.capacity) * 100} label="Places occupées" /><div className="small muted">{e.registered}/{e.capacity} places occupées</div></>}
           {e.my_status === 'registered' ? <>
-            <div className="alert success">Vous êtes inscrit·e.</div>
-            <div className="ticket"><img src={`/api/events/${e.id}/ticket.svg`} alt="QR code de votre billet" width={160} height={160} /><div className="mono">{e.my_ticket}</div><span className="small faint">À présenter à l’entrée</span></div>
+            <div className="alert success">Tu es inscrit·e.</div>
+            <div className="ticket"><img src={`/api/events/${e.id}/ticket.svg`} alt="QR code de ton billet" width={160} height={160} /><div className="mono">{e.my_ticket}</div><span className="small faint">À présenter à l’entrée</span></div>
             {!over && <Button variant="ghost" onClick={() => unreg.mutate()}>Annuler mon inscription</Button>}
           </> : e.status === 'cancelled' || over ? null : full ? <div className="alert warning">Événement complet.</div> : closed ? <div className="alert warning">Les inscriptions sont closes.</div> : <Button variant="primary" size="lg" loading={reg.isPending} onClick={() => reg.mutate()}>S’inscrire</Button>}
         </div>

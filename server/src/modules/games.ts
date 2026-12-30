@@ -154,7 +154,7 @@ router.delete('/items/:id', requirePerm('games.author'), (req, res) => {
   const itemId = parse(id, req.params.id);
   const it = get<any>('SELECT id, author_id, starter FROM game_items WHERE id = ? AND archived_at IS NULL', itemId);
   if (!it) throw notFound('Contenu');
-  if (it.author_id !== req.user!.id && !can(req.user, 'learn.manage') && !can(req.user, 'academic.manage')) throw forbidden('Vous ne pouvez retirer que vos propres contenus');
+  if (it.author_id !== req.user!.id && !can(req.user, 'learn.manage') && !can(req.user, 'academic.manage')) throw forbidden('Tu ne peux retirer que tes propres contenus');
   if (it.starter && !can(req.user, 'learn.manage')) throw badRequest('Les contenus de départ ne peuvent être retirés que par l’administration');
   run('UPDATE game_items SET archived_at = ? WHERE id = ?', now(), itemId);
   audit(req, 'games.item.archive', 'game_item', itemId);

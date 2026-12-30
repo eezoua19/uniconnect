@@ -90,9 +90,9 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     if (!conv || !mem.includes(uid)) return reply({ error: 'Conversation introuvable.' });
     if (conv.kind !== 'direct' || mem.length !== 2) return reply({ error: 'Les appels sont possibles dans une conversation privée.' });
     const callee = mem.find((m) => m !== uid)!;
-    if (blocked(uid, callee)) return reply({ error: 'Vous ne pouvez plus appeler cette personne.' });
-    if (!allowInvite(uid)) return reply({ error: 'Trop d’appels en peu de temps. Patientez une minute.' });
-    if (byUser.has(uid)) return reply({ error: 'Vous êtes déjà en appel.' });
+    if (blocked(uid, callee)) return reply({ error: 'Tu ne peux plus appeler cette personne.' });
+    if (!allowInvite(uid)) return reply({ error: 'Trop d’appels en peu de temps. Patiente une minute.' });
+    if (byUser.has(uid)) return reply({ error: 'Tu es déjà en appel.' });
     const video = p?.video === true;
     const call: Call = { id: crypto.randomBytes(12).toString('base64url'), conversationId: convId, caller: uid, callee, video, state: 'ringing', createdAt: Date.now(), callerName: socket.data.user.name, callerSocket: socket.id };
     const online = isOnline(callee);
@@ -116,7 +116,7 @@ export function registerCallHandlers(io: Server, socket: Socket, isOnline: (id: 
     // Même « en ligne » : un téléphone verrouillé garde parfois sa connexion sans pouvoir sonner. La notification expire avec la sonnerie.
     if (reachable) {
       call.pushed = true;
-      void pushToUser(callee, { title: `Appel ${video ? 'vidéo' : 'vocal'} de ${me.name}`, body: 'Touchez pour répondre', link: `/chat/${convId}`, tag: `call-${call.id}`, urgent: true, ttl: config.calls.ringSeconds });
+      void pushToUser(callee, { title: `Appel ${video ? 'vidéo' : 'vocal'} de ${me.name}`, body: 'Touche pour répondre', link: `/chat/${convId}`, tag: `call-${call.id}`, urgent: true, ttl: config.calls.ringSeconds });
     }
     reply({ ok: true, id: call.id });
   });

@@ -27,7 +27,7 @@ function messageFor(req: { params: any; user?: AuthUser }) {
 function assertOpen(convId: number, uid: number) {
   if (get<any>('SELECT kind FROM conversations WHERE id = ?', convId)?.kind !== 'direct') return;
   const other = members(convId).find((m) => m !== uid);
-  if (other && blockedBetween(uid, other)) throw forbidden('Vous ne pouvez plus échanger avec cette personne');
+  if (other && blockedBetween(uid, other)) throw forbidden('Tu ne peux plus échanger avec cette personne');
 }
 const isCallLog = (m: any) => m.client_id.startsWith('call-');
 
@@ -35,7 +35,7 @@ const isCallLog = (m: any) => m.client_id.startsWith('call-');
 router.patch('/messages/:id', (req, res) => {
   const { body } = parse(z.object({ body: text(1, 4000) }), req.body);
   const m = messageFor(req);
-  if (m.sender_id !== req.user!.id) throw forbidden('Vous ne pouvez modifier que vos messages');
+  if (m.sender_id !== req.user!.id) throw forbidden('Tu ne peux modifier que tes messages');
   if (isCallLog(m) || m.forwarded || m.file_id || get('SELECT 1 FROM polls WHERE message_id = ?', m.id)) throw badRequest('Ce message ne peut pas être modifié');
   if (Date.now() - Date.parse(m.created_at) > EDIT_MS) throw badRequest('Un message se modifie pendant une heure après l’envoi');
   assertOpen(m.conversation_id, req.user!.id);
@@ -74,7 +74,7 @@ router.put('/messages/:id/pin', (req, res) => {
   assertOpen(m.conversation_id, req.user!.id);
   if (pinned) {
     const cur = all<{ message_id: number }>('SELECT message_id FROM message_pins WHERE conversation_id = ?', m.conversation_id);
-    if (!cur.some((p) => p.message_id === m.id) && cur.length >= MAX_PINS) throw badRequest(`${MAX_PINS} messages épinglés au maximum : retirez-en un d’abord`);
+    if (!cur.some((p) => p.message_id === m.id) && cur.length >= MAX_PINS) throw badRequest(`${MAX_PINS} messages épinglés au maximum : retire-en un d’abord`);
     run('INSERT OR IGNORE INTO message_pins(message_id, conversation_id, pinned_by) VALUES (?,?,?)', m.id, m.conversation_id, req.user!.id);
   } else run('DELETE FROM message_pins WHERE message_id = ?', m.id);
   const pins = loadPins(m.conversation_id);
@@ -124,7 +124,7 @@ router.post('/conversations/:id/polls', (req, res) => {
   const options = b.options.map((o) => o.trim());
   if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) throw badRequest('Deux choix sont identiques');
   const end = b.closes_at ? Date.parse(b.closes_at) : null;
-  if (end && end < Date.now() + 30_000) throw badRequest('Choisissez une date de fin à venir');
+  if (end && end < Date.now() + 30_000) throw badRequest('Choisis une date de fin à venir');
   if (end && end > Date.now() + YEAR_MS) throw badRequest('Un sondage dure un an au maximum');
   const { msg, created } = postMessage(req.user!, convId, { body: b.question, client_id: b.client_id, poll: { question: b.question, options, multiple: b.multiple, anonymous: b.anonymous, closes_at: end ? new Date(end).toISOString() : null } });
   res.status(created ? 201 : 200).json(msg);
@@ -166,7 +166,7 @@ export function closeDuePolls(nowIso = now()) {
     run('UPDATE polls SET closed_at = closes_at WHERE message_id = ?', p.message_id);
     if (p.deleted_at) continue;
     broadcastMessage(p.message_id);
-    if (isMember(p.conversation_id, p.sender_id)) notify([p.sender_id], { category: 'message', title: 'Votre sondage est terminé', body: p.question.slice(0, 140), link: `/chat/${p.conversation_id}?m=${p.message_id}`, dedupeKey: `poll-end:${p.message_id}` });
+    if (isMember(p.conversation_id, p.sender_id)) notify([p.sender_id], { category: 'message', title: 'Ton sondage est terminé', body: p.question.slice(0, 140), link: `/chat/${p.conversation_id}?m=${p.message_id}`, dedupeKey: `poll-end:${p.message_id}` });
   }
   return due.length;
 }
@@ -202,7 +202,7 @@ router.patch('/conversations/:id', (req, res) => {
     if (b.avatar_file_id) {
       const f = get<any>('SELECT mime, scope_id FROM files WHERE id = ?', b.avatar_file_id);
       // une image déjà envoyée dans un message ne sert pas de photo : la remplacer l'effacerait aussi de la discussion
-      if (!f?.mime.startsWith('image/') || f.scope_id) throw badRequest('Choisissez une image PNG, JPEG ou WebP');
+      if (!f?.mime.startsWith('image/') || f.scope_id) throw badRequest('Choisis une image PNG, JPEG ou WebP');
       claimFile(b.avatar_file_id, req.user!, 'chat', conv.id);
     }
     run('UPDATE conversations SET avatar_file_id = ? WHERE id = ?', b.avatar_file_id, conv.id);
@@ -230,7 +230,7 @@ router.put('/messages/:id/reminder', (req, res) => {
   const { remind_at } = parse(z.object({ remind_at: z.iso.datetime({ offset: true }) }), req.body);
   const m = messageFor(req);
   const uid = req.user!.id, at = Date.parse(remind_at);
-  if (at < Date.now() + 30_000) throw badRequest('Choisissez une heure à venir');
+  if (at < Date.now() + 30_000) throw badRequest('Choisis une heure à venir');
   if (at > Date.now() + YEAR_MS) throw badRequest('Un rappel se prévoit au plus un an à l’avance');
   if (!get('SELECT 1 FROM message_reminders WHERE user_id = ? AND message_id = ?', uid, m.id) && get<any>('SELECT COUNT(*) AS n FROM message_reminders WHERE user_id = ?', uid).n >= MAX_REMINDERS) throw badRequest(`${MAX_REMINDERS} rappels au maximum`);
   const iso = new Date(at).toISOString();
@@ -273,7 +273,7 @@ router.post('/conversations/:id/scheduled', (req, res) => {
   if (!isMember(convId, req.user!.id)) throw notFound('Conversation');
   assertOpen(convId, req.user!.id);
   const at = Date.parse(b.send_at);
-  if (at < Date.now() + 30_000) throw badRequest('Choisissez une heure à venir');
+  if (at < Date.now() + 30_000) throw badRequest('Choisis une heure à venir');
   if (at > Date.now() + 366 * 86400_000) throw badRequest('Un message se programme au plus un an à l’avance');
   if (get<any>('SELECT COUNT(*) AS n FROM scheduled_messages WHERE user_id = ?', req.user!.id).n >= MAX_SCHEDULED) throw badRequest(`${MAX_SCHEDULED} messages programmés au maximum`);
   const r = run('INSERT INTO scheduled_messages(conversation_id, user_id, body, send_at) VALUES (?,?,?,?)', convId, req.user!.id, b.body, new Date(at).toISOString());
@@ -292,7 +292,7 @@ export function sendScheduled(nowIso = now()) {
     if (u) {
       const user = { ...u, permissions: loadPermissions(u.id).perms } as AuthUser;
       try {
-        if (!can(user, 'chat.use')) throw forbidden('Vous n’avez plus accès à la messagerie');
+        if (!can(user, 'chat.use')) throw forbidden('Tu n’as plus accès à la messagerie');
         postMessage(user, s.conversation_id, { body: s.body, client_id: `sched-${s.id}-${Date.parse(s.created_at)}` });
         sent++;
       } catch (e) {

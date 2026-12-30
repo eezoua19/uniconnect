@@ -23,13 +23,13 @@ const siteUrl = () => config.publicUrl.replace(/\/+$/, '');
 interface PageMeta { path: string; title: string; description: string; index: boolean; sitemap: boolean }
 export const PUBLIC_PAGES: PageMeta[] = [
   { path: '/', title: 'UniConnect | L’appli des étudiants de l’UJA – CERAP', description: 'Emploi du temps, cours, messagerie, événements et entraide : l’appli qui connecte les étudiants de l’Université Jésuite d’Abidjan (CERAP). Projet étudiant de Jeune Riche, non officiel.', index: true, sitemap: true },
-  { path: '/connexion', title: 'Connexion | UniConnect', description: 'Connectez-vous à votre espace UniConnect pour retrouver vos cours, votre emploi du temps et vos messages.', index: true, sitemap: true },
-  { path: '/inscription', title: 'Créer un compte étudiant | UniConnect', description: 'Étudiants : créez votre compte UniConnect et confirmez votre adresse e-mail par un code à 6 chiffres.', index: true, sitemap: true },
-  { path: '/pre-inscription', title: 'Pré-inscription | UniConnect', description: 'Futurs étudiants : déposez votre demande de pré-inscription et suivez son état avec votre code de dossier.', index: true, sitemap: true },
-  { path: '/mot-de-passe-oublie', title: 'Mot de passe oublié | UniConnect', description: 'Recevez par e-mail un code à 6 chiffres pour choisir un nouveau mot de passe.', index: false, sitemap: false },
-  { path: '/confidentialite', title: 'Politique de confidentialité | UniConnect', description: 'Quelles données personnelles UniConnect traite, pourquoi, combien de temps, et comment exercer vos droits.', index: true, sitemap: true },
+  { path: '/connexion', title: 'Connexion | UniConnect', description: 'Connecte-toi à ton espace UniConnect pour retrouver tes cours, ton emploi du temps et tes messages.', index: true, sitemap: true },
+  { path: '/inscription', title: 'Créer un compte étudiant | UniConnect', description: 'Étudiants : crée ton compte UniConnect et confirme ton adresse e-mail par un code à 6 chiffres.', index: true, sitemap: true },
+  { path: '/pre-inscription', title: 'Pré-inscription | UniConnect', description: 'Futurs étudiants : dépose ta demande de pré-inscription et suis son état avec ton code de dossier.', index: true, sitemap: true },
+  { path: '/mot-de-passe-oublie', title: 'Mot de passe oublié | UniConnect', description: 'Reçois par e-mail un code à 6 chiffres pour choisir un nouveau mot de passe.', index: false, sitemap: false },
+  { path: '/confidentialite', title: 'Politique de confidentialité | UniConnect', description: 'Quelles données personnelles UniConnect traite, pourquoi, combien de temps, et comment exercer tes droits.', index: true, sitemap: true },
   { path: '/conditions', title: 'Conditions générales d’utilisation | UniConnect', description: 'Règles d’utilisation de la plateforme UniConnect : comptes, usages autorisés, responsabilités.', index: true, sitemap: true },
-  { path: '/cookies', title: 'Cookies et mesure d’audience | UniConnect', description: 'Les cookies et stockages utilisés par UniConnect, ceux qui sont facultatifs, et comment gérer votre choix.', index: true, sitemap: true },
+  { path: '/cookies', title: 'Cookies et mesure d’audience | UniConnect', description: 'Les cookies et stockages utilisés par UniConnect, ceux qui sont facultatifs, et comment gérer ton choix.', index: true, sitemap: true },
 ];
 const BY_PATH = new Map(PUBLIC_PAGES.map((p) => [p.path, p]));
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

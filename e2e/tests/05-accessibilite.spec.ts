@@ -56,7 +56,7 @@ test('accessibilité du copilote administrateur (graphique et tableau)', async (
   await apiLogin(page, ACCOUNTS.admin);
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'Copilote' }).click();
-  await page.getByLabel('Votre question pour le copilote').fill('Combien de comptes par rôle ?');
+  await page.getByLabel('Ta question pour le copilote').fill('Combien de comptes par rôle ?');
   await page.getByRole('button', { name: /Demander/ }).click();
   await expect(page.getByRole('img', { name: /Comptes par rôle/ })).toBeVisible();
   await page.getByText('Voir les chiffres exacts').click();
@@ -66,7 +66,7 @@ test('accessibilité du copilote administrateur (graphique et tableau)', async (
 test('accessibilité de l’assistant : historique ouvert, avec conversation et actions sur les réponses', async ({ page }) => {
   await apiLogin(page, ACCOUNTS.student);
   await page.goto('/assistant');
-  await page.getByLabel('Votre question').fill('Quels devoirs dois-je rendre ?');
+  await page.getByLabel('Ta question').fill('Quels devoirs dois-je rendre ?');
   await page.getByRole('button', { name: 'Envoyer' }).click();
   await expect(page.getByRole('group', { name: 'Actions sur cette réponse' }).last()).toBeVisible({ timeout: 20_000 });
   await scan(page, 'assistant avec actions sur les réponses');

@@ -101,10 +101,10 @@ export const STARTER: Starter[] = [
   order(MET, 'Rédiger un travail universitaire', ['Délimiter le sujet', 'Rassembler les sources', 'Construire le plan', 'Rédiger', 'Relire et citer les sources']),
   // ── Énigmes de logique et de calcul ──
   puzzle(INFO, 'Combien de valeurs différentes peut-on représenter avec 3 bits ?', ['8'], 'Chaque bit double le nombre de possibilités : 2 × 2 × 2.'),
-  puzzle(INFO, 'Écrivez 13 en binaire.', ['1101'], '13 = 8 + 4 + 1.'),
+  puzzle(INFO, 'Écris 13 en binaire.', ['1101'], '13 = 8 + 4 + 1.'),
   puzzle(INFO, 'Après « x = 2 ; x = x × 3 + 1 », quelle est la valeur de x ?', ['7'], 'D’abord 2 × 3, puis + 1.'),
   puzzle(INFO, 'Quelle est la valeur de FF en hexadécimal, écrite en décimal ?', ['255'], 'F = 15 ; 15 × 16 + 15.'),
-  puzzle(INFO, 'Complétez la suite : 2, 4, 8, 16, …', ['32'], 'Chaque terme est le double du précédent.'),
+  puzzle(INFO, 'Complète la suite : 2, 4, 8, 16, …', ['32'], 'Chaque terme est le double du précédent.'),
   puzzle(INFO, 'Combien d’octets contiennent 2 Ko (1 Ko = 1024 octets) ?', ['2048'], '2 × 1024.'),
   puzzle(INFO, 'Quel est le reste de la division de 17 par 5 ?', ['2'], '5 × 3 = 15.'),
   puzzle(RES, 'Combien d’adresses (au total) contient un réseau IPv4 en /24 ?', ['256'], '32 − 24 = 8 bits pour les machines.'),

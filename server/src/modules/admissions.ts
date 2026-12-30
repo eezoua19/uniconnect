@@ -18,7 +18,7 @@ export const router = Router();   // monté sur /api/admissions
 const isTest = process.env.NODE_ENV === 'test';
 const limit = (windowMs: number, max: number) => rateLimit({
   windowMs, limit: isTest ? 100000 : max, standardHeaders: 'draft-8', legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessayez plus tard.' } },
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie plus tard.' } },
 });
 const applyLimiter = limit(60 * 60_000, 20);     // un réseau d'établissement ou un cybercafé partage une seule adresse IP
 const lookupLimiter = limit(15 * 60_000, 40);   // le code (≈ 39 bits) + l'e-mail rendent toute devinette impraticable à ce rythme
@@ -39,7 +39,7 @@ function newCode(): string {
     const c = 'PRE-' + Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
     if (!get('SELECT 1 FROM preregistrations WHERE code = ?', c)) return c;
   }
-  throw new HttpError(500, 'Génération du code impossible, réessayez', 'error');
+  throw new HttpError(500, 'Génération du code impossible, réessaie', 'error');
 }
 
 // ── Public : informations nécessaires au formulaire ──
@@ -61,7 +61,7 @@ const applySchema = z.object({
   program_id: z.coerce.number().int().positive(),
   level_id: z.coerce.number().int().positive(),
   message: optText(1000),
-  consent: z.literal(true, { error: 'Vous devez accepter le traitement de votre demande' }),
+  consent: z.literal(true, { error: 'Tu dois accepter le traitement de ta demande' }),
 });
 
 const FAKE = { code: 'PRE-????????' };
@@ -72,15 +72,15 @@ router.post('/apply', applyLimiter, spamGuard((res) => res.status(201).json(FAKE
     throw new HttpError(422, 'Filière ou niveau inconnu', 'validation', { program_id: 'Filière ou niveau inconnu' });
   }
   const open = get<{ n: number }>("SELECT COUNT(*) AS n FROM preregistrations WHERE email = ? AND status IN ('received','in_review')", b.email)!.n;
-  if (open >= 3) throw new HttpError(409, 'Plusieurs demandes sont déjà en cours avec cette adresse. Suivez-les avec votre code de dossier.', 'conflict');
+  if (open >= 3) throw new HttpError(409, 'Plusieurs demandes sont déjà en cours avec cette adresse. Suis-les avec ton code de dossier.', 'conflict');
   const code = newCode();
   const r = run(
     `INSERT INTO preregistrations(code, first_name, last_name, email, phone, program_id, level_id, message, consent_at) VALUES (?,?,?,?,?,?,?,?,?)`,
     code, b.first_name, b.last_name, b.email, b.phone ?? null, b.program_id, b.level_id, b.message ?? null, now(),
   );
   audit(req, 'admissions.apply', 'preregistration', r.id);
-  queueMail(b.email, `Votre demande de pré-inscription (${code})`,
-    `Bonjour ${b.first_name},\n\nVotre demande de pré-inscription a bien été reçue.\nVotre code de dossier : ${code}\n\nGardez-le : il vous permet, avec cette adresse e-mail, de suivre l'état de votre demande.\n`);
+  queueMail(b.email, `Ta demande de pré-inscription (${code})`,
+    `Bonjour ${b.first_name},\n\nTa demande de pré-inscription a bien été reçue.\nTon code de dossier : ${code}\n\nGarde-le : il te permet, avec cette adresse e-mail, de suivre l'état de ta demande.\n`);
   const staff = usersWithPermission('admissions.manage');
   notify(staff, { category: 'support', title: 'Nouvelle pré-inscription', body: `${b.first_name} ${b.last_name}`, link: '/admin/pre-inscriptions', dedupeKey: `prereg:${r.id}` });
   res.status(201).json({ code });
@@ -144,8 +144,8 @@ router.patch('/:id', manage, (req, res) => {
     b.status, b.public_note ?? null, b.staff_note ?? null, decided ? req.user!.id : null, decided ? now() : null, now(), pid);
   audit(req, 'admissions.update', 'preregistration', pid, { from: p.status, to: b.status });
   if (b.status !== p.status) {
-    queueMail(p.email, `Votre dossier de pré-inscription ${p.code} : ${STATUSES[b.status]}`,
-      `Bonjour ${p.first_name},\n\nL'état de votre dossier ${p.code} est maintenant : ${STATUSES[b.status]}.\n${b.public_note ? `\n${b.public_note}\n` : ''}\nVous pouvez le suivre à tout moment avec votre code de dossier et cette adresse e-mail.\n`);
+    queueMail(p.email, `Ton dossier de pré-inscription ${p.code} : ${STATUSES[b.status]}`,
+      `Bonjour ${p.first_name},\n\nL'état de ton dossier ${p.code} est maintenant : ${STATUSES[b.status]}.\n${b.public_note ? `\n${b.public_note}\n` : ''}\nTu peux le suivre à tout moment avec ton code de dossier et cette adresse e-mail.\n`);
   }
   res.json({ ok: true });
 });

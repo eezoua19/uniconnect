@@ -42,7 +42,7 @@ router.get('/users/:id', requirePerm('users.read'), (req, res) => {
 
 function assertCanManage(actor, targetRoles: string[]) {
   // On ne gère que des comptes de rang strictement inférieur au sien
-  if (roleRank(targetRoles) >= roleRank(actor.roles) && !actor.roles.includes('superadmin')) throw forbidden('Vous ne pouvez pas gérer un compte de rang égal ou supérieur');
+  if (roleRank(targetRoles) >= roleRank(actor.roles) && !actor.roles.includes('superadmin')) throw forbidden('Tu ne peux pas gérer un compte de rang égal ou supérieur');
   if (targetRoles.some((r) => ['admin', 'officer', 'secretary', 'communication', 'superadmin'].includes(r)) && !can(actor, 'users.manage_admins')) throw forbidden('La gestion des comptes administratifs est réservée');
 }
 
@@ -74,7 +74,7 @@ router.post('/users', requirePerm('users.manage'), requireRecentReauth, (req, re
     return r.id;
   });
   audit(req, 'admin.user_created', 'user', id, { roles: b.roles }, 'warning');
-  res.status(201).json({ id, note: 'Communiquez le mot de passe temporaire par un canal sûr ; l’utilisateur devra le changer.' });
+  res.status(201).json({ id, note: 'Communique le mot de passe temporaire par un canal sûr ; l’utilisateur devra le changer.' });
 });
 
 // ── Import CSV des inscriptions : rattache les étudiants existants à leur filière, niveau et groupe (par matricule ou e-mail) ──
@@ -84,7 +84,7 @@ const ROSTER_COLS: Record<string, string[]> = {
 function analyseRoster(csv: string) {
   const table = parseCsv(csv);
   if (table.length < 2) throw badRequest('Le fichier doit contenir une ligne d’en-tête et au moins un étudiant');
-  if (table.length - 1 > 5000) throw badRequest('Un import est limité à 5 000 lignes : découpez le fichier');
+  if (table.length - 1 > 5000) throw badRequest('Un import est limité à 5 000 lignes : découpe le fichier');
   const header = table[0].map(norm);
   const idx: Record<string, number> = {};
   for (const [k, names] of Object.entries(ROSTER_COLS)) { const i = header.findIndex((h) => names.includes(h)); if (i >= 0) idx[k] = i; }
@@ -146,7 +146,7 @@ router.post('/users/:id/status', requirePerm('users.manage'), (req, res) => {
   const b = parse(z.object({ status: z.enum(['active', 'suspended']), reason: optText(300) }), req.body);
   const target = get<any>('SELECT * FROM users WHERE id = ?', Number(req.params.id));
   if (!target) throw notFound('Utilisateur');
-  if (target.id === req.user!.id) throw badRequest('Vous ne pouvez pas modifier votre propre statut');
+  if (target.id === req.user!.id) throw badRequest('Tu ne peux pas modifier ta propre statut');
   const { roles } = loadPermissions(target.id);
   assertCanManage(req.user!, roles);
   tx(() => {
@@ -154,7 +154,7 @@ router.post('/users/:id/status', requirePerm('users.manage'), (req, res) => {
     if (b.status === 'suspended') run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', now(), target.id);
   });
   audit(req, b.status === 'suspended' ? 'admin.user_suspended' : 'admin.user_reactivated', 'user', target.id, { reason: b.reason }, 'warning');
-  if (b.status === 'active') notify([target.id], { category: 'security', title: 'Votre compte a été réactivé', link: '/' });
+  if (b.status === 'active') notify([target.id], { category: 'security', title: 'Ton compte a été réactivé', link: '/' });
   res.json({ ok: true });
 });
 
@@ -170,7 +170,7 @@ router.post('/users/:id/reset-password', requirePerm('users.manage'), requireRec
     run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', now(), target.id);
   });
   audit(req, 'admin.password_reset', 'user', target.id, null, 'warning');
-  publish('security.alert', { userId: target.id, title: 'Mot de passe réinitialisé par l’administration', body: 'Connectez-vous avec le nouveau mot de passe fourni, puis changez-le.' });
+  publish('security.alert', { userId: target.id, title: 'Mot de passe réinitialisé par l’administration', body: 'Connecte-toi avec le nouveau mot de passe fourni, puis change-le.' });
   res.json({ ok: true });
 });
 

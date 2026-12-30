@@ -26,16 +26,16 @@ export function BiometricPrompt() {
   async function enable() {
     setBusy(true);
     try {
-      await sensitive.run(() => registerPasskey(deviceName()), () => { toast('Face ID / empreinte activé : reconnectez-vous d’un geste', 'success'); qc.invalidateQueries({ queryKey: ['passkeys'] }); close(); });
+      await sensitive.run(() => registerPasskey(deviceName()), () => { toast('Face ID / empreinte activé : reconnecte-toi d’un geste', 'success'); qc.invalidateQueries({ queryKey: ['passkeys'] }); close(); });
     } catch (e) { toast(passkeyError(e), 'error'); } finally { setBusy(false); }
   }
   return (
     <>
       <Modal title="Se reconnecter plus facilement ?" onClose={close} footer={<><Button variant="ghost" onClick={close}>Plus tard</Button><Button variant="primary" loading={busy} onClick={enable}><I.shield size={16} /> Activer Face ID / empreinte</Button></>}>
         <div className="stack">
-          <p>Après une déconnexion, ouvrez UniConnect d’un simple geste, sans retaper votre e-mail ni votre mot de passe. Que préférez-vous utiliser ?</p>
+          <p>Après une déconnexion, ouvre UniConnect d’un simple geste, sans retaper ton e-mail ni ton mot de passe. Que préfères-tu utiliser ?</p>
           <BioChoice />
-          <p className="small muted">Votre visage et votre empreinte restent sur votre appareil : UniConnect n’en reçoit jamais de copie. Vous pourrez retirer l’appareil à tout moment dans Profil › Sécurité.</p>
+          <p className="small muted">Ton visage et ton empreinte restent sur ton appareil : UniConnect n’en reçoit jamais de copie. Tu pourras retirer l’appareil à tout moment dans Profil › Sécurité.</p>
         </div>
       </Modal>
       {sensitive.modal}

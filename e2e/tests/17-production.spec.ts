@@ -178,7 +178,7 @@ test.describe('Anti-spam (formulaire réel)', () => {
     await trap.evaluate((el: HTMLInputElement) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(el, 'http://spam.example'); el.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForTimeout(2300);
     await page.getByRole('button', { name: 'Créer mon compte' }).click();
-    await expect(page.getByRole('heading', { name: 'Confirmez votre adresse e-mail' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Confirme ton adresse e-mail' })).toBeVisible();
     expect(db("SELECT COUNT(*) AS n FROM users WHERE email = 'robot.e2e@demo.uniconnect.ci'")[0].n).toBe(0);
     expect(db("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'security.spam_blocked'")[0].n).toBeGreaterThan(0);
   });

@@ -27,12 +27,12 @@ export function StudentAttendance() {
   if (me.error) return <ErrorBox error={me.error} />;
   return (
     <div className="stack" style={{ ['--gap' as any]: '24px' }}>
-      <PageHead eyebrow="UniPrésence" title="Mes présences" subtitle="Validez votre présence pendant la séance avec le code affiché par l’enseignant." />
+      <PageHead eyebrow="UniPrésence" title="Mes présences" subtitle="Valide ta présence pendant la séance avec le code affiché par l’enseignant." />
       <section>
         <h3 style={{ marginBottom: 12 }}>Séances ouvertes</h3>
-        {me.data.open.length === 0 ? <Empty title="Aucune séance ouverte" icon={<I.qr size={36} />}>Quand votre enseignant ouvrira une séance, elle apparaîtra ici.</Empty> : me.data.open.map((s: any) => (
+        {me.data.open.length === 0 ? <Empty title="Aucune séance ouverte" icon={<I.qr size={36} />}>Quand ton enseignant ouvrira une séance, elle apparaîtra ici.</Empty> : me.data.open.map((s: any) => (
           <div key={s.id} className="card row spread" style={{ borderLeft: '3px solid var(--success-500)' }}><div><strong>{s.title}</strong><div className="small muted">Jusqu’à {fmtTime(s.closes_at)}</div></div><Button variant="primary" data-uni="attendance-checkin" onClick={() => setActive(s)}><I.qr /> Valider ma présence</Button></div>))}
-        <p className="small faint" style={{ marginTop: 10 }}>Le code est lié à votre groupe et change toutes les quelques secondes : recopiez celui qui est affiché au tableau, pas une capture d’écran.</p>
+        <p className="small faint" style={{ marginTop: 10 }}>Le code est lié à ton groupe et change toutes les quelques secondes : recopie celui qui est affiché au tableau, pas une capture d’écran.</p>
       </section>
       <section className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card"><h4 style={{ marginBottom: 14 }}>Assiduité par matière</h4>
@@ -64,14 +64,14 @@ export function TeacherAttendance() {
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
       <PageHead eyebrow="UniPrésence" title="Séances de présence" actions={<Button variant="primary" onClick={() => setOpen(true)}><I.plus /> Ouvrir une séance</Button>} />
-      {sessions.isLoading ? <ListSkeleton /> : sessions.error ? <ErrorBox error={sessions.error} /> : sessions.data.length === 0 ? <Empty title="Aucune séance" icon={<I.qr size={36} />}>Ouvrez une séance au début de votre cours pour afficher le QR code aux étudiants.</Empty> : (
+      {sessions.isLoading ? <ListSkeleton /> : sessions.error ? <ErrorBox error={sessions.error} /> : sessions.data.length === 0 ? <Empty title="Aucune séance" icon={<I.qr size={36} />}>Ouvre une séance au début de ton cours pour afficher le QR code aux étudiants.</Empty> : (
         <div className="table-wrap"><table className="table"><thead><tr><th>Séance</th><th>Groupe</th><th>Ouverte</th><th>Présents</th><th>Statut</th></tr></thead>
           <tbody>{sessions.data.map((s: any) => <tr key={s.id}><td><Link to={`/presence/enseignant/${s.id}`}><strong>{s.title}</strong></Link></td><td>{s.program_code} {s.level_code} · {s.group_name}</td><td>{fmtDateTime(s.opens_at)}</td><td>{s.present_count}/{s.expected_count}{s.flagged_count > 0 && <> <Badge kind="warning">{s.flagged_count} suspect{s.flagged_count > 1 ? 's' : ''}</Badge></>}</td><td><Badge kind={s.status === 'open' ? 'success' : undefined} dot={s.status === 'open'}>{s.status === 'open' ? 'Ouverte' : 'Close'}</Badge></td></tr>)}</tbody></table></div>)}
       {open && (
         <Modal title="Ouvrir une séance" onClose={() => setOpen(false)} footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Annuler</Button><Button variant="primary" loading={create.isPending} disabled={!f.timetable_entry_id} onClick={() => create.mutate()}>Ouvrir</Button></>}>
           <div className="stack">
-            <Field label="Créneau de votre emploi du temps">{(id) => <select id={id} className="select" value={f.timetable_entry_id} onChange={(e) => setF({ ...f, timetable_entry_id: e.target.value })}><option value="">Choisir…</option>{options.data?.upcoming.map((u: any) => <option key={u.id} value={u.id}>{u.kind} {u.subject_name} — {u.group_name} — {fmtDateTime(u.starts_at)}</option>)}</select>}</Field>
-            {options.data?.upcoming.length === 0 && <div className="alert warning">Aucun créneau à proximité dans votre planning.</div>}
+            <Field label="Créneau de ton emploi du temps">{(id) => <select id={id} className="select" value={f.timetable_entry_id} onChange={(e) => setF({ ...f, timetable_entry_id: e.target.value })}><option value="">Choisir…</option>{options.data?.upcoming.map((u: any) => <option key={u.id} value={u.id}>{u.kind} {u.subject_name} — {u.group_name} — {fmtDateTime(u.starts_at)}</option>)}</select>}</Field>
+            {options.data?.upcoming.length === 0 && <div className="alert warning">Aucun créneau à proximité dans ton planning.</div>}
             <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Durée d’ouverture (min)" type="number" min={2} max={240} value={f.duration_minutes} onChange={(e) => setF({ ...f, duration_minutes: Number(e.target.value) })} /><TextField label="Renouvellement du code (s)" type="number" min={10} max={120} value={f.rotation_seconds} onChange={(e) => setF({ ...f, rotation_seconds: Number(e.target.value) })} /></div>
             <label className="check"><input type="checkbox" checked={f.require_pin} onChange={(e) => setF({ ...f, require_pin: e.target.checked })} /> Exiger aussi un code oral (contrôle de présence physique)</label>
           </div>
@@ -103,9 +103,9 @@ export function SessionControl() {
             <div className="small muted">Le code change toutes les {d.rotation_seconds} secondes</div>
             {d.require_pin ? <div className="alert info" style={{ marginTop: 12, justifyContent: 'center' }}>Code oral à annoncer : <strong className="mono">{code.data?.pin}</strong></div> : null}
           </div>
-        ) : <div className="card"><Empty title="Séance close" icon={<I.lock size={32} />}>Vous pouvez encore corriger les présences avec une justification.</Empty></div>}
+        ) : <div className="card"><Empty title="Séance close" icon={<I.lock size={32} />}>Tu peux encore corriger les présences avec une justification.</Empty></div>}
         <div className="card"><div className="row spread"><h4>Présents</h4><strong style={{ fontSize: '1.6rem' }}>{present}<span className="muted" style={{ fontSize: '1rem' }}> / {d.roster.length}</span></strong></div><div style={{ margin: '10px 0' }}><Progress label="Taux de présence" value={d.roster.length ? (present / d.roster.length) * 100 : 0} kind="success" /></div>
-          <p className="small faint">Un QR code seul ne prouve pas la présence physique : activez le code oral et surveillez les comptes signalés.</p></div>
+          <p className="small faint">Un QR code seul ne prouve pas la présence physique : active le code oral et surveille les comptes signalés.</p></div>
       </div>
       <div className="table-wrap"><table className="table"><thead><tr><th>Étudiant</th><th>Matricule</th><th>Statut</th><th>Horodatage</th><th /></tr></thead>
         <tbody>{d.roster.map((r: any) => (

@@ -39,7 +39,7 @@ test('partage d’écran pendant un appel vocal : reçu net et en entier, puis a
   const errors = trackErrors(a.page);
   await connect(a.page, b.page, false);
   await a.page.getByRole('button', { name: 'Partager mon écran' }).click();
-  await expect(a.page.locator('.call-status')).toContainText('Vous partagez votre écran', { timeout: 15_000 });
+  await expect(a.page.locator('.call-status')).toContainText('Tu partages ton écran', { timeout: 15_000 });
   await expect(b.page.locator('.call-status')).toContainText('partage son écran');
   const remote = b.page.locator('video.call-remote.is-screen');
   await expect(remote).toBeVisible();
@@ -48,7 +48,7 @@ test('partage d’écran pendant un appel vocal : reçu net et en entier, puis a
   await expect(remote).toHaveCSS('object-fit', 'contain');
   await a.page.getByRole('button', { name: 'Arrêter le partage d’écran' }).click();
   await expect(b.page.locator('.call-status')).not.toContainText('partage son écran');
-  await expect(a.page.locator('.call-status')).not.toContainText('Vous partagez');
+  await expect(a.page.locator('.call-status')).not.toContainText('Tu partages');
   await a.page.getByRole('button', { name: 'Raccrocher' }).click();
   expect(errors).toEqual([]);
 });
@@ -167,7 +167,7 @@ test('emojis : catalogue complet filtré selon l’appareil, par catégories, av
     expect(await panel.locator('.emoji-grid button').count()).toBeGreaterThanOrEqual(1);
   }
   await panel.locator('.emoji-grid button').first().click();
-  await expect(page.getByRole('textbox', { name: 'Votre message' })).not.toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Ton message' })).not.toHaveValue('');
   await panel.getByRole('tab', { name: 'Récents' }).click();
   await expect(panel.locator('.emoji-grid button')).toHaveCount(1);
   expect(errors).toEqual([]);

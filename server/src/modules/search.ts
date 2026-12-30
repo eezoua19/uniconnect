@@ -42,7 +42,7 @@ function tokens(q: string) {
     .filter((t) => t.length > 2 && !STOP.has(t))
     .slice(0, 6);
 }
-const STOP = new Set(['les', 'des', 'une', 'pour', 'avec', 'dans', 'sur', 'est', 'quel', 'quelle', 'quels', 'quelles', 'mon', 'mes', 'ton', 'ses', 'que', 'qui', 'comment', 'ou', 'trouver', 'cherche', 'peux', 'tu', 'moi', 'aux', 'du', 'de', 'la', 'le', 'et', 'je', 'il', 'elle', 'nous', 'vous', 'quand', 'date', 'prochain', 'prochaine']);
+const STOP = new Set(['les', 'des', 'une', 'pour', 'avec', 'dans', 'sur', 'est', 'quel', 'quelle', 'quels', 'quelles', 'mon', 'mes', 'ton', 'ses', 'que', 'qui', 'comment', 'ou', 'trouver', 'cherche', 'peux', 'tu', 'moi', 'aux', 'du', 'de', 'la', 'le', 'et', 'je', 'il', 'elle', 'nous', 'te', 'quand', 'date', 'prochain', 'prochaine']);
 
 /** Score simple : occurrences des termes, avec bonus pour le titre. */
 function score(title: string, body: string, ts: string[]) {

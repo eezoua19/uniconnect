@@ -10,7 +10,7 @@ export function CookieBanner() {
     <section className="cookie-banner" aria-label="Cookies et mesure d’audience">
       <div className="cookie-text">
         <strong>Mesure d’audience</strong>
-        <p>Nous comptons les pages vues pour améliorer UniConnect, sans adresse IP ni identifiant. C’est facultatif : le site fonctionne de la même façon si vous refusez. <Link to="/cookies">En savoir plus</Link></p>
+        <p>Nous comptons les pages vues pour améliorer UniConnect, sans adresse IP ni identifiant. C’est facultatif : le site fonctionne de la même façon si tu refuses. <Link to="/cookies">En savoir plus</Link></p>
       </div>
       <div className="cookie-actions">
         <Button onClick={() => setConsent(false)}>Refuser</Button>

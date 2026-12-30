@@ -8,7 +8,7 @@ import { syncRbac } from './seed-helpers.ts';
 // ⚠ Ce script REMPLACE tout le contenu applicatif (cours, messages, demandes…) par un jeu de démonstration.
 // Il est donc interdit en production, sauf confirmation explicite.
 if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force-production')) {
-  console.error('❌ Refus : « seed » efface le contenu de la base et ne doit jamais être lancé en production.\n   (Si c\'est vraiment voulu : ajoutez --force-production.)');
+  console.error('❌ Refus : « seed » efface le contenu de la base et ne doit jamais être lancé en production.\n   (Si c\'est vraiment voulu : ajoute --force-production.)');
   process.exit(1);
 }
 
@@ -192,9 +192,9 @@ console.log('UniCampus : annonces, calendrier…');
 run("INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, publish_at) VALUES (?,?,?,'communique',1,1,?,?)",
   `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', comms, daysFromNow(-3));
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at, target_program_id, target_level_id) VALUES (?,?,?,'examen',1,?,?,?,?)",
-  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pensez à vérifier vos salles.', comms, daysFromNow(-1), prog, l2);
+  'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pense à vérifier tes salles.', comms, daysFromNow(-1), prog, l2);
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at) VALUES (?,?,?,'actualite',0,?,?)",
-  'Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscrivez-vous via UniEvents.', admin, daysFromNow(-2));
+  'Hackathon : inscriptions ouvertes', 'Exemple d’actualité étudiante.', 'Contenu de démonstration. Le club informatique organise un hackathon. Inscris-toi via UniEvents.', admin, daysFromNow(-2));
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Examens Semestre 1', 'examen', `${startYear + 1}-01-20`, `${startYear + 1}-01-31`, officer);
 run("INSERT INTO academic_calendar(academic_year_id, title, kind, starts_on, ends_on, created_by) VALUES (?,?,?,?,?,?)", year, 'Vacances de fin d’année', 'vacances', `${startYear}-12-20`, `${startYear + 1}-01-04`, officer);
 
@@ -412,7 +412,7 @@ club('Club Entrepreneuriat', 'entrepreneuriat', 'Exemple de club : rencontres av
 club('Club Sport et Bien-être', 'sport', 'Exemple de club : football, basket et course à pied entre étudiants, tous niveaux.', 'Exemple : mercredi 16 h', students[2], [students[4], students[5]]);
 const clubPost = (c: number, author: number, daysAgo: number, body: string) => run('INSERT INTO club_posts(club_id, user_id, body, created_at) VALUES (?,?,?,?)', c, author, body, new Date(Date.now() - daysAgo * 86400_000).toISOString());
 clubPost(clubTech, yannick, 3, 'Exemple : quelqu’un a déjà configuré un serveur Asterisk ? Je prépare une petite démonstration pour jeudi.');
-clubPost(clubTech, alice, 1, 'Exemple : prochain atelier jeudi à 17 h, on construit une page web de A à Z.\nVenez avec votre ordinateur, débutants bienvenus !');
+clubPost(clubTech, alice, 1, 'Exemple : prochain atelier jeudi à 17 h, on construit une page web de A à Z.\nViens avec ton ordinateur, débutants bienvenus !');
 const help = (u: number, kind: string, topic: string, details: string) => run('INSERT INTO help_posts(user_id, kind, topic, details) VALUES (?,?,?,?)', u, kind, topic, details);
 help(students[1], 'need', 'Graphes : algorithme de Dijkstra', 'Exemple : je bloque sur la preuve et l’implémentation, une heure à la bibliothèque ?');
 help(students[7], 'offer', 'Algorithmique et C', 'Exemple : je peux aider les L1 et L2 le mardi après les cours.');
@@ -427,11 +427,11 @@ run('INSERT INTO service_staff(service_id, user_id, is_lead) VALUES (?,?,1)', sv
 const ticket = run("INSERT INTO tickets(number, requester_id, service_id, subject, description, priority, status, due_at) VALUES (?,?,?,?,?,'normale','received',?)",
   'T-2026-DEMO1', alice, svcScol, 'Demande d’attestation de scolarité', 'Bonjour, je souhaite obtenir une attestation de scolarité pour l’année en cours.', daysFromNow(2)).id;
 run("INSERT INTO ticket_events(ticket_id, actor_id, action) VALUES (?,?, 'Demande créée')", ticket, alice);
-run("INSERT INTO ticket_messages(ticket_id, author_id, body) VALUES (?,?,?)", ticket, officer, 'Bonjour, votre demande est en cours de traitement. Vous recevrez le document sous 48h.');
+run("INSERT INTO ticket_messages(ticket_id, author_id, body) VALUES (?,?,?)", ticket, officer, 'Bonjour, ta demande est en cours de traitement. Tu recevras le document sous 48h.');
 
 console.log('Notifications et préférences par défaut…');
 run("INSERT INTO notifications(user_id, category, title, body, link) VALUES (?,?,?,?,?)", alice, 'assignment', 'Nouveau devoir', 'Mini-projet : page d’accueil responsive — à rendre bientôt', `/learn/devoirs/${asg1}`);
-run("INSERT INTO notifications(user_id, category, title, body, link) VALUES (?,?,?,?,?)", alice, 'campus', 'Calendrier des examens publié', 'Consultez votre planning', '/campus');
+run("INSERT INTO notifications(user_id, category, title, body, link) VALUES (?,?,?,?,?)", alice, 'campus', 'Calendrier des examens publié', 'Consulte ton planning', '/campus');
 
 // Historique d'activité pour alimenter UniProgress
 for (let i = 1; i <= 10; i++) run("INSERT INTO activity_log(user_id, module, action, entity, entity_id, at) VALUES (?, 'learn', 'view', 'resource', ?, ?)", alice, i, daysFromNow(-i));

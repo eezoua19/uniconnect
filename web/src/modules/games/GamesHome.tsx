@@ -27,7 +27,7 @@ export function GamesHome() {
   const live = tournaments.data?.filter((t) => t.status !== 'ended').slice(0, 2) ?? [];
   return (
     <div className="stack" style={{ ['--gap' as any]: '24px' }}>
-      <PageHead eyebrow="UniJeux" title="Jeux" subtitle="Révisez en vous amusant : seul pour progresser, à plusieurs pour vous mesurer." />
+      <PageHead eyebrow="UniJeux" title="Jeux" subtitle="Révise en t’amusant : seul pour progresser, à plusieurs pour te mesurer." />
 
       {stats.isLoading ? <ListSkeleton rows={2} /> : stats.error ? <ErrorBox error={stats.error} retry={() => stats.refetch()} /> : (
         <section className="grid cols-4" aria-label="Ma progression aux jeux">
@@ -72,7 +72,7 @@ export function GamesHome() {
           <Tabs value={period} onChange={setPeriod} items={[{ id: 'week', label: '7 jours' }, { id: 'all', label: 'Depuis le début' }]} />
           <Tabs value={by} onChange={setBy} items={[{ id: 'player', label: 'Joueurs' }, { id: 'promo', label: 'Promos' }, { id: 'program', label: 'Filières' }]} />
           {board.isLoading ? <ListSkeleton rows={3} /> : board.error ? <ErrorBox error={board.error} retry={() => board.refetch()} /> : board.data!.length === 0
-            ? <p className="muted small">Personne n’a encore joué à plusieurs. Lancez un duel ou un salon !</p>
+            ? <p className="muted small">Personne n’a encore joué à plusieurs. Lance un duel ou un salon !</p>
             : by !== 'player' ? <TeamBoard teams={(board.data as Team[]).slice(0, 10)} />
             : <ol className="live-board">{board.data!.slice(0, 10).map((r) => <li key={r.id} className={r.me ? 'is-me' : ''}><span className="live-rank">{r.rank}</span><span className="grow">{r.name}</span><span className="faint small">{r.wins} victoire{r.wins > 1 ? 's' : ''}</span><strong>{r.points}</strong></li>)}</ol>}
           <p className="small faint">Seules les parties à plusieurs comptent : leurs points sont calculés par le serveur, pas par l’appareil.{by !== 'player' && ' Une équipe additionne ses cinq meilleurs joueurs.'}</p>

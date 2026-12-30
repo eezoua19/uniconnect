@@ -27,7 +27,7 @@ export function DndButton() {
   if (!q.data) return null;
   const d = q.data;
   const label = d.active
-    ? (d.reason === 'class' ? 'Ne pas déranger : actif pendant votre cours. Touchez pour l’activer en continu.' : 'Ne pas déranger : activé. Touchez pour le désactiver.')
+    ? (d.reason === 'class' ? 'Ne pas déranger : actif pendant ton cours. Touche pour l’activer en continu.' : 'Ne pas déranger : activé. Touche pour le désactiver.')
     : 'Activer « Ne pas déranger »';
   return (
     <Button variant="ghost" icon className={`dnd-btn${d.active ? ' is-on' : ''}`} aria-pressed={d.manual} aria-label={label} title={label} loading={set.isPending}

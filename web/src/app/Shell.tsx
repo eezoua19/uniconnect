@@ -225,7 +225,7 @@ export function Shell() {
       </aside>
 
       <div className="main">
-        {!online && <div className="offline-bar" role="status"><I.wifiOff size={16} /> Vous êtes hors connexion — les données affichées peuvent être périmées.</div>}
+        {!online && <div className="offline-bar" role="status"><I.wifiOff size={16} /> Tu es hors connexion — les données affichées peuvent être périmées.</div>}
         <header className="topbar">
           <Button variant="ghost" icon className="menu-btn" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><I.menu /></Button>
           <button className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Rechercher cours, annonces, personnes… Ctrl K"><I.search size={16} /><span>Rechercher cours, annonces, personnes…</span><span className="kbd">Ctrl K</span></button>
@@ -300,7 +300,7 @@ function NotificationBell({ count }: { count: number }) {
             <Button size="sm" variant="ghost" onClick={() => readAll.mutate()} disabled={!count}>Tout marquer comme lu</Button>
           </div>
           <div style={{ maxHeight: 420, overflowY: 'auto' }}>
-            {list.data?.notifications.length === 0 && <Empty title="Rien de nouveau" icon={<I.bell size={32} />}>Vos notifications apparaîtront ici.</Empty>}
+            {list.data?.notifications.length === 0 && <Empty title="Rien de nouveau" icon={<I.bell size={32} />}>Tes notifications apparaîtront ici.</Empty>}
             {list.data?.notifications.map((n: any) => (
               <button key={n.id} className="dropdown-item" style={{ alignItems: 'flex-start', background: n.read_at ? undefined : 'var(--accent-50)' }}
                 onClick={() => { if (!n.read_at) readOne.mutate(n.id); setOpen(false); if (n.link) nav(n.link); }}>
@@ -358,7 +358,7 @@ function GlobalSearch({ onClose }: { onClose: () => void }) {
         <input autoFocus placeholder="Rechercher dans tout UniConnect…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Terme recherché"
           onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); } else if (e.key === 'Enter' && hits[active]) go(hits[active]); }} />
         <div className="search-results" role="listbox">
-          {debounced.length < 2 && <div className="empty small">Tapez au moins 2 caractères. Les résultats respectent vos droits d’accès.</div>}
+          {debounced.length < 2 && <div className="empty small">Tape au moins 2 caractères. Les résultats respectent tes droits d’accès.</div>}
           {debounced.length >= 2 && !res.isFetching && hits.length === 0 && <div className="empty small">Aucun résultat pour « {debounced} ».</div>}
           {hits.map((h, i) => (
             <a key={`${h.type}-${h.id}`} href={h.link} role="option" aria-selected={i === active} className={`search-hit ${i === active ? 'is-active' : ''}`} onMouseEnter={() => setActive(i)} onClick={(e) => { e.preventDefault(); go(h); }}>

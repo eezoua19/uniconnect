@@ -131,7 +131,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
     void refreshHistory();
   }
   async function delAll() {
-    if (!window.confirm('Effacer tout l’historique de vos conversations avec l’assistant ? Cette action est définitive.')) return;
+    if (!window.confirm('Effacer tout l’historique de tes conversations avec l’assistant ? Cette action est définitive.')) return;
     await api.del('/assist/conversations').catch(() => {});
     clearCurrent(); void refreshHistory();
   }
@@ -180,7 +180,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
       let i: number;
       while ((i = buf.indexOf('\n\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 2); }
     }
-    if (!finished) last((x) => (x.content ? { ...x, streaming: false } : { role: 'assistant', content: 'La connexion a été interrompue. Réessayez.', mode: 'error' }));
+    if (!finished) last((x) => (x.content ? { ...x, streaming: false } : { role: 'assistant', content: 'La connexion a été interrompue. Réessaie.', mode: 'error' }));
   }
 
   async function ask(text: string) {
@@ -208,7 +208,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
       const j = await res.json().catch(() => null);
       if (!res.ok) throw new Error(j?.error?.message ?? 'Document refusé.');
       setConv(j.conversation_id); setDoc({ name: j.name, chars: j.chars, truncated: j.truncated });
-      setMsgs((m) => [...m, { role: 'assistant', content: `J’ai lu « ${j.name} » (${j.chars.toLocaleString('fr-FR')} caractères${j.truncated ? ', début du document seulement' : ''}). Posez-moi vos questions à son sujet.`, mode: 'fallback' }]);
+      setMsgs((m) => [...m, { role: 'assistant', content: `J’ai lu « ${j.name} » (${j.chars.toLocaleString('fr-FR')} caractères${j.truncated ? ', début du document seulement' : ''}). Pose-moi tes questions à son sujet.`, mode: 'fallback' }]);
     } catch (e) { setMsgs((m) => [...m, { role: 'assistant', content: errMsg(e), mode: 'error' }]); }
     finally { setUploading(false); if (fileInput.current) fileInput.current.value = ''; }
   }
@@ -225,11 +225,11 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
     setBusy(true); setPhase('thinking');
     let ok = false;
     try {
-      if (blob.size < 1000) throw new Error("Enregistrement trop court : cliquez sur le micro, parlez, puis recliquez pour envoyer.");
+      if (blob.size < 1000) throw new Error("Enregistrement trop court : clique sur le micro, parle, puis reclique pour envoyer.");
       // Conversion en WAV 16 kHz : Chrome enregistre en WebM/Opus, que Gemini n'accepte pas de façon fiable.
       let wav;
-      try { wav = await blobToWav16k(blob); } catch { throw new Error("Votre navigateur n'a pas pu traiter l'enregistrement. Écrivez votre question."); }
-      if (wav.seconds < 0.6) throw new Error("Enregistrement trop court : parlez avant de recliquer sur le micro.");
+      try { wav = await blobToWav16k(blob); } catch { throw new Error("Ton navigateur n'a pas pu traiter l'enregistrement. Écris ta question."); }
+      if (wav.seconds < 0.6) throw new Error("Enregistrement trop court : parle avant de recliquer sur le micro.");
       if (wav.peak < 0.02) throw new Error("Aucun son détecté : le micro est peut-être coupé ou mal choisi (réglages du navigateur et de Windows). Rien n'a été envoyé.");
       const r = await api.post('/assist/voice', { audio: await toBase64(wav.blob), mime: 'audio/wav', conversation_id: conv, lang });
       setConv(r.conversation_id);
@@ -271,14 +271,14 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
       meter.current = { stop: () => { window.clearInterval(iv); void ac.close(); setLevel(0); setQuiet(false); } };
       mr.onstop = () => {
         meter.current?.stop(); window.clearTimeout(stopTimer.current); stream.getTracks().forEach((t) => t.stop()); setRec(false);
-        if (nobody) { endHands("Je n’ai entendu personne : la conversation est terminée. Cliquez sur « Parler avec Uni » pour reprendre."); return; }
+        if (nobody) { endHands("Je n’ai entendu personne : la conversation est terminée. Clique sur « Parler avec Uni » pour reprendre."); return; }
         if (auto && !handsRef.current) { setPhase('idle'); return; }          // arrêtée par l'utilisateur
         void sendVoice(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
       };
       recorder.current = mr; mr.start(); setRec(true); setPhase('listening');
       stopTimer.current = window.setTimeout(() => mr.state === 'recording' && mr.stop(), MAX_RECORD_MS);
     } catch {
-      endHands("Le micro n'est pas accessible. Autorisez-le dans votre navigateur ou écrivez votre question.");
+      endHands("Le micro n'est pas accessible. Autorise-le dans ton navigateur ou écris ta question.");
     }
   }
   async function toggleRecord() {
@@ -322,7 +322,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
         <Button size="sm" variant="ghost" aria-pressed={showHistory} onClick={() => setShowHistory(!showHistory)}><I.clock size={15} /> Historique</Button>
         <div className="row" style={{ ['--gap' as any]: '4px', alignItems: 'center' }}>
           {aiMode && left !== null && quota && (
-            <span data-testid="quota" title={`Vous avez posé ${quota.used} question${quota.used > 1 ? 's' : ''} à l’IA aujourd’hui ; la limite est de ${quota.limit} par jour et se renouvelle chaque jour à minuit. Une fois atteinte, vous gardez la recherche documentaire (sans IA).`}>
+            <span data-testid="quota" title={`Tu as posé ${quota.used} question${quota.used > 1 ? 's' : ''} à l’IA aujourd’hui ; la limite est de ${quota.limit} par jour et se renouvelle chaque jour à minuit. Une fois atteinte, tu gardes la recherche documentaire (sans IA).`}>
               <Badge kind={left === 0 ? 'danger' : left <= 5 ? 'warning' : 'accent'}><span aria-label={left === 0 ? 'Limite du jour atteinte' : `${left} question${left > 1 ? 's' : ''} IA restante${left > 1 ? 's' : ''} aujourd’hui`}>{left === 0 ? 'Limite atteinte' : compact ? `${left}/${quota.limit} IA` : `${left} question${left > 1 ? 's' : ''} IA restante${left > 1 ? 's' : ''}`}</span></Badge>
             </span>
           )}
@@ -340,7 +340,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
             </label>
             {voiceOk && <label className="check small"><input type="checkbox" checked={readAloud} onChange={(e) => { setReadAloud(e.target.checked); if (!e.target.checked && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }} /> Lire à voix haute les réponses aux questions vocales</label>}
             {voiceOk && SpeechRec && !hands && <label className="check small"><input type="checkbox" checked={wake} onChange={(e) => setWake(e.target.checked)} /> Réveil en disant « Dis Uni » <span className="faint">(le navigateur écoute en continu et, avec Chrome, envoie l’audio à Google pour reconnaître ces mots)</span></label>}
-            {voiceOk && <div className="faint small">Votre voix est transcrite par Gemini (Google), puis oubliée.</div>}
+            {voiceOk && <div className="faint small">Ta voix est transcrite par Gemini (Google), puis oubliée.</div>}
             {canAttach && <div className="faint small">Document joint : PDF et images sont lus par Gemini (Google) ; le fichier est supprimé aussitôt, seul le texte lu reste dans la conversation jusqu’à sa suppression.</div>}
           </div>)}
       </div>
@@ -351,7 +351,7 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
             <input className="input" type="search" aria-label="Rechercher dans l’historique" placeholder="Rechercher dans mes conversations…" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} />
             <div className="stack" style={{ marginTop: 10, ['--gap' as any]: '6px' }}>
               {history.isLoading && <div className="faint small">Chargement…</div>}
-              {history.data && history.data.length === 0 && <div className="faint small" role="status">{search.trim() ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour le moment : posez votre première question.'}</div>}
+              {history.data && history.data.length === 0 && <div className="faint small" role="status">{search.trim() ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour le moment : pose ta première question.'}</div>}
               {history.data?.map((c: any) => (
                 <div key={c.id} className="row" style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '6px 8px', background: c.id === conv ? 'var(--accent-50, var(--mineral-100))' : undefined, ['--gap' as any]: '4px' }}>
                   {renaming && renaming.id === c.id
@@ -371,8 +371,8 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
         <div className="grow" style={{ overflowY: 'auto', padding: '16px 16px 8px', minHeight: 0 }} aria-live="polite">
           {msgs.length === 0 && (
             <div className="stack">
-              <p style={{ fontSize: '1.02rem', lineHeight: 1.55 }}>Bonjour {me?.user.first_name} ! Je retrouve vos cours, devoirs, examens, annonces et événements, et je vous guide dans UniConnect. Je ne réponds qu’à partir de vos données autorisées.</p>
-              <div className="faint small">Questions suggérées pour vous :</div>
+              <p style={{ fontSize: '1.02rem', lineHeight: 1.55 }}>Bonjour {me?.user.first_name} ! Je retrouve tes cours, devoirs, examens, annonces et événements, et je te guide dans UniConnect. Je ne réponds qu’à partir de tes données autorisées.</p>
+              <div className="faint small">Questions suggérées pour toi :</div>
               <div className="stack" style={{ ['--gap' as any]: '8px' }}>{suggestions.map((s) => <button key={s} className="btn btn-secondary" style={{ justifyContent: 'flex-start', height: 'auto', padding: '10px 14px', whiteSpace: 'normal', textAlign: 'left', fontSize: '0.95rem' }} onClick={() => ask(s)}>{s}</button>)}</div>
             </div>
           )}
@@ -387,13 +387,13 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
                     <Button size="sm" variant="ghost" aria-pressed={m.feedback === -1} aria-label="Réponse pas utile" onClick={() => void rate(i, -1)}>{m.feedback === -1 ? '👎 Pas utile' : '👎'}</Button>
                     <Button size="sm" variant="ghost" onClick={() => retry(i)} disabled={busy}>Redemander</Button>
                   </div>)}
-                {m.role === 'assistant' && m.mode && !m.streaming && <div className="faint small" style={{ marginTop: 4 }}>{m.mode === 'ai' ? 'Généré par IA à partir de vos données' : m.mode === 'error' ? 'Service IA indisponible — recherche documentaire' : 'Recherche documentaire'}</div>}
+                {m.role === 'assistant' && m.mode && !m.streaming && <div className="faint small" style={{ marginTop: 4 }}>{m.mode === 'ai' ? 'Généré par IA à partir de tes données' : m.mode === 'error' ? 'Service IA indisponible — recherche documentaire' : 'Recherche documentaire'}</div>}
                 {!!m.actions?.length && (
                   <div className="stack" style={{ marginTop: 8, ['--gap' as any]: '6px' }} role="group" aria-label="Actions proposées par Uni">
                     {m.actions.map((a, k) => (
                       <div key={k}>
                         <Button variant="primary" size="sm" data-uni-action={a.type} onClick={() => runAction(a)}>{a.type === 'navigate' ? `Emmène-moi : ${a.label}` : a.label}</Button>
-                        {a.type !== 'navigate' && <div className="faint small" style={{ marginTop: 3 }}>Le formulaire s’ouvre pré-rempli : vous le relisez et vous l’envoyez vous-même.</div>}
+                        {a.type !== 'navigate' && <div className="faint small" style={{ marginTop: 3 }}>Le formulaire s’ouvre pré-rempli : tu le relis et tu l’envois toi-même.</div>}
                       </div>
                     ))}
                   </div>
@@ -422,15 +422,15 @@ export function AssistChat({ compact, onAct }: { compact?: boolean; onAct?: () =
             <input ref={fileInput} type="file" accept={accept} style={{ display: 'none' }} aria-label="Document à joindre" onChange={(e) => void attach(e.target.files?.[0])} />
             <Button type="button" variant="secondary" icon aria-label="Joindre un document (PDF, image, texte)" title="Joindre un document" loading={uploading} onClick={() => fileInput.current?.click()}><I.file /></Button>
           </>}
-          <input className="input" aria-label="Votre question" placeholder="Posez votre question…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} />
+          <input className="input" aria-label="Ta question" placeholder="Pose ta question…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} />
           {voiceOk && <Button type="button" variant={rec ? 'danger' : 'secondary'} icon aria-pressed={rec} aria-label={rec ? "Arrêter l'enregistrement et envoyer" : 'Poser ma question à voix haute'} disabled={busy && !rec} onClick={toggleRecord}><I.mic /></Button>}
           <Button type="submit" variant="primary" icon aria-label="Envoyer" disabled={!q.trim() || busy}><I.send /></Button>
         </form>
-        {hands && <div className="small" role="status" data-phase={phase} style={{ padding: '0 14px 6px', fontWeight: 600 }}>{phase === 'listening' ? '🎙️ Je vous écoute… (je réponds dès que vous avez fini de parler)' : phase === 'thinking' ? '💭 Je réfléchis…' : phase === 'speaking' ? '🔊 Uni parle… (je réécouterai ensuite)' : ''}</div>}
+        {hands && <div className="small" role="status" data-phase={phase} style={{ padding: '0 14px 6px', fontWeight: 600 }}>{phase === 'listening' ? '🎙️ Je t’écoute… (je réponds dès que tu as fini de parler)' : phase === 'thinking' ? '💭 Je réfléchis…' : phase === 'speaking' ? '🔊 Uni parle… (je réécouterai ensuite)' : ''}</div>}
         {rec && (
           <div className="row small" style={{ padding: '0 14px 6px', ['--gap' as any]: '10px', alignItems: 'center' }} role="status">
             <span role="img" aria-label={`Niveau du micro ${Math.round(level * 100)} %`} style={{ display: 'inline-block', width: 90, height: 8, borderRadius: 4, background: 'var(--mineral-200)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.round(level * 100)}%`, background: quiet ? 'var(--danger-600, #b42318)' : 'var(--accent-600)', transition: 'width .1s' }} /></span>
-            {quiet ? <strong style={{ color: 'var(--danger-700, #b42318)' }}>Je n’entends rien : vérifiez le micro choisi.</strong> : <span>● Enregistrement… recliquez pour envoyer (20 s max).</span>}
+            {quiet ? <strong style={{ color: 'var(--danger-700, #b42318)' }}>Je n’entends rien : vérifie le micro choisi.</strong> : <span>● Enregistrement… reclique pour envoyer (20 s max).</span>}
           </div>)}
         <div className="row spread" style={{ padding: '0 10px 8px', flexWrap: 'wrap', ['--gap' as any]: '6px' }}>
           <div className="row" style={{ ['--gap' as any]: '6px' }}>

@@ -28,7 +28,7 @@ function Backups() {
   const stale = !last || Date.now() - Date.parse(last.created_at) > 48 * 3600_000;
   return (
     <div className="card"><div className="card-head"><h4>Sauvegardes de la base</h4><Button size="sm" variant="primary" loading={busy} onClick={go}>Sauvegarder maintenant</Button></div>
-      {stale && <div className="alert warning small" style={{ marginBottom: 10 }}>{last ? `Dernière sauvegarde réussie il y a plus de 48 h (${fmtDateTime(last.created_at)}).` : 'Aucune sauvegarde réussie enregistrée.'} Planifiez « npm run backup » (voir le guide de maintenance).</div>}
+      {stale && <div className="alert warning small" style={{ marginBottom: 10 }}>{last ? `Dernière sauvegarde réussie il y a plus de 48 h (${fmtDateTime(last.created_at)}).` : 'Aucune sauvegarde réussie enregistrée.'} Planifie « npm run backup » (voir le guide de maintenance).</div>}
       {q.data?.length ? q.data.slice(0, 6).map((b: any) => <div key={b.id} className="list-row" style={{ padding: '8px 0' }}><Badge kind={b.status === 'ok' ? 'success' : 'danger'}>{b.status === 'ok' ? 'OK' : 'Échec'}</Badge><div className="grow small"><span className="mono">{b.file_name}</span><div className="faint">{fmtDateTime(b.created_at)}{b.size ? ` · ${Math.round(b.size / 1024)} Ko` : ''}{b.created_by ? ` · ${b.created_by}` : ' · planifiée'}</div></div></div>) : <p className="muted small">Aucune sauvegarde.</p>}
       <p className="small faint" style={{ marginTop: 8 }}>La restauration se fait serveur arrêté : « npm run restore -w server -- fichier.db » (empreinte SHA-256 et intégrité vérifiées, copie de sécurité automatique).</p>
       {modal}
@@ -44,7 +44,7 @@ function Security() {
   return (
     <div className="stack">
       <Backups />
-      <div className={`alert ${s.chain.ok ? 'success' : 'error'}`}><I.shield size={18} /><div>{s.chain.ok ? <>Intégrité du journal d’audit vérifiée : {s.chain.checked} entrée{s.chain.checked > 1 ? 's' : ''}.</> : <><strong>Altération détectée</strong> à partir de l’entrée n° {s.chain.brokenAt}. Enquêtez immédiatement.</>}</div></div>
+      <div className={`alert ${s.chain.ok ? 'success' : 'error'}`}><I.shield size={18} /><div>{s.chain.ok ? <>Intégrité du journal d’audit vérifiée : {s.chain.checked} entrée{s.chain.checked > 1 ? 's' : ''}.</> : <><strong>Altération détectée</strong> à partir de l’entrée n° {s.chain.brokenAt}. Enquête immédiatement.</>}</div></div>
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card"><h4 style={{ marginBottom: 10 }}>Actions critiques récentes</h4>{s.criticalAudit.length === 0 ? <p className="muted small">Aucune.</p> : s.criticalAudit.map((a: any, i: number) => <div key={i} className="list-row"><Badge kind="danger">critique</Badge><div className="grow small"><strong className="mono">{a.action}</strong><div className="faint">{a.actor ?? 'Système'} · {relative(a.at)}</div></div></div>)}</div>
         <div className="card"><h4 style={{ marginBottom: 10 }}>Connexions échouées récentes</h4>{s.recentFailedLogins.length === 0 ? <p className="muted small">Aucune.</p> : s.recentFailedLogins.slice(0, 8).map((l: any, i: number) => <div key={i} className="small" style={{ marginBottom: 6 }}><strong>{l.email}</strong> · {l.reason} · <span className="faint">{l.ip} · {relative(l.created_at)}</span></div>)}</div>
@@ -86,7 +86,7 @@ function Rbac() {
   return (
     <div className="stack">
       <div className="row wrap spread"><div className="segmented" role="group" aria-label="Rôle">{roles.filter((r: any) => r.code !== 'superadmin').map((r: any) => <button key={r.code} aria-pressed={role === r.code} onClick={() => { setRole(r.code); setDraft(null); }}>{r.name}</button>)}</div><div className="row">{draft && <Button variant="ghost" onClick={() => setDraft(null)}>Annuler</Button>}<Button variant="primary" disabled={!draft} onClick={save}>Enregistrer les permissions</Button></div></div>
-      <div className="alert info small">Les permissions du Super Administrateur sont fixes. Un administrateur ne reçoit aucun privilège par défaut en dehors de ce tableau ; vous pouvez aussi affiner les droits d’une personne dans l’onglet « Administrateurs ».</div>
+      <div className="alert info small">Les permissions du Super Administrateur sont fixes. Un administrateur ne reçoit aucun privilège par défaut en dehors de ce tableau ; tu peux aussi affiner les droits d’une personne dans l’onglet « Administrateurs ».</div>
       <div className="grid cols-2" style={{ alignItems: 'start' }}>{modules.map((m) => <div key={m} className="card"><div className="eyebrow" style={{ marginBottom: 8 }}>{m}</div>{permissions.filter((p: any) => p.module === m).map((p: any) => <label key={p.code} className="check" style={{ marginBottom: 8, alignItems: 'flex-start' }}><input type="checkbox" checked={current.has(p.code)} onChange={() => toggle(p.code)} style={{ marginTop: 3 }} /><span><span className="mono small">{p.code}</span>{p.sensitive ? <> <Badge kind="warning">sensible</Badge></> : null}<div className="small muted">{p.description}</div></span></label>)}</div>)}</div>
       {modal}
     </div>
@@ -129,7 +129,7 @@ function UserPermsModal({ user, run, onClose }: { user: any; run: any; onClose: 
   const go = async () => { try { await run(() => api.put(`/superadmin/users/${user.id}/permissions`, { grants, denies }), () => { toast('Permissions individuelles enregistrées', 'success'); onClose(); }); } catch (e) { toast(errMsg(e), 'error'); } };
   return (
     <Modal title={`Permissions fines — ${user.first_name} ${user.last_name}`} wide onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" onClick={go}>Enregistrer</Button></>}>
-      <p className="muted small" style={{ marginBottom: 12 }}>Ajoutez (+) ou retirez (−) des droits en plus de ceux du rôle. Cet enregistrement remplace les exceptions individuelles précédentes.</p>
+      <p className="muted small" style={{ marginBottom: 12 }}>Ajoute (+) ou retire (−) des droits en plus de ceux du rôle. Cet enregistrement remplace les exceptions individuelles précédentes.</p>
       <div className="table-wrap" style={{ maxHeight: 380, overflowY: 'auto' }}><table className="table"><thead><tr><th>Permission</th><th>+ Accorder</th><th>− Retirer</th></tr></thead><tbody>{rbac.data?.permissions.map((p: any) => <tr key={p.code}><td><span className="mono small">{p.code}</span><div className="small muted">{p.description}</div></td><td><input type="checkbox" aria-label={`Accorder ${p.code}`} checked={grants.includes(p.code)} onChange={(e) => setGrants(e.target.checked ? [...grants, p.code] : grants.filter((x) => x !== p.code))} /></td><td><input type="checkbox" aria-label={`Retirer ${p.code}`} checked={denies.includes(p.code)} onChange={(e) => setDenies(e.target.checked ? [...denies, p.code] : denies.filter((x) => x !== p.code))} /></td></tr>)}</tbody></table></div>
     </Modal>
   );
@@ -210,12 +210,12 @@ function Settings() {
         <p className="small muted">Appliquée aux boutons, liens et éléments actifs de toute l’application, y compris la page de connexion. Elle n’est acceptée que si le texte reste lisible (contraste vérifié en thème clair et sombre).</p>
         <div className="row wrap" style={{ alignItems: 'end' }}>
           <Field label="Choisir une couleur">{(id) => <input id={id} type="color" className="color-input" value={/^#[0-9a-fA-F]{6}$/.test(val('brand.accent')) ? val('brand.accent') : '#1A52B8'} onChange={set('brand.accent')} />}</Field>
-          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#1A52B8" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laissez vide pour la couleur d’origine" />
+          <TextField label="Code couleur" value={val('brand.accent')} placeholder="#1A52B8" onChange={set('brand.accent')} error={val('brand.accent') ? accentProblem(val('brand.accent')) ?? undefined : undefined} hint="Laisse vide pour la couleur d’origine" />
           <Button variant="ghost" onClick={() => setDraft({ ...draft, 'brand.accent': '' })}>Revenir à la couleur d’origine</Button>
         </div>
       </div>
       <div className="card stack"><h4>Informations légales (affichées sur les pages publiques)</h4>
-        <p className="small muted">Ces informations apparaissent dans la politique de confidentialité et les conditions d’utilisation. Renseignez uniquement des informations exactes : tant qu’un champ est vide, la page publique l’indique comme « non renseigné ».</p>
+        <p className="small muted">Ces informations apparaissent dans la politique de confidentialité et les conditions d’utilisation. Renseigne uniquement des informations exactes : tant qu’un champ est vide, la page publique l’indique comme « non renseigné ».</p>
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <TextField label="Organisme éditeur" value={val('legal.publisher')} onChange={set('legal.publisher')} hint="Par défaut : le nom de l’établissement" />
           <TextField label="Représentant légal" value={val('legal.representative')} onChange={set('legal.representative')} />
@@ -225,9 +225,9 @@ function Settings() {
           <TextField label="Hébergeur du site" value={val('legal.host')} onChange={set('legal.host')} hint="Nom et pays de l’hébergeur" />
           <TextField label="E-mail du délégué à la protection des données" type="email" value={val('legal.dpo_email')} onChange={set('legal.dpo_email')} hint="Facultatif" />
         </div>
-        <TextField label="Avertissement en tête des pages légales" value={val('legal.notice')} onChange={set('legal.notice')} hint="Ex. : projet étudiant, non officiel. Laissez vide pour ne rien afficher." /></div>
+        <TextField label="Avertissement en tête des pages légales" value={val('legal.notice')} onChange={set('legal.notice')} hint="Ex. : projet étudiant, non officiel. Laisse vide pour ne rien afficher." /></div>
       <div className="card stack"><h4>Données de démonstration</h4>
-        <p className="small muted">Tant que la base contient des exemples (annonces, offres, événements), une pastille « Démo » s’affiche en haut de l’application. Passez à « Non » une fois les contenus d’exemple remplacés par des informations réelles.</p>
+        <p className="small muted">Tant que la base contient des exemples (annonces, offres, événements), une pastille « Démo » s’affiche en haut de l’application. Passe à « Non » une fois les contenus d’exemple remplacés par des informations réelles.</p>
         <Field label="Contenus de démonstration présents">{(id) => <select id={id} className="select" value={val('demo.mode', 'false')} onChange={set('demo.mode')}><option value="true">Oui (pastille « Démo » visible)</option><option value="false">Non</option></select>}</Field></div>
       <div className="card stack"><h4>Plan du campus (UniMap)</h4><div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}><TextField label="Largeur du plan" type="number" value={val('map.width', '1000')} onChange={set('map.width')} /><TextField label="Hauteur du plan" type="number" value={val('map.height', '640')} onChange={set('map.height')} /><TextField label="Mètres par unité" type="number" step="0.01" value={val('map.metres_per_unit', '0.5')} onChange={set('map.metres_per_unit')} hint="Échelle utilisée pour calculer les distances d’itinéraire" /><Field label="Plan configuré">{(id) => <select id={id} className="select" value={val('map.configured', 'false')} onChange={set('map.configured')}><option value="true">Oui</option><option value="false">Non (affiche un avertissement)</option></select>}</Field></div></div>
       <div className="row"><Button variant="primary" loading={save.isPending} disabled={!Object.keys(draft).length} onClick={() => save.mutate()}>Enregistrer</Button></div>

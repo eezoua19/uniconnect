@@ -203,7 +203,7 @@ describe('quota journalier épuisé chez Google (réponse 429)', () => {
   const calls = () => ({ primary: seen.filter((x) => x.url.includes('gemini-test:')).length, fallback: seen.filter((x) => x.url.includes('gemini-fb:')).length });
   test('quota « par jour » : bascule immédiate sur le modèle de secours (sans insister) ; le modèle bloqué est ensuite évité', async () => {
     gemini(); Object.assign(config.ai, { fallbackModel: 'gemini-fb' }); resetGeminiBlocks(); mode = 'daily'; seen.length = 0;
-    const r = await s1.post('/api/assist/ask', { question: 'Bonjour, comment allez-vous ?' });
+    const r = await s1.post('/api/assist/ask', { question: 'Bonjour, comment alles-tu ?' });
     assert.equal(r.json.message.mode, 'ai'); assert.equal(r.json.message.content, 'Réponse complète.');
     assert.deepEqual(calls(), { primary: 1, fallback: 1 }, 'le modèle épuisé ne doit pas être réessayé 3 fois');
     seen.length = 0;

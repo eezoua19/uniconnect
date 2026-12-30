@@ -26,7 +26,7 @@ test.describe('Messagerie et statuts', () => {
     await quoted.hover();
     await quoted.getByRole('button', { name: 'Répondre' }).click();
     await expect(page.locator('.chat-replying')).toContainText('Merci beaucoup');
-    await page.getByRole('textbox', { name: 'Votre message' }).fill('Avec plaisir 😉');
+    await page.getByRole('textbox', { name: 'Ton message' }).fill('Avec plaisir 😉');
     await page.keyboard.press('Enter');
     const sent = page.locator('.msg.mine', { hasText: 'Avec plaisir' });
     await expect(sent.locator('.bubble-quote')).toContainText('Merci beaucoup');

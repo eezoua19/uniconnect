@@ -108,12 +108,12 @@ describe('Épingler, favoris, chercher', () => {
 describe('Mentions', () => {
   test('la personne citée est prévenue, pas celle dont le nom ne fait que commencer pareil', async () => {
     const u = db.get<any>('SELECT first_name, last_name FROM users WHERE id = ?', w.ids.stu2);
-    const before = db.get<any>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND title LIKE '%vous a cité%'", w.ids.stu2).n;
+    const before = db.get<any>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND title LIKE '%t’a cité%'", w.ids.stu2).n;
     assert.deepEqual((await send(a, group, `Salut @${u.first_name} ${u.last_name}, tu viens ?`)).mentions, [w.ids.stu2]);
     assert.deepEqual((await send(a, group, `Salut @${u.first_name} ${u.last_name}xyz`)).mentions, []);
     assert.deepEqual((await send(a, group, 'Rappel @tous')).mentions, [w.ids.stu2]);
     assert.deepEqual((await send(a, direct, 'Rappel @tous')).mentions, []);
-    assert.equal(db.get<any>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND title LIKE '%vous a cité%'", w.ids.stu2).n, before + 2);
+    assert.equal(db.get<any>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND title LIKE '%t’a cité%'", w.ids.stu2).n, before + 2);
   });
 });
 

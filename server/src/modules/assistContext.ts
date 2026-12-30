@@ -38,17 +38,17 @@ function dayWindow(q: string): { from: string; to: string; label: string } | nul
 interface Fact { kind: string; title: string; detail: string; link?: string; official: boolean }
 
 const HELP: { re: RegExp; answer: string; link: string }[] = [
-  { re: /(perdu|trouve|objet)/, answer: 'Déclarez un objet dans UniTrouve : « Déclarer » → type perdu/trouvé, photo, lieu et date. Les échanges passent par UniChat, sans exposer vos coordonnées.', link: '/trouve' },
-  { re: /(devoir|deposer|rendre)/, answer: 'Ouvrez le devoir depuis UniLearn → « Mes devoirs », joignez votre fichier puis validez le dépôt. Vous pouvez redéposer tant que le travail n’est pas corrigé.', link: '/learn/devoirs' },
-  { re: /(presence|qr)/, answer: 'Pendant la séance, ouvrez UniPrésence → « Valider ma présence » et scannez le QR projeté par l’enseignant (ou saisissez le code affiché).', link: '/presence' },
-  { re: /(carte etudiant|carte d'etudiant|uniid)/, answer: 'Votre carte numérique est dans UniID. Son QR code est renouvelé automatiquement et vérifiable par le personnel habilité.', link: '/carte-etudiant' },
-  { re: /(demande|attestation|releve|scolarite|ticket|support)/, answer: 'Créez une demande dans UniSupport : choisissez le service, décrivez votre besoin, joignez vos pièces. Vous recevez un numéro de suivi.', link: '/support' },
-  { re: /(groupe|projet|tache|kanban)/, answer: 'Dans UniGroup, créez un groupe, invitez vos camarades puis organisez vos tâches en Kanban, liste ou calendrier.', link: '/groupes' },
-  { re: /(message|ecrire|contacter|chat)/, answer: 'UniChat permet les conversations privées et de groupe. Cherchez une personne avec « Nouvelle conversation ».', link: '/chat' },
-  { re: /(stage|bourse|opportunit)/, answer: 'UniOpportunités regroupe stages, bourses et concours validés par l’université. Activez des alertes par type.', link: '/opportunites' },
-  { re: /(parametre|reglage|profil|\bsettings?\b|password|mot de passe|double authentification|mfa|notification|theme|mode sombre|mascotte|supprimer mon compte|mes donnees)/, answer: 'Vos paramètres sont dans « Profil » (menu de votre avatar, en haut à droite) : onglet Profil (photo, bio, mascotte Uni, export ou suppression de vos données), Sécurité (mot de passe, double authentification, sessions ouvertes) et Notifications (catégories, e-mail, notifications sur cet appareil). Le thème clair/sombre se change avec la lune en haut de l’écran.', link: '/profil' },
-  { re: /(seance de presence|ouvrir une seance|faire l.appel|appel des etudiants)/, answer: 'Enseignant : ouvrez UniPrésence → « Présences (séances) », créez une séance pour votre groupe, projetez le QR code qui se renouvelle, puis clôturez la séance et corrigez si besoin.', link: '/presence/enseignant' },
-  { re: /(publier un cours|deposer un cours|ajouter une ressource|nouveau cours)/, answer: 'Enseignant : dans UniLearn, « Nouveau cours » puis ajoutez des ressources (fichier ou lien) et des devoirs ; vous choisissez le groupe concerné et la date de publication.', link: '/learn' },
+  { re: /(perdu|trouve|objet)/, answer: 'Déclare un objet dans UniTrouve : « Déclarer » → type perdu/trouvé, photo, lieu et date. Les échanges passent par UniChat, sans exposer tes coordonnées.', link: '/trouve' },
+  { re: /(devoir|deposer|rendre)/, answer: 'Ouvre le devoir depuis UniLearn → « Mes devoirs », joins ton fichier puis valide le dépôt. Tu peux redéposer tant que le travail n’est pas corrigé.', link: '/learn/devoirs' },
+  { re: /(presence|qr)/, answer: 'Pendant la séance, ouvre UniPrésence → « Valider ma présence » et scanne le QR projeté par l’enseignant (ou saisis le code affiché).', link: '/presence' },
+  { re: /(carte etudiant|carte d'etudiant|uniid)/, answer: 'Ta carte numérique est dans UniID. Son QR code est renouvelé automatiquement et vérifiable par le personnel habilité.', link: '/carte-etudiant' },
+  { re: /(demande|attestation|releve|scolarite|ticket|support)/, answer: 'Crée une demande dans UniSupport : choisis le service, décris ton besoin, joins tes pièces. Tu reçois un numéro de suivi.', link: '/support' },
+  { re: /(groupe|projet|tache|kanban)/, answer: 'Dans UniGroup, crée un groupe, invite tes camarades puis organise tes tâches en Kanban, liste ou calendrier.', link: '/groupes' },
+  { re: /(message|ecrire|contacter|chat)/, answer: 'UniChat permet les conversations privées et de groupe. Cherche une personne avec « Nouvelle conversation ».', link: '/chat' },
+  { re: /(stage|bourse|opportunit)/, answer: 'UniOpportunités regroupe stages, bourses et concours validés par l’université. Active des alertes par type.', link: '/opportunites' },
+  { re: /(parametre|reglage|profil|\bsettings?\b|password|mot de passe|double authentification|mfa|notification|theme|mode sombre|mascotte|supprimer mon compte|mes donnees)/, answer: 'Tes paramètres sont dans « Profil » (menu de ton avatar, en haut à droite) : onglet Profil (photo, bio, mascotte Uni, export ou suppression de tes données), Sécurité (mot de passe, double authentification, sessions ouvertes) et Notifications (catégories, e-mail, notifications sur cet appareil). Le thème clair/sombre se change avec la lune en haut de l’écran.', link: '/profil' },
+  { re: /(seance de presence|ouvrir une seance|faire l.appel|appel des etudiants)/, answer: 'Enseignant : ouvre UniPrésence → « Présences (séances) », crée une séance pour ton groupe, projete le QR code qui se renouvelle, puis clôture la séance et corrige si besoin.', link: '/presence/enseignant' },
+  { re: /(publier un cours|deposer un cours|ajouter une ressource|nouveau cours)/, answer: 'Enseignant : dans UniLearn, « Nouveau cours » puis ajoute des ressources (fichier ou lien) et des devoirs ; tu choisis le groupe concerné et la date de publication.', link: '/learn' },
   { re: /(importer|import).*(emploi du temps|planning|csv)|(emploi du temps|planning).*(importer|csv)/, answer: 'Secrétariat de département : dans UniPlanning, « Importer (CSV) » vérifie le fichier ligne par ligne (conflits de salle, d’enseignant, de groupe) avant d’écrire quoi que ce soit.', link: '/planning' },
   { re: /(salle|batiment|amphi|carte du campus|ou se trouve)/, answer: 'La carte UniMap localise bâtiments, salles et services et calcule un itinéraire piéton.', link: '/carte' },
 ];
@@ -60,7 +60,7 @@ export function gather(user: AuthUser, question: string, intents: Intent[]) {
   const win = dayWindow(question);
   const student = !user.roles.includes('teacher');
   const needsGroup = (intents.includes('exams') || intents.includes('schedule') || intents.includes('assignments')) && student && user.group_id == null;
-  if (needsGroup) facts.push({ kind: 'Profil', title: 'Profil incomplet', detail: "votre compte n'est rattaché à aucun groupe de classe : votre emploi du temps, vos examens et vos devoirs ne peuvent pas être affichés. Demandez à la scolarité de compléter votre profil (filière, niveau, groupe).", link: '/profil', official: false });
+  if (needsGroup) facts.push({ kind: 'Profil', title: 'Profil incomplet', detail: "ton compte n'est rattaché à aucun groupe de classe : ton emploi du temps, tes examens et tes devoirs ne peuvent pas être affichés. Demande à la scolarité de compléter ton profil (filière, niveau, groupe).", link: '/profil', official: false });
   if (win && (intents.includes('exams') || intents.includes('schedule')) && can(user, 'planning.read') && !needsGroup) {
     const scopeSql = user.roles.includes('teacher') ? 't.teacher_id = ?' : 't.group_id = ?';
     const rows = all<any>(
@@ -69,7 +69,7 @@ export function gather(user: AuthUser, question: string, intents: Intent[]) {
       user.roles.includes('teacher') ? user.id : user.group_id ?? -1, win.from, win.to,
     );
     for (const e of rows) facts.push({ kind: e.kind === 'EXAMEN' ? 'Examen / évaluation' : 'Emploi du temps', title: `${e.kind} ${e.subject}`, detail: `${dt(e.starts_at)}, salle ${e.room}`, link: `/planning?date=${e.starts_at.slice(0, 10)}`, official: true });
-    if (!rows.length) facts.push({ kind: 'Emploi du temps', title: `Rien de prévu ${win.label}`, detail: "aucun cours, examen ni évaluation n'est enregistré dans votre emploi du temps pour ce jour (une interrogation orale ou surprise n'y figure pas forcément : vérifiez auprès de l'enseignant).", link: '/planning', official: true });
+    if (!rows.length) facts.push({ kind: 'Emploi du temps', title: `Rien de prévu ${win.label}`, detail: "aucun cours, examen ni évaluation n'est enregistré dans ton emploi du temps pour ce jour (une interrogation orale ou surprise n'y figure pas forcément : vérifie auprès de l'enseignant).", link: '/planning', official: true });
   }
   if (intents.includes('exams') && !win && can(user, 'planning.read')) {
     const scopeSql = user.roles.includes('teacher') ? 't.teacher_id = ?' : 't.group_id = ?';
@@ -125,10 +125,10 @@ export function fallbackAnswer(g: ReturnType<typeof gather>) {
     for (const f of g.facts) lines.push(`• ${f.kind} — ${f.title} : ${f.detail}`);
   }
   if (g.hits.length) {
-    lines.push(g.facts.length ? 'Ressources liées :' : 'Résultats trouvés dans les modules auxquels vous avez accès :');
+    lines.push(g.facts.length ? 'Ressources liées :' : 'Résultats trouvés dans les modules auxquels tu as accès :');
     for (const h of g.hits) lines.push(`• ${h.title}${h.meta ? ` (${h.meta})` : ''}`);
   }
-  if (!lines.length) lines.push("Je n'ai trouvé aucune information correspondante dans les données auxquelles vous avez accès. Je préfère ne rien supposer : reformulez avec le nom d'une matière, d'un document ou d'un service, ou contactez le service concerné via UniSupport.");
+  if (!lines.length) lines.push("Je n'ai trouvé aucune information correspondante dans les données auxquelles tu as accès. Je préfère ne rien supposer : reformule avec le nom d'une matière, d'un document ou d'un service, ou contacte le service concerné via UniSupport.");
   return lines.join('\n');
 }
 

@@ -64,9 +64,9 @@ test('message vocal : enregistrer, envoyer, écouter, puis y répondre en le gli
   await expect(page.locator('.msg.swipe-ready')).toHaveCount(1);
   await page.mouse.up();
   await expect(page.locator('.chat-replying')).toContainText('🎤 Message vocal');
-  await expect(page.getByRole('textbox', { name: 'Votre message' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Ton message' })).toBeFocused();
 
-  await page.getByRole('textbox', { name: 'Votre message' }).fill('Écoute mon vocal 😉');
+  await page.getByRole('textbox', { name: 'Ton message' }).fill('Écoute mon vocal 😉');
   await page.keyboard.press('Enter');
   const sent = page.locator('.msg.mine', { hasText: 'Écoute mon vocal' });
   await expect(sent.locator('.bubble-quote')).toContainText('🎤 Message vocal');

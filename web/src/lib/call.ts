@@ -63,7 +63,7 @@ function cleanup(reason = '') {
 
 function errorText(e: any) {
   const n = e?.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Autorisez le micro (et la caméra pour la vidéo) dans votre navigateur, puis réessayez.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Autorise le micro (et la caméra pour la vidéo) dans ton navigateur, puis réessaie.';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Aucun micro ou aucune caméra détecté sur cet appareil.';
   if (n === 'NotReadableError') return 'Le micro ou la caméra est utilisé par une autre application.';
   return e?.message || 'Impossible de démarrer l’appel.';
@@ -140,9 +140,9 @@ wire();
 
 export async function startCall(conversationId: number, peerName: string, video: boolean) {
   if (state.phase !== 'idle') return;
-  if (!callsSupported()) { set({ error: 'Votre navigateur ne permet pas les appels (ou la page n’est pas en HTTPS).' }); return; }
+  if (!callsSupported()) { set({ error: 'Ton navigateur ne permet pas les appels (ou la page n’est pas en HTTPS).' }); return; }
   const sock = getSocket();
-  if (!sock?.connected) { set({ error: 'Connexion temps réel indisponible : réessayez dans un instant.' }); return; }
+  if (!sock?.connected) { set({ error: 'Connexion temps réel indisponible : réessaie dans un instant.' }); return; }
   set({ ...IDLE, phase: 'calling', conversationId, peerName, video, error: '' });
   try {
     const local = await media(video);

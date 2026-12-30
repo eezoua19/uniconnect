@@ -193,7 +193,7 @@ export function CallLayer() {
         <button className="call-btn" onClick={() => stepImage(1)} disabled={c.shareIndex === c.shareCount - 1} aria-label="Page suivante"><I.next size={20} /></button>
       </>}
       {c.phase === 'active' && (c.sharing || (!c.minimized && shareSupported())) && <button className={`call-btn ${c.sharing ? 'is-on' : ''}`} onClick={c.sharing ? stopShare : startShare} aria-pressed={c.sharing} aria-label={!c.sharing ? 'Partager mon écran' : c.shareKind === 'image' ? 'Arrêter la présentation' : 'Arrêter le partage d’écran'}>{c.sharing && c.shareKind === 'image' ? <I.picture size={20} /> : <I.screen size={20} />}</button>}
-      {c.phase === 'active' && !c.sharing && !c.minimized && canShow && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présentez un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>}
+      {c.phase === 'active' && !c.sharing && !c.minimized && canShow && <button className="call-btn" onClick={() => pick.current?.click()} title="Un téléphone ou une tablette ne peut pas partager tout l’écran : présente un PDF, une capture ou une photo" aria-label="Présenter un document ou une image"><I.picture size={20} /></button>}
       {(showRemoteVideo || c.minimized) && <button className="call-btn" onClick={rotateView} aria-label={showRemoteVideo ? 'Pivoter l’image reçue d’un quart de tour' : 'Pivoter la fenêtre d’appel'}><I.rotate size={20} /></button>}
       {c.remoteSharing && !c.minimized && <button className={`call-btn ${zoom.zoom > 1 ? 'is-on' : ''}`} onClick={zoom.cycle} aria-label={`Agrandir les détails (zoom actuel × ${zoom.zoom.toFixed(1).replace('.', ',')})`}><I.zoomIn size={20} /></button>}
       {showRemoteVideo && !c.minimized && document.fullscreenEnabled && <button className={`call-btn ${screen.full ? 'is-on' : ''}`} onClick={screen.toggle} aria-pressed={screen.full} aria-label={screen.full ? 'Quitter le plein écran' : 'Plein écran'}><I.fullscreen size={20} /></button>}
@@ -237,12 +237,12 @@ export function CallLayer() {
           )}
           <div className="call-status" role="status" aria-live="polite">
             {c.phase === 'calling' ? 'Appel en cours…' : c.phase === 'connecting' ? 'Connexion…' : clock}
-            {c.sharing && <span className="call-sharing"> · {c.shareKind === 'image' ? `Vous présentez${c.shareCount > 1 ? ` (page ${c.shareIndex + 1} sur ${c.shareCount})` : ''}` : 'Vous partagez votre écran'}</span>}
+            {c.sharing && <span className="call-sharing"> · {c.shareKind === 'image' ? `Tu présentes${c.shareCount > 1 ? ` (page ${c.shareIndex + 1} sur ${c.shareCount})` : ''}` : 'Tu partages ton écran'}</span>}
             {c.remoteSharing && <span className="call-sharing"> · {c.peerName} {c.remoteShareKind === 'image' ? 'présente un document' : 'partage son écran'}</span>}
             {c.error && <span className="call-error"> · {c.error}</span>}
           </div>
-          {c.video && c.local && !c.minimized && !c.sharing && <Stream stream={c.local} muted className={`call-self ${c.camOff ? 'is-off' : ''} ${c.facing === 'environment' ? 'is-back' : ''}`} label="Votre caméra" />}
-          {c.sharing && c.shareKind === 'image' && !c.minimized && <LaserPad stream={c.shared} aspect={slideAspect()} onPoint={slideLaser} label="Ce que vous présentez : touchez pour montrer un point aux autres" />}
+          {c.video && c.local && !c.minimized && !c.sharing && <Stream stream={c.local} muted className={`call-self ${c.camOff ? 'is-off' : ''} ${c.facing === 'environment' ? 'is-back' : ''}`} label="Ta caméra" />}
+          {c.sharing && c.shareKind === 'image' && !c.minimized && <LaserPad stream={c.shared} aspect={slideAspect()} onPoint={slideLaser} label="Ce que tu présentes : touche pour montrer un point aux autres" />}
           <input ref={pick} type="file" accept="image/*,application/pdf,.pdf" multiple hidden aria-hidden="true" tabIndex={-1} data-testid="call-images"
             onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void startImageShare(f); }} />
           {controls}

@@ -26,12 +26,12 @@ const lastCode = (email: string, subjectLike: string) => {
 test.describe.serial('Inscription avec confirmation par code e-mail (parcours réel)', () => {
   test('l’inscription crée un compte en attente et annonce l’envoi d’un message', async ({ page }) => {
     await fillRegistration(page, EMAIL, 'E2E10001');
-    await expect(page.getByRole('heading', { name: 'Confirmez votre adresse e-mail' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Confirme ton adresse e-mail' })).toBeVisible();
     await expect(page.getByLabel('Adresse e-mail')).toHaveValue(EMAIL);          // l'adresse saisie est reprise
     await expect(page.getByLabel('Code à 6 chiffres')).toBeVisible();
     await expect(page.getByRole('button', { name: /Renvoyer le code \(\d+ s\)/ })).toBeDisabled();   // un envoi par minute
     expect(db("SELECT status FROM users WHERE email = ?", EMAIL)[0].status).toBe('pending');
-    expect(lastCode(EMAIL, 'Votre code de confirmation%')).toMatch(/^\d{6}$/);
+    expect(lastCode(EMAIL, 'Ton code de confirmation%')).toMatch(/^\d{6}$/);
   });
 
   test('tant que l’adresse n’est pas confirmée, la connexion est refusée avec un message clair et un renvoi possible', async ({ page }) => {
@@ -47,13 +47,13 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r�
 
   test('s’inscrire à nouveau avec la même adresse donne la même réponse et ne crée aucun doublon (anti-énumération)', async ({ page }) => {
     await fillRegistration(page, 'etudiant1@demo.uniconnect.ci', 'E2E10002'); // adresse d'un compte actif existant
-    await expect(page.getByRole('heading', { name: 'Confirmez votre adresse e-mail' })).toBeVisible();   // même écran qu'une vraie inscription
+    await expect(page.getByRole('heading', { name: 'Confirme ton adresse e-mail' })).toBeVisible();   // même écran qu'une vraie inscription
     expect(db("SELECT COUNT(*) AS n FROM users WHERE matricule = 'E2E10002'")[0].n).toBe(0);
     expect(db("SELECT COUNT(*) AS n FROM mail_outbox WHERE to_email = 'etudiant1@demo.uniconnect.ci' AND subject LIKE 'Tentative%'")[0].n).toBe(1);
   });
 
   test('le code reçu active le compte (un mauvais code est refusé, le bon ne sert qu’une fois), puis la connexion fonctionne', async ({ page }) => {
-    const code = lastCode(EMAIL, 'Votre code de confirmation%');
+    const code = lastCode(EMAIL, 'Ton code de confirmation%');
     const bad = code === '000000' ? '111111' : '000000';
     await page.goto(`/confirmer-email?email=${encodeURIComponent(EMAIL)}`);
     await page.getByLabel('Code à 6 chiffres').fill(bad);
@@ -113,8 +113,8 @@ test.describe.serial('Inscription avec confirmation par code e-mail (parcours r�
   test('sans matricule, le compte est créé ; l’étudiant l’ajoute ensuite dans Profil, une seule fois', async ({ page }) => {
     const mail = 'e2e.sansmatricule@demo.uniconnect.ci';
     await fillRegistration(page, mail, null);
-    await expect(page.getByRole('heading', { name: 'Confirmez votre adresse e-mail' })).toBeVisible();
-    await page.getByLabel('Code à 6 chiffres').fill(lastCode(mail, 'Votre code de confirmation%'));
+    await expect(page.getByRole('heading', { name: 'Confirme ton adresse e-mail' })).toBeVisible();
+    await page.getByLabel('Code à 6 chiffres').fill(lastCode(mail, 'Ton code de confirmation%'));
     await page.getByRole('button', { name: 'Confirmer' }).click();
     await expect(page.getByRole('heading', { name: 'Adresse confirmée' })).toBeVisible();
     await page.goto('/connexion');

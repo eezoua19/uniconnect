@@ -106,7 +106,7 @@ function Gallows({ wrong }: { wrong: number }) {
 }
 function Hangman({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
   const words = useMemo(() => items.map((it) => ({ it, word: gridWord(it.payload.term, 3, 16) })).filter((w): w is { it: Item; word: string } => !!w.word), [items]);
-  if (!words.length) return <Empty title="Pas de mot jouable">Les termes de cette matière sont trop longs ou trop courts pour le pendu. Choisissez une autre matière.</Empty>;
+  if (!words.length) return <Empty title="Pas de mot jouable">Les termes de cette matière sont trop longs ou trop courts pour le pendu. Choisis une autre matière.</Empty>;
   return <HangmanRound words={words} onFinish={onFinish} />;
 }
 function HangmanRound({ words, onFinish }: { words: { it: Item; word: string }[]; onFinish: Finish }) {
@@ -155,7 +155,7 @@ function OrderGame({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
     <section className="card game-card" aria-label="Remettre dans l’ordre">
       <div className="row spread small"><span>Série {i + 1} sur {items.length}</span><span className="badge accent">{score} pts</span></div>
       <h2 className="game-q">{items[i].payload.title}</h2>
-      <p className="small muted">Utilisez les flèches pour placer les étapes dans le bon ordre.</p>
+      <p className="small muted">Utilise les flèches pour placer les étapes dans le bon ordre.</p>
       <ol className="order-list">
         {list.map((s, k) => (
           <li key={s} className={checked ? (s === truth[k] ? 'is-right' : 'is-wrong') : ''}>
@@ -176,7 +176,7 @@ function OrderGame({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
 // ───────────────────────── Mots mêlés ─────────────────────────
 function WordSearch({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
   const entries = useMemo(() => items.map((it) => ({ word: gridWord(it.payload.term, 4, 12), display: it.payload.term as string })).filter((e): e is { word: string; display: string } => !!e.word).slice(0, 8), [items]);
-  if (entries.length < 3) return <Empty title="Pas assez de mots">Cette matière n’a pas assez de termes pour une grille. Choisissez-en une autre.</Empty>;
+  if (entries.length < 3) return <Empty title="Pas assez de mots">Cette matière n’a pas assez de termes pour une grille. Choisis-en une autre.</Empty>;
   return <WordSearchGrid entries={entries} onFinish={onFinish} />;
 }
 function WordSearchGrid({ entries, onFinish }: { entries: { word: string; display: string }[]; onFinish: Finish }) {
@@ -197,7 +197,7 @@ function WordSearchGrid({ entries, onFinish }: { entries: { word: string; displa
   return (
     <section className="card game-card" aria-label="Mots mêlés">
       <div className="row spread small"><span>{found.length} mot{found.length > 1 ? 's' : ''} sur {ws.words.length}</span><Button size="sm" variant="ghost" onClick={() => onFinish(found.length * 100, ws.words.length * 100)}>Abandonner</Button></div>
-      <p className="small muted">Touchez la première lettre d’un mot, puis sa dernière lettre.</p>
+      <p className="small muted">Touche la première lettre d’un mot, puis sa dernière lettre.</p>
       <div className="ws-grid" style={{ gridTemplateColumns: `repeat(${ws.size}, 1fr)` }} role="group" aria-label="Grille de lettres">
         {ws.grid.map((row, r) => row.map((ch, c) => {
           const k = `${r},${c}`, isStart = start?.[0] === r && start?.[1] === c;
@@ -213,7 +213,7 @@ function WordSearchGrid({ entries, onFinish }: { entries: { word: string; displa
 // ───────────────────────── Mots croisés ─────────────────────────
 function Crossword({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
   const entries = useMemo(() => items.map((it) => ({ word: gridWord(it.payload.term, 3, 12) ?? '', clue: it.payload.clue as string })).filter((e) => e.word).slice(0, 10), [items]);
-  if (entries.length < 3) return <Empty title="Pas assez de mots">Cette matière n’a pas assez de termes pour une grille. Choisissez-en une autre.</Empty>;
+  if (entries.length < 3) return <Empty title="Pas assez de mots">Cette matière n’a pas assez de termes pour une grille. Choisis-en une autre.</Empty>;
   return <CrosswordGrid entries={entries} onFinish={onFinish} />;
 }
 function CrosswordGrid({ entries, onFinish }: { entries: { word: string; clue: string }[]; onFinish: Finish }) {
@@ -274,11 +274,11 @@ function CodeGame({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
       <div className="row spread small"><span>Défi {i + 1} sur {items.length}</span><span className="badge accent">{score} pts</span></div>
       <h2 className="game-q">{p.prompt}</h2>
       <form className="row wrap" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <input className="input grow" aria-label="Votre réponse" value={val} disabled={state !== 'open'} onChange={(e) => setVal(e.target.value)} autoComplete="off" />
+        <input className="input grow" aria-label="Ta réponse" value={val} disabled={state !== 'open'} onChange={(e) => setVal(e.target.value)} autoComplete="off" />
         <Button type="submit" variant="primary" disabled={state !== 'open' || !val.trim()}>Valider</Button>
       </form>
       <div role="status" aria-live="polite" className="game-feedback">
-        {state === 'open' && wrong > 0 && <strong>Pas tout à fait. Réessayez{wrong >= 2 && !hint && p.hint ? ' ou demandez un indice.' : '.'}</strong>}
+        {state === 'open' && wrong > 0 && <strong>Pas tout à fait. Réessaie{wrong >= 2 && !hint && p.hint ? ' ou demande un indice.' : '.'}</strong>}
         {state === 'open' && hint && p.hint && <div>Indice : {p.hint}</div>}
         {state === 'solved' && <><strong>Exact !</strong> +{pts} points. {items[i].explanation}</>}
         {state === 'skipped' && <>La réponse était <strong>{p.answers[0]}</strong>. {items[i].explanation}</>}
@@ -318,7 +318,7 @@ function Escape({ items, onFinish }: { items: Item[]; onFinish: Finish }) {
       <div className="row spread"><span className="badge accent">Cadenas {Math.min(step + 1, items.length)} sur {items.length}</span><span className={`badge ${left <= 60 ? 'danger' : ''}`} role="timer" aria-label={`Temps restant ${mmss(left)}`}>{mmss(left)}</span></div>
       <ul className="locks" aria-label="Cadenas">{items.map((_, k) => <li key={k} className={k < step ? 'is-open' : k === step ? 'is-current' : ''}><I.lock size={18} /><span className="sr-only">{k < step ? 'ouvert' : 'fermé'}</span></li>)}</ul>
       {it && <>
-        <p className="muted small">Vous êtes enfermé dans la salle de révision. Chaque mauvaise réponse vous coûte {PENALTY} secondes.</p>
+        <p className="muted small">Tu es enfermé dans la salle de révision. Chaque mauvaise réponse te coûte {PENALTY} secondes.</p>
         <h2 className="game-q">{it.kind === 'qcm' ? it.payload.q : it.payload.prompt}</h2>
         {it.kind === 'qcm'
           ? <div className="game-choices" role="group" aria-label="Réponses">{it.payload.choices.map((c: string, k: number) => <button key={k} type="button" className={`game-choice ${pickedWrong.includes(k) ? 'is-wrong' : ''}`} disabled={pickedWrong.includes(k)}
@@ -355,7 +355,7 @@ export function SoloPage() {
       else list = await get(info!.kinds.join(','), ({ quiz: 10, vf: 10, pendu: 5, ordre: 3, 'mots-meles': 8, 'mots-croises': 10, code: 5 } as Record<string, number>)[g] ?? 5);
       const min = g === 'escape' ? 5 : g === 'mots-meles' || g === 'mots-croises' ? 4 : g === 'cartes' ? 1 : 3;
       if (list.length < min) {
-        toast(g === 'cartes' ? 'Aucune carte à revoir pour le moment : revenez plus tard !' : 'Pas assez de contenu pour ce jeu dans cette matière. Choisissez-en une autre.', 'info');
+        toast(g === 'cartes' ? 'Aucune carte à revoir pour le moment : reviens plus tard !' : 'Pas assez de contenu pour ce jeu dans cette matière. Choisis-en une autre.', 'info');
         return setPhase('setup');
       }
       setItems(list); started.current = Date.now(); setRound((r) => r + 1); setPhase('play');
@@ -402,7 +402,7 @@ export function SoloPage() {
           <div className="eyebrow">Résultat</div>
           <div className="stat">{result!.score}<small> / {result!.max} points</small></div>
           <Progress value={(result!.score / result!.max) * 100} kind="success" label="Score" />
-          <p className="muted">{result!.score / result!.max >= 0.8 ? 'Excellent !' : result!.score / result!.max >= 0.5 ? 'Bien joué, encore un effort.' : 'Ça viendra : rejouez pour progresser.'}</p>
+          <p className="muted">{result!.score / result!.max >= 0.8 ? 'Excellent !' : result!.score / result!.max >= 0.5 ? 'Bien joué, encore un effort.' : 'Ça viendra : rejoue pour progresser.'}</p>
           <div className="row wrap"><Button variant="primary" onClick={() => setPhase('setup')}>Rejouer</Button><Link className="btn btn-secondary" to="/jeux">Tous les jeux</Link></div>
         </section>
       )}

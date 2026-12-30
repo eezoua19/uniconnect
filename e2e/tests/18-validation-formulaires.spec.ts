@@ -11,7 +11,7 @@ test.describe('Côté navigateur', () => {
     const sent = calls(page, '/api/auth/register');
     await page.goto('/inscription');
     await page.getByRole('button', { name: 'Créer mon compte' }).click();
-    for (const msg of ['Saisissez votre prénom', 'Saisissez votre nom', 'Saisissez votre adresse e-mail', 'Choisissez votre filière', 'Choisissez votre niveau', 'au moins 10 caractères']) {
+    for (const msg of ['Saisis ton prénom', 'Saisis ton nom', 'Saisis ton adresse e-mail', 'Choisis ta filière', 'Choisis ton niveau', 'au moins 10 caractères']) {
       await expect(page.getByText(new RegExp(msg)).first()).toBeVisible();
     }
     await expect(page.getByText(/Matricule invalide/)).toHaveCount(0);   // le matricule est facultatif : vide, il n'est pas signalé
@@ -38,8 +38,8 @@ test.describe('Côté navigateur', () => {
     const sent = calls(page, '/api/auth/login');
     await page.goto('/connexion');
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-    await expect(page.getByText('Saisissez votre adresse e-mail')).toBeVisible();
-    await expect(page.getByText('Saisissez votre mot de passe')).toBeVisible();
+    await expect(page.getByText('Saisis ton adresse e-mail')).toBeVisible();
+    await expect(page.getByText('Saisis ton mot de passe')).toBeVisible();
     await page.getByLabel('Adresse e-mail').fill('abc'); await page.getByLabel('Mot de passe').fill('x');
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
     await expect(page.getByText('Adresse e-mail invalide')).toBeVisible();
@@ -50,7 +50,7 @@ test.describe('Côté navigateur', () => {
     const sent = calls(page, '/api/auth/forgot');
     await page.goto('/mot-de-passe-oublie');
     await page.getByRole('button', { name: 'Recevoir un code' }).click();
-    await expect(page.getByText('Saisissez votre adresse e-mail')).toBeVisible();
+    await expect(page.getByText('Saisis ton adresse e-mail')).toBeVisible();
     await page.getByLabel('Adresse e-mail').fill('x@y');
     await page.getByRole('button', { name: 'Recevoir un code' }).click();
     await expect(page.getByText('Adresse e-mail invalide')).toBeVisible();

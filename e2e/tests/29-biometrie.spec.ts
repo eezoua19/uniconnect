@@ -21,7 +21,7 @@ test('étudiant : activer Face ID / empreinte, puis se connecter sans mot de pas
   await expect(card.getByRole('radio', { name: /Mon visage/ })).toHaveAttribute('aria-checked', 'true');
   await card.getByRole('button', { name: /Activer sur cet appareil/ }).click();
   // connecté par mot de passe à l'instant : aucune nouvelle saisie du mot de passe n'est demandée
-  await expect(page.getByRole('dialog', { name: 'Confirmer votre identité' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Confirmer ton identité' })).toHaveCount(0);
   await expect(page.getByText('Face ID / empreinte activé sur cet appareil')).toBeVisible();
   await expect(card.locator('.list-row')).toHaveCount(1);
   const keys = db('SELECT p.id, length(p.public_key) AS n FROM passkeys p JOIN users u ON u.id = p.user_id WHERE u.email = ?', STUDENT);
@@ -50,7 +50,7 @@ test('étudiant : activer Face ID / empreinte, puis se connecter sans mot de pas
   page.once('dialog', (d) => d.accept());
   await page.locator('#biometrie').getByRole('button', { name: /^Retirer/ }).click();
   // une connexion par l'appareil ne vaut pas confirmation du mot de passe : l'opération sensible le redemande
-  const again = page.getByRole('dialog', { name: 'Confirmer votre identité' });
+  const again = page.getByRole('dialog', { name: 'Confirmer ton identité' });
   await again.getByLabel('Mot de passe').fill(PASSWORD);
   await again.getByRole('button', { name: 'Confirmer' }).click();
   await expect(page.getByText('Appareil retiré')).toBeVisible();
@@ -83,7 +83,7 @@ test('juste après la connexion d’un étudiant, l’appareil propose d’activ
   const offer = page.getByRole('dialog', { name: 'Se reconnecter plus facilement ?' });
   await expect(offer).toBeVisible({ timeout: 15_000 });
   await offer.getByRole('button', { name: /Activer Face ID/ }).click();
-  await expect(page.getByText('reconnectez-vous d’un geste')).toBeVisible();
+  await expect(page.getByText('reconnecte-toi d’un geste')).toBeVisible();
   expect(db('SELECT p.id FROM passkeys p JOIN users u ON u.id = p.user_id WHERE u.email = ?', email)).toHaveLength(1);
   // « Plus tard » ne le redemande pas : après déconnexion et reconnexion biométrique, aucune proposition
   await context.clearCookies();
@@ -103,7 +103,7 @@ test('reconnexion automatique par Face ID / empreinte, et repli sur e-mail + mot
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   const offer = page.getByRole('dialog', { name: 'Se reconnecter plus facilement ?' });
   await offer.getByRole('button', { name: /Activer Face ID/ }).click();
-  await expect(page.getByText('reconnectez-vous d’un geste')).toBeVisible();
+  await expect(page.getByText('reconnecte-toi d’un geste')).toBeVisible();
 
   // déconnexion : la page de connexion lance Face ID toute seule
   await context.clearCookies();

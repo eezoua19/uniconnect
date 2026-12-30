@@ -24,7 +24,7 @@ test('une publication à confirmer : le mur la montre, l’étudiant confirme, l
   await staff.page.getByRole('button', { name: 'Publier', exact: true }).click();
   const dlg = staff.page.getByRole('dialog', { name: /Nouvelle publication/ });
   await dlg.getByLabel('Titre').fill(title);
-  await dlg.getByLabel('Contenu').fill('Bienvenue à toutes et à tous pour cette nouvelle année. Merci de confirmer votre lecture.');
+  await dlg.getByLabel('Contenu').fill('Bienvenue à toutes et à tous pour cette nouvelle année. Merci de confirmer ta lecture.');
   await dlg.getByLabel('Demander une confirmation de lecture').check();
   await dlg.getByLabel('Communication officielle').check();
   await dlg.getByLabel('Épingler').check();
@@ -43,7 +43,7 @@ test('une publication à confirmer : le mur la montre, l’étudiant confirme, l
   await expect(stu.page.getByRole('heading', { name: title })).toBeVisible();
   await expect(stu.page.getByText(/demande une confirmation de lecture/)).toBeVisible();
   await stu.page.getByRole('button', { name: 'J’ai lu' }).click();
-  await expect(stu.page.getByText(/Vous avez confirmé votre lecture/)).toBeVisible();
+  await expect(stu.page.getByText(/Tu as confirmé ta lecture/)).toBeVisible();
   await stu.page.goto('/');
   await expect(wall.locator('.wall-item.is-featured')).not.toContainText('À confirmer');
 

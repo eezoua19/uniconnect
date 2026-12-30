@@ -34,7 +34,7 @@ if (config.ai.provider !== 'gemini') {
   console.error('❌ AI_PROVIDER doit valoir « gemini » dans server/.env pour ce contrôle.');
   process.exit(1);
 }
-if (!aiEnabled()) { console.error('❌ AI_API_KEY est vide : créez une clé sur Google AI Studio et placez-la dans server/.env (jamais ailleurs).'); process.exit(1); }
+if (!aiEnabled()) { console.error('❌ AI_API_KEY est vide : crée une clé sur Google AI Studio et place-la dans server/.env (jamais ailleurs).'); process.exit(1); }
 console.log(`Modèle : ${config.ai.model || GEMINI_DEFAULT_MODEL} (la clé n'est jamais affichée)`);
 
 try {
@@ -43,7 +43,7 @@ try {
   if (/ok/i.test(r.text)) ok(`réponse texte en ${Date.now() - t0} ms (jetons : ${r.tin ?? '?'} entrée / ${r.tout ?? '?'} sortie)`);
   else ko(`réponse inattendue ou vide (finishReason : ${r.finishReason ?? '?'}, blocage : ${r.blocked ?? 'non'})`);
 } catch (e: any) {
-  ko(`appel texte impossible : ${e?.message} — vérifiez la clé, le nom du modèle (AI_MODEL) et le quota`);
+  ko(`appel texte impossible : ${e?.message} — vérifie la clé, le nom du modèle (AI_MODEL) et le quota`);
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uc-ai-'));

@@ -55,16 +55,16 @@ const loadCustom = () => idbOp<Blob | undefined>('readonly', (s) => s.get('custo
 const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|webm|weba|amr|3gp|mp4)$/i;
 /** Vérifie que le navigateur sait lire ce fichier avant de l'adopter ; refuse ce qui n'est pas un son. */
 export async function adoptCustomFile(file: File): Promise<void> {
-  if (!(file.type.startsWith('audio/') || file.type.startsWith('video/') || AUDIO_EXT.test(file.name))) throw new Error('Choisissez un fichier audio (MP3, M4A, OGG, WAV…).');
+  if (!(file.type.startsWith('audio/') || file.type.startsWith('video/') || AUDIO_EXT.test(file.name))) throw new Error('Choisis un fichier audio (MP3, M4A, OGG, WAV…).');
   if (file.size > MAX_CUSTOM_MB * 1024 * 1024) throw new Error(`Fichier trop lourd (${MAX_CUSTOM_MB} Mo au maximum).`);
   const url = URL.createObjectURL(file);
   try {
     await new Promise<void>((resolve, reject) => {
       const a = new Audio();
-      const t = window.setTimeout(() => reject(new Error('Ce fichier ne se charge pas : essayez un autre format.')), 6000);
+      const t = window.setTimeout(() => reject(new Error('Ce fichier ne se charge pas : essaie un autre format.')), 6000);
       a.preload = 'metadata';
       a.onloadedmetadata = () => { window.clearTimeout(t); resolve(); };
-      a.onerror = () => { window.clearTimeout(t); reject(new Error('Ce fichier n’est pas un son que votre appareil sait lire.')); };
+      a.onerror = () => { window.clearTimeout(t); reject(new Error('Ce fichier n’est pas un son que ton appareil sait lire.')); };
       a.src = url;
     });
   } finally { URL.revokeObjectURL(url); }

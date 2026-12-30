@@ -13,7 +13,7 @@ export function NotFoundPage() {
         <div>
           <div className="nf-code">Erreur 404</div>
           <h1>Page introuvable</h1>
-          <p>L’adresse <code>{pathname.length > 60 ? pathname.slice(0, 60) + '…' : pathname}</code> n’existe pas ou a été déplacée. Vérifiez l’adresse, ou repartez de l’accueil.</p>
+          <p>L’adresse <code>{pathname.length > 60 ? pathname.slice(0, 60) + '…' : pathname}</code> n’existe pas ou a été déplacée. Vérifie l’adresse, ou repars de l’accueil.</p>
           <div className="row wrap">
             <Link className="btn btn-primary btn-lg" to="/">{me ? 'Retour au tableau de bord' : 'Aller à la connexion'}</Link>
             {me && <Link className="btn btn-secondary btn-lg" to="/support/nouveau">Signaler un problème</Link>}

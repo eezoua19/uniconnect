@@ -120,11 +120,11 @@ export function ImportFile({ onClose }: { onClose: () => void }) {
         {rows.length > 0 && <><Button loading={check.isPending} disabled={!ready} onClick={() => check.mutate()}>Vérifier</Button>
           <Button variant="primary" loading={publish.isPending} disabled={!ok} onClick={() => publish.mutate()}>Publier pour les étudiants</Button></>}</>}>
       <div className="stack">
-        <p className="small muted">Déposez l’emploi du temps tel que vous l’avez (modèle de l’université : jours en colonnes, heures en lignes). Le fichier est <strong>lu dans votre navigateur</strong>, il n’est envoyé à aucun service extérieur. Vous relisez et corrigez le brouillon, puis <strong>rien n’est publié</strong> avant votre confirmation : les conflits de salle, d’enseignant et de groupe sont vérifiés d’abord.</p>
+        <p className="small muted">Dépose l’emploi du temps tel que tu l’as (modèle de l’université : jours en colonnes, heures en lignes). Le fichier est <strong>lu dans ton navigateur</strong>, il n’est envoyé à aucun service extérieur. Tu relis et corrige le brouillon, puis <strong>rien n’est publié</strong> avant ton confirmation : les conflits de salle, d’enseignant et de groupe sont vérifiés d’abord.</p>
         <div className="row wrap"><FilePicker onPick={(f) => void pick(f)} accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,application/pdf,image/*" label="Choisir un fichier" />{fileName && <span className="small muted">{fileName}</span>}</div>
         {busy && <div className="alert info" role="status"><I.clock size={16} /> {busy}{pct !== undefined && ` ${Math.round(pct * 100)} %`}</div>}
         {err && <div className="alert error" role="alert">{err}</div>}
-        {method && method !== 'excel' && method !== 'pdf' && !busy && rows.length > 0 && <div className="alert warning">Le texte a été lu à partir d’une image : la reconnaissance peut se tromper de lettre ou de ligne. Relisez chaque créneau avant de publier.</div>}
+        {method && method !== 'excel' && method !== 'pdf' && !busy && rows.length > 0 && <div className="alert warning">Le texte a été lu à partir d’une image : la reconnaissance peut se tromper de lettre ou de ligne. Relis chaque créneau avant de publier.</div>}
         {pages.flatMap((p) => p.parsed.warnings).filter((x) => !/dates de la semaine/.test(x)).slice(0, 3).map((x) => <div key={x} className="alert warning small">{x}</div>)}
 
         {rows.length > 0 && (
@@ -142,7 +142,7 @@ export function ImportFile({ onClose }: { onClose: () => void }) {
             </div>
             <label className="row" style={{ ['--gap' as any]: '8px' }}><input type="checkbox" checked={replace} onChange={(e) => { setReplace(e.target.checked); setRes(null); }} /> <span className="small">Remplacer les créneaux déjà publiés de ce groupe pour cette période (les anciens sont annulés, un créneau identique est conservé)</span></label>
             {missing.length > 0 && group && <div className="alert warning"><div className="grow"><strong>{missing.length} matière{missing.length > 1 ? 's' : ''} absente{missing.length > 1 ? 's' : ''} du groupe :</strong> {missing.join(' · ')}</div><Button size="sm" loading={create.isPending} onClick={() => create.mutate()}>Créer les matières manquantes</Button></div>}
-            {!group && <div className="alert info small">Choisissez le groupe pour rapprocher les matières et les enseignants.</div>}
+            {!group && <div className="alert info small">Choisis le groupe pour rapprocher les matières et les enseignants.</div>}
 
             <div className="table-wrap"><table className="table" aria-label="Créneaux lus dans le fichier">
               <thead><tr><th><span className="sr-only">Publier</span></th><th>Jour</th><th>De</th><th>À</th><th>Matière</th><th>Enseignant</th><th>Type</th></tr></thead>

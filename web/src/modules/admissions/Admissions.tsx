@@ -24,13 +24,13 @@ export function PreRegisterPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const local: Record<string, string> = {};
-    if (!f.first_name.trim()) local.first_name = 'Saisissez votre prénom';
-    if (!f.last_name.trim()) local.last_name = 'Saisissez votre nom';
+    if (!f.first_name.trim()) local.first_name = 'Saisis ton prénom';
+    if (!f.last_name.trim()) local.last_name = 'Saisis ton nom';
     const em = validateEmail(f.email); if (em) local.email = em;
-    if (!f.program_id) local.program_id = 'Choisissez une filière';
-    if (!f.level_id) local.level_id = 'Choisissez un niveau';
-    if (!f.consent) local.consent = 'Cochez la case pour envoyer votre demande';
-    if (Object.keys(local).length) { setErrors(local); setError('Corrigez les champs signalés.'); focusFirstError(); return; }
+    if (!f.program_id) local.program_id = 'Choisis une filière';
+    if (!f.level_id) local.level_id = 'Choisis un niveau';
+    if (!f.consent) local.consent = 'Coche la case pour envoyer ta demande';
+    if (Object.keys(local).length) { setErrors(local); setError('Corrige les champs signalés.'); focusFirstError(); return; }
     setBusy(true); setError(''); setErrors({});
     try {
       const r = await api.post('/admissions/apply', { ...f, program_id: Number(f.program_id), level_id: Number(f.level_id), hp_check: hp, _ts: shownAt.current });
@@ -45,9 +45,9 @@ export function PreRegisterPage() {
     return (
       <AuthShell>
         <h2>Demande envoyée</h2>
-        <p className="muted">Gardez bien votre code de dossier : avec votre adresse e-mail, il permet de suivre l’état de votre demande.</p>
+        <p className="muted">Garde bien ton code de dossier : avec ton adresse e-mail, il permet de suivre l’état de ta demande.</p>
         <p style={{ margin: '16px 0' }}><strong data-testid="prereg-code" style={{ fontSize: 28, letterSpacing: 2 }}>{code}</strong></p>
-        <p className="small muted">Une confirmation est aussi envoyée à votre adresse e-mail, si l’envoi des e-mails est actif.</p>
+        <p className="small muted">Une confirmation est aussi envoyée à ton adresse e-mail, si l’envoi des e-mails est actif.</p>
         <Link className="btn btn-primary" to="/pre-inscription/suivi">Suivre ma demande</Link>
       </AuthShell>
     );
@@ -57,9 +57,9 @@ export function PreRegisterPage() {
   return (
     <AuthShell>
       <h2>Pré-inscription</h2>
-      <p className="muted" style={{ marginBottom: 20 }}>Vous n’êtes pas encore étudiant ? Déposez votre demande : l’administration l’examinera. Aucun document n’est demandé ici, et ce n’est pas encore un compte UniConnect.</p>
+      <p className="muted" style={{ marginBottom: 20 }}>Tu n’es pas encore étudiant ? Dépose ta demande : l’administration l’examinera. Aucun document n’est demandé ici, et ce n’est pas encore un compte UniConnect.</p>
       {info.isLoading && <div className="alert info" role="status">Chargement…</div>}
-      {info.data && !open && <div className="alert info" role="status">Les pré-inscriptions ne sont pas ouvertes pour le moment. Réessayez plus tard, ou contactez la scolarité.</div>}
+      {info.data && !open && <div className="alert info" role="status">Les pré-inscriptions ne sont pas ouvertes pour le moment. Réessaie plus tard, ou contacte la scolarité.</div>}
       {open && (
         <form className="stack" onSubmit={submit} noValidate>
           {error && <div className="alert error" role="alert">{error}</div>}
@@ -79,7 +79,7 @@ export function PreRegisterPage() {
                 <option value="">Choisir…</option>{(info.data?.levels ?? []).map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>)}</Field>
           </div>
-          <Field label="Message (facultatif)" error={errors.message} hint="Précisez votre situation ou vos questions.">{(id, a) => (
+          <Field label="Message (facultatif)" error={errors.message} hint="Précise ton situation ou tes questions.">{(id, a) => (
             <textarea id={id} className="textarea" rows={3} maxLength={1000} {...a} value={f.message} onChange={set('message')} />)}</Field>
           <Honeypot value={hp} onChange={setHp} />
           <div className={`field ${errors.consent ? 'has-error' : ''}`}>
@@ -118,7 +118,7 @@ export function PreRegisterStatusPage() {
       </form>
       {res && (
         <section className="card" style={{ marginTop: 16 }} aria-label="État du dossier">
-          <p>Bonjour {res.first_name}. Votre dossier est : <Badge kind={STATUS_KIND[res.status]}>{res.status_label}</Badge></p>
+          <p>Bonjour {res.first_name}. Ton dossier est : <Badge kind={STATUS_KIND[res.status]}>{res.status_label}</Badge></p>
           {res.public_note && <p style={{ marginTop: 8 }}>{res.public_note}</p>}
           <p className="small muted" style={{ marginTop: 8 }}>Déposé le {fmtDateTime(res.created_at)} · mis à jour le {fmtDateTime(res.updated_at)}</p>
         </section>

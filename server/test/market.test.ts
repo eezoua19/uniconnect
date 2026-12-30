@@ -49,8 +49,8 @@ describe('Marketplace — activation payante et annonces', () => {
   });
   test('modifier les réglages est journalisé (numéros masqués) et prévient les autres responsables', async () => {
     const before = db.all("SELECT COUNT(*) AS n FROM notifications WHERE title LIKE 'Réglages de paiement%'")[0].n;
-    const r = await admin.req('PUT', '/api/market/config', { fee: 2500, duration_days: 30, payee: 'CERAP', instructions: 'Payez avant midi.', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '0102030405' } });
-    assert.equal(r.status, 200); assert.equal(r.json.instructions, 'Payez avant midi.');
+    const r = await admin.req('PUT', '/api/market/config', { fee: 2500, duration_days: 30, payee: 'CERAP', instructions: 'Paie avant midi.', numbers: { orange: '0708091011', mtn: '', moov: '', wave: '0102030405' } });
+    assert.equal(r.status, 200); assert.equal(r.json.instructions, 'Paie avant midi.');
     const log = db.all("SELECT details FROM audit_logs WHERE action = 'market.config_changed' ORDER BY id DESC LIMIT 1")[0];
     assert.ok(log); assert.doesNotMatch(String(log.details), /0708091011/);
     assert.ok(db.all("SELECT COUNT(*) AS n FROM notifications WHERE title LIKE 'Réglages de paiement%'")[0].n > before);

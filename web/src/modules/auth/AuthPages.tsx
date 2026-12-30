@@ -10,7 +10,7 @@ import { LegalLinks } from '../../components/LegalLinks';
 import { bioWord, deviceHasPasskey, forgetDevicePasskey, loginWithPasskey, passkeyError, passkeysAvailable } from '../../lib/passkey';
 
 const BENEFITS = [
-  'Votre emploi du temps, vos cours et vos devoirs, à jour en temps réel',
+  'Ton emploi du temps, tes cours et tes devoirs, à jour en temps réel',
   'Messagerie, groupes de travail et assistant dans le même espace',
   'Installable sur téléphone, avec un mode hors connexion',
 ];
@@ -49,7 +49,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
 /** Contrôles côté navigateur (retour immédiat, sans aller-retour réseau). Le serveur refait TOUS les contrôles : il reste l'autorité. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function validateEmail(v: string): string | undefined {
-  if (!v.trim()) return 'Saisissez votre adresse e-mail';
+  if (!v.trim()) return 'Saisis ton adresse e-mail';
   if (!EMAIL_RE.test(v.trim())) return 'Adresse e-mail invalide (exemple : prenom.nom@universite.ci)';
 }
 export function validatePassword(v: string): string | undefined {
@@ -61,12 +61,12 @@ export function validatePassword(v: string): string | undefined {
 }
 export function validateRegistration(f: { first_name: string; last_name: string; email: string; matricule: string; password: string; program_id: string; level_id: string }) {
   const e: Record<string, string> = {};
-  if (!f.first_name.trim()) e.first_name = 'Saisissez votre prénom';
-  if (!f.last_name.trim()) e.last_name = 'Saisissez votre nom';
+  if (!f.first_name.trim()) e.first_name = 'Saisis ton prénom';
+  if (!f.last_name.trim()) e.last_name = 'Saisis ton nom';
   const em = validateEmail(f.email); if (em) e.email = em;
   if (f.matricule.trim() && !/^[A-Za-z0-9-]{4,20}$/.test(f.matricule.trim())) e.matricule = 'Matricule invalide (4 à 20 lettres, chiffres ou tirets)';
-  if (!f.program_id) e.program_id = 'Choisissez votre filière';
-  if (!f.level_id) e.level_id = 'Choisissez votre niveau';
+  if (!f.program_id) e.program_id = 'Choisis ta filière';
+  if (!f.level_id) e.level_id = 'Choisis ton niveau';
   const pw = validatePassword(f.password); if (pw) e.password = pw;
   return e;
 }
@@ -94,7 +94,7 @@ function useCountdown() {
 }
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6);
 function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={value} onChange={(e) => onChange(digits(e.target.value))} hint={`Valable ${CODE_MINUTES} minutes. Regardez aussi dans les courriers indésirables.`} />;
+  return <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={value} onChange={(e) => onChange(digits(e.target.value))} hint={`Valable ${CODE_MINUTES} minutes. Regarde aussi dans les courriers indésirables.`} />;
 }
 
 /** Saisie du code de confirmation reçu par e-mail (après l'inscription, ou depuis la page de connexion). */
@@ -120,15 +120,15 @@ function VerifyCodeForm({ initialEmail, intro }: { initialEmail: string; intro?:
     return (
       <>
         <h2>Adresse confirmée</h2>
-        <div className="alert success" role="status" style={{ margin: '16px 0' }}>Votre compte est activé. Vous pouvez vous connecter.</div>
+        <div className="alert success" role="status" style={{ margin: '16px 0' }}>Ton compte est activé. Tu peux te connecter.</div>
         <Link className="btn btn-primary btn-lg" to="/connexion">Se connecter</Link>
       </>
     );
   }
   return (
     <>
-      <h2>Confirmez votre adresse e-mail</h2>
-      <p className="muted" style={{ marginBottom: 16 }}>Saisissez le code à 6 chiffres que nous venons de vous envoyer.</p>
+      <h2>Confirme ton adresse e-mail</h2>
+      <p className="muted" style={{ marginBottom: 16 }}>Saisis le code à 6 chiffres que nous venons de t’envoyer.</p>
       <form className="stack" onSubmit={submit} noValidate>
         {info && <div className="alert info" role="status">{info}</div>}
         {error && <div className="alert error" role="alert">{error}</div>}
@@ -162,9 +162,9 @@ export function LoginPage() {
     catch (err) {
       if (auto) {
         if (err instanceof ApiError && err.status === 401) forgetDevicePasskey();
-        setError('Visage ou empreinte non reconnu. Connectez-vous avec votre e-mail et votre mot de passe, ou réessayez avec le bouton ci-dessous.');
+        setError('Visage ou empreinte non reconnu. Connecte-toi avec ton e-mail et ton mot de passe, ou réessaie avec le bouton ci-dessous.');
         setBioBusy(false); return;
-      } setError(err instanceof ApiError ? `${errMsg(err)} Si vous n’avez pas encore activé cette option, connectez-vous une fois avec votre mot de passe, puis activez-la dans Profil › Sécurité.` : passkeyError(err)); }
+      } setError(err instanceof ApiError ? `${errMsg(err)} Si tu n’as pas encore activé cette option, connecte-toi une fois avec ton mot de passe, puis active-la dans Profil › Sécurité.` : passkeyError(err)); }
     finally { setBioBusy(false); }
   }
   const nav = useNavigate();
@@ -180,7 +180,7 @@ export function LoginPage() {
     e.preventDefault();
     const local: Record<string, string> = {};
     const em = validateEmail(email); if (em) local.email = em;
-    if (!password) local.password = 'Saisissez votre mot de passe';
+    if (!password) local.password = 'Saisis ton mot de passe';
     setFieldErr(local);
     if (Object.keys(local).length) { setError(''); focusFirstError(); return; }
     setBusy(true); setError(''); setUnverified(false); setResent('');
@@ -199,7 +199,7 @@ export function LoginPage() {
   return (
     <AuthShell>
       <h2>Connexion</h2>
-      <p className="muted" style={{ marginBottom: 24 }}>Retrouvez vos cours, vos messages et votre emploi du temps.</p>
+      <p className="muted" style={{ marginBottom: 24 }}>Retrouve tes cours, tes messages et ton emploi du temps.</p>
       <form className="stack" onSubmit={submit} noValidate>
         {error && <div className="alert error" role="alert">{error}</div>}
         {unverified && <div className="row wrap small"><Link className="btn btn-primary btn-sm" to={`/confirmer-email?email=${encodeURIComponent(email)}`}>Saisir mon code de confirmation</Link><Button type="button" size="sm" onClick={resend}>Renvoyer le code</Button>{resent && <span className="muted" role="status">{resent}</span>}</div>}
@@ -243,7 +243,7 @@ export function RegisterPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const local = validateRegistration(f);
-    if (Object.keys(local).length) { setErrors(local); setError('Corrigez les champs signalés.'); focusFirstError(); return; }
+    if (Object.keys(local).length) { setErrors(local); setError('Corrige les champs signalés.'); focusFirstError(); return; }
     setBusy(true); setError(''); setErrors({});
     try {
       const r = await api.post('/auth/register', { ...f, program_id: Number(f.program_id), level_id: Number(f.level_id), group_id: f.group_id ? Number(f.group_id) : null, hp_check: hp, _ts: shownAt.current });
@@ -260,7 +260,7 @@ export function RegisterPage() {
     return (
       <AuthShell>
         <VerifyCodeForm initialEmail={f.email.trim().toLowerCase()} intro={pending} />
-        <p className="small muted" style={{ marginTop: 16 }}>Sans confirmation sous 3 jours, l’inscription est annulée et vous pourrez recommencer.</p>
+        <p className="small muted" style={{ marginTop: 16 }}>Sans confirmation sous 3 jours, l’inscription est annulée et tu pourras recommencer.</p>
       </AuthShell>
     );
   }
@@ -270,14 +270,14 @@ export function RegisterPage() {
       <h2>Créer un compte étudiant</h2>
       <p className="muted" style={{ marginBottom: 20 }}>Les comptes enseignants et administratifs sont créés par l’université.</p>
       <form className="stack" onSubmit={submit} noValidate>
-        {refs.data?.open === false && <div className="alert info" role="status">Les inscriptions ne sont pas encore ouvertes. Réessayez bientôt, ou demandez votre compte à la scolarité.</div>}
+        {refs.data?.open === false && <div className="alert info" role="status">Les inscriptions ne sont pas encore ouvertes. Réessaie bientôt, ou demande ton compte à la scolarité.</div>}
         {error && <div className="alert error" role="alert">{error}</div>}
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <TextField label="Prénom" required value={f.first_name} onChange={set('first_name')} error={errors.first_name} />
           <TextField label="Nom" required value={f.last_name} onChange={set('last_name')} error={errors.last_name} />
         </div>
         <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={f.email} onChange={set('email')} error={errors.email} />
-        <TextField label="Matricule (facultatif)" value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur votre carte d’étudiant. Pas encore de matricule ? Laissez vide : vous pourrez l’ajouter plus tard dans Profil." />
+        <TextField label="Matricule (facultatif)" value={f.matricule} onChange={set('matricule')} error={errors.matricule} hint="Tel qu’indiqué sur ta carte d’étudiant. Pas encore de matricule ? Laisse vide : tu pourras l’ajouter plus tard dans Profil." />
         <div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>
           <Field label="Filière" error={errors.program_id}>{(id, a) => (
             <select id={id} className="select" {...a} required value={f.program_id} onChange={pickProgram}>
@@ -299,7 +299,7 @@ export function RegisterPage() {
         <PasswordField label="Mot de passe" autoComplete="new-password" required value={f.password} onChange={set('password')} error={errors.password} hint="10 caractères minimum, avec majuscules, minuscules et un chiffre" />
         <Honeypot value={hp} onChange={setHp} />
         <Button type="submit" variant="primary" size="lg" loading={busy}>Créer mon compte</Button>
-        <p className="small muted">En créant un compte, vous acceptez les <Link to="/conditions">conditions d’utilisation</Link> et reconnaissez avoir lu la <Link to="/confidentialite">politique de confidentialité</Link>.</p>
+        <p className="small muted">En créant un compte, tu acceptes les <Link to="/conditions">conditions d’utilisation</Link> et reconnais avoir lu la <Link to="/confidentialite">politique de confidentialité</Link>.</p>
         <p className="small muted">Déjà inscrit ? <Link to="/connexion">Se connecter</Link></p>
       </form>
     </AuthShell>
@@ -336,7 +336,7 @@ export function ForgotPage({ startAtCode = false }: { startAtCode?: boolean }) {
       <h2>Mot de passe oublié</h2>
       {step === 'email' ? (
         <>
-          <p className="muted" style={{ marginBottom: 24 }}>Nous vous enverrons un code à 6 chiffres, valable {CODE_MINUTES} minutes.</p>
+          <p className="muted" style={{ marginBottom: 24 }}>Nous t’enverrons un code à 6 chiffres, valable {CODE_MINUTES} minutes.</p>
           <form className="stack" onSubmit={request} noValidate>
             {error && <div className="alert error" role="alert">{error}</div>}
             <TextField label="Adresse e-mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={emailErr || undefined} />
@@ -401,11 +401,11 @@ export function MfaPage() {
     <AuthShell>
       <h2>{enroll ? 'Activer la double authentification' : 'Vérification en deux étapes'}</h2>
       <p className="muted" style={{ marginBottom: 20 }}>
-        {enroll ? 'Votre rôle exige une double authentification. Scannez ce QR code avec une application d’authentification (Google Authenticator, Authy, 1Password…).' : 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.'}
+        {enroll ? 'Ton rôle exige une double authentification. Scanne ce QR code avec une application d’authentification (Google Authenticator, Authy, 1Password…).' : 'Saisis le code à 6 chiffres affiché par ton application d’authentification.'}
       </p>
       {needMail && !setup && (
         <form className="stack" onSubmit={sendSetup} style={{ marginBottom: 18 }}>
-          <p className="muted">Pour votre sécurité, un code d’activation vient d’être envoyé à l’adresse e-mail de votre compte. Saisissez-le pour afficher le QR code.</p>
+          <p className="muted">Pour ta sécurité, un code d’activation vient d’être envoyé à l’adresse e-mail de ton compte. Saisis-le pour afficher le QR code.</p>
           {error && <div className="alert error" role="alert">{error}</div>}
           {mailInfo && <div className="alert" role="status">{mailInfo}</div>}
           <TextField label="Code reçu par e-mail" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={mailCode} onChange={(e) => setMailCode(e.target.value.replace(/\D/g, ''))} style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.4em', fontSize: '1.2rem', textAlign: 'center' }} autoFocus />

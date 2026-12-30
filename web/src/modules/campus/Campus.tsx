@@ -98,7 +98,7 @@ function DeliveryPanel({ id }: { id: number }) {
     <section className="card stack" aria-label="Rapport de diffusion">
       <div className="row spread wrap"><strong>Diffusion</strong><Badge kind={d.state === 'sent' ? 'success' : d.state === 'scheduled' ? 'warning' : undefined} dot>{d.state === 'sent' ? 'Envoyée' : d.state === 'scheduled' ? `Programmée le ${fmtDateTime(d.publish_at)}` : 'Archivée'}</Badge></div>
       {d.state === 'scheduled'
-        ? <p className="small muted" style={{ margin: 0 }}>Elle partira automatiquement à l’heure prévue vers environ {d.audience} étudiant{d.audience > 1 ? 's' : ''}. Vous pouvez encore la modifier.</p>
+        ? <p className="small muted" style={{ margin: 0 }}>Elle partira automatiquement à l’heure prévue vers environ {d.audience} étudiant{d.audience > 1 ? 's' : ''}. Tu peux encore la modifier.</p>
         : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             <li>{d.notified} étudiant{d.notified > 1 ? 's' : ''} notifié{d.notified > 1 ? 's' : ''} dans l’application (sur {d.audience} concerné{d.audience > 1 ? 's' : ''})</li>
             <li>{d.pushed} notification{d.pushed > 1 ? 's' : ''} envoyée{d.pushed > 1 ? 's' : ''} sur appareil · {d.with_device} étudiant{d.with_device > 1 ? 's' : ''} concerné{d.with_device > 1 ? 's' : ''} {d.with_device > 1 ? 'ont' : 'a'} un appareil abonné</li>
@@ -112,7 +112,7 @@ function DeliveryPanel({ id }: { id: number }) {
 function ConfirmRead({ id, readAt }: { id: number; readAt: string | null }) {
   const qc = useQueryClient(); const toast = useToast();
   const m = useMutation({ mutationFn: () => api.post(`/campus/announcements/${id}/read`, {}), onSuccess: () => { toast('Lecture confirmée, merci', 'success'); qc.invalidateQueries({ queryKey: ['announcement', String(id)] }); qc.invalidateQueries({ queryKey: ['wall'] }); }, onError: (e) => toast(errMsg(e), 'error') });
-  if (readAt) return <div className="alert success" role="status">Vous avez confirmé votre lecture le {fmtDateTime(readAt)}.</div>;
+  if (readAt) return <div className="alert success" role="status">Tu as confirmé ta lecture le {fmtDateTime(readAt)}.</div>;
   return <div className="alert warning"><strong>Cette publication demande une confirmation de lecture.</strong> <Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>J’ai lu</Button></div>;
 }
 
@@ -201,10 +201,10 @@ function Directory() {
 
 /** Modèles de départ : textes neutres, sans date ni coordonnée inventée ; à relire et adapter avant de publier. */
 const TEMPLATES: Record<string, { label: string; title: string; summary: string; body: string; category: string }> = {
-  rentree: { label: 'Bonne rentrée', title: 'Bonne rentrée à toutes et à tous !', summary: 'Toute l’équipe vous souhaite une excellente année universitaire.', category: 'annonce',
-    body: 'Chers étudiants,\n\nL’Université vous souhaite une très bonne rentrée et une année pleine de réussite. Retrouvez votre emploi du temps, vos cours et les informations du campus dans UniConnect.\n\nBonne reprise à toutes et à tous !' },
+  rentree: { label: 'Bonne rentrée', title: 'Bonne rentrée à toutes et à tous !', summary: 'Toute l’équipe te souhaite une excellente année universitaire.', category: 'annonce',
+    body: 'Chers étudiants,\n\nL’Université te souhaite une très bonne rentrée et une année pleine de réussite. Retrouve ton emploi du temps, tes cours et les informations du campus dans UniConnect.\n\nBonne reprise à toutes et à tous !' },
   rappel: { label: 'Rappel général', title: 'Rappel important', summary: 'Merci de lire ce message jusqu’au bout.', category: 'annonce',
-    body: 'Chers étudiants,\n\nNous vous rappelons les points suivants :\n\n- \n- \n\nMerci de votre attention.' },
+    body: 'Chers étudiants,\n\nNous te rappelons les points suivants :\n\n- \n- \n\nMerci de ton attention.' },
 };
 const localInput = (iso?: string | null) => { if (!iso) return ''; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 

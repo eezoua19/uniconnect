@@ -156,7 +156,7 @@ export function requirePerm(...perms: string[]) {
 export function requireRecentReauth(req: Request, _res: Response, next: NextFunction) {
   const at = req.user?.reauthAt;
   if (!at || Date.now() - Date.parse(at) > 10 * 60_000) {
-    throw new HttpError(428, 'Confirmez votre mot de passe pour poursuivre cette opération sensible', 'reauth_required');
+    throw new HttpError(428, 'Confirme ton mot de passe pour poursuivre cette opération sensible', 'reauth_required');
   }
   next();
 }

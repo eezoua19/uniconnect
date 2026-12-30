@@ -20,10 +20,10 @@ const MAX_ACTIVE = 20;
 
 /** Consignes par défaut affichées aux étudiants tant que l'administration n'a pas écrit les siennes. */
 export const DEFAULT_INSTRUCTIONS = [
-  'Envoyez le montant exact, sans frais de retrait à votre charge, depuis votre propre compte mobile money.',
-  'Gardez le SMS de confirmation : la référence de la transaction y figure.',
-  'Ne communiquez jamais votre code secret mobile money, à personne, y compris à l’administration.',
-  'L’activation est faite à la main, en général sous 24 heures ouvrées. En cas de problème, contactez l’administration par la messagerie.',
+  'Envoie le montant exact, sans frais de retrait à ton charge, depuis ta propre compte mobile money.',
+  'Garde le SMS de confirmation : la référence de la transaction y figure.',
+  'Ne communique jamais ton code secret mobile money, à personne, y compris à l’administration.',
+  'L’activation est faite à la main, en général sous 24 heures ouvrées. En cas de problème, contacte l’administration par la messagerie.',
 ].join('\n');
 
 const setting = (key: string, fallback = '') => get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? fallback;
@@ -90,10 +90,10 @@ const optLink = z.string().trim().max(300).superRefine((v, ctx) => {
   try { u = new URL(v.replaceAll('{montant}', '1000')); } catch { ctx.addIssue({ code: 'custom', message: 'Lien invalide : adresse complète attendue (https://…)' }); return; }
   if (u.protocol !== 'https:') ctx.addIssue({ code: 'custom', message: 'Le lien de paiement doit commencer par https://' });
   else if (u.username || u.password) ctx.addIssue({ code: 'custom', message: 'Lien refusé : il ne doit contenir ni identifiant ni mot de passe' });
-  else if (!u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname) || u.hostname === 'localhost') ctx.addIssue({ code: 'custom', message: 'Lien refusé : utilisez l’adresse officielle du service de paiement' });
+  else if (!u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname) || u.hostname === 'localhost') ctx.addIssue({ code: 'custom', message: 'Lien refusé : utilise l’adresse officielle du service de paiement' });
 });
 const planSchema = z.object({
-  label: z.string().trim().min(1, 'Donnez un nom au forfait').max(30),
+  label: z.string().trim().min(1, 'Donne un nom au forfait').max(30),
   fee: z.coerce.number().int().min(100, 'Prix minimum : 100 FCFA').max(1_000_000),
   days: z.coerce.number().int().min(0).max(3650),
 });
@@ -114,9 +114,9 @@ router.put('/config', requirePerm('market.manage'), requireRecentReauth, (req, r
       else if (n && !PREFIX[o].test(n)) ctx.addIssue({ code: 'custom', path: ['numbers', o], message: `Ce numéro ne correspond pas à ${o === 'mtn' ? 'MTN' : o[0].toUpperCase() + o.slice(1)} (préfixes ivoiriens)` });
     }
     const list = v.plans ?? ((v.fee ?? 0) > 0 ? [{ label: 'Abonnement', fee: v.fee!, days: v.duration_days ?? 30 }] : []);
-    if (v.plans === undefined && v.fee === undefined) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Indiquez les forfaits (liste vide pour désactiver l’abonnement)' });
-    if (list.length > 0 && !OPERATORS.some((o) => v.numbers[o] || v.links[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseignez au moins un numéro ou un lien de paiement' });
-    if (list.length > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indiquez le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
+    if (v.plans === undefined && v.fee === undefined) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Indique les forfaits (liste vide pour désactiver l’abonnement)' });
+    if (list.length > 0 && !OPERATORS.some((o) => v.numbers[o] || v.links[o])) ctx.addIssue({ code: 'custom', path: ['numbers', 'orange'], message: 'Renseigne au moins un numéro ou un lien de paiement' });
+    if (list.length > 0 && !v.payee) ctx.addIssue({ code: 'custom', path: ['payee'], message: 'Indique le nom du bénéficiaire : les étudiants le voient dans leur application mobile money' });
     if (new Set(list.map((p) => p.label.toLowerCase())).size !== list.length) ctx.addIssue({ code: 'custom', path: ['plans'], message: 'Deux forfaits ne peuvent pas porter le même nom' });
   }), req.body);
   const newPlans: Plan[] = (b.plans ?? ((b.fee ?? 0) > 0 ? [{ label: 'Abonnement', fee: b.fee!, days: b.duration_days ?? 30 }] : [])).map((p, i) => ({ id: `p${i + 1}`, label: p.label, fee: p.fee, days: p.days }));
@@ -156,13 +156,13 @@ router.post('/payments', requirePerm('market.use'), (req, res) => {
   if (!c.configured) throw new HttpError(409, 'Le paiement n’est pas encore configuré par l’administration.', 'not_configured');
   const b = parse(z.object({
     operator: z.enum(OPERATORS), phone, plan: z.string().max(10).optional(),
-    fee: z.coerce.number().int().min(1, 'Rechargez la page : le prix n’est pas indiqué'),   // le prix que l'étudiant a vu et payé
+    fee: z.coerce.number().int().min(1, 'Recharge la page : le prix n’est pas indiqué'),   // le prix que l'étudiant a vu et payé
     reference: z.string().trim().toUpperCase().min(5).max(40).regex(/^[A-Z0-9._-]+$/, 'Référence : lettres, chiffres, points et tirets'),
   }), req.body);
   if (!c.operators.includes(b.operator)) throw badRequest('Ce moyen de paiement n’est pas proposé');
   const plan = b.plan ? c.plans.find((p) => p.id === b.plan) : c.plans.length === 1 ? c.plans[0] : undefined;
-  if (!plan) throw badRequest('Choisissez un forfait');
-  if (b.fee !== plan.fee) throw new HttpError(409, `Les tarifs ont changé (${plan.label} : ${plan.fee} FCFA). Rechargez la page avant de payer, et si vous avez déjà payé l’ancien montant, contactez l’administration.`, 'plan_changed');
+  if (!plan) throw badRequest('Choisis un forfait');
+  if (b.fee !== plan.fee) throw new HttpError(409, `Les tarifs ont changé (${plan.label} : ${plan.fee} FCFA). Recharge la page avant de payer, et si tu as déjà payé l’ancien montant, contacte l’administration.`, 'plan_changed');
   if (get("SELECT 1 FROM market_payments WHERE user_id = ? AND status = 'pending'", u.id)) throw conflict('Un paiement est déjà en cours de vérification');
   if (get("SELECT 1 FROM market_payments WHERE operator = ? AND reference = ? AND status != 'rejected'", b.operator, b.reference)) throw conflict('Cette référence a déjà été utilisée');
   const r = run('INSERT INTO market_payments(user_id, operator, phone, reference, amount, duration_days) VALUES (?,?,?,?,?,?)', u.id, b.operator, b.phone, b.reference, plan.fee, plan.days);
@@ -183,9 +183,9 @@ router.post('/payments/:id/decide', requirePerm('market.manage'), (req, res) => 
   const b = parse(z.object({ action: z.enum(['approve', 'reject', 'revoke']), note: z.string().trim().max(300).optional().default('') }), req.body);
   const p = get<any>('SELECT * FROM market_payments WHERE id = ?', Number(req.params.id));
   if (!p) throw notFound('Paiement');
-  if (p.user_id === req.user!.id) throw forbidden('Vous ne pouvez pas valider votre propre paiement');
+  if (p.user_id === req.user!.id) throw forbidden('Tu ne peux pas valider ta propre paiement');
   if (b.action === 'revoke' ? p.status !== 'approved' : p.status !== 'pending') throw conflict('Ce paiement a déjà été traité');
-  if (b.action !== 'approve' && !b.note) throw badRequest('Indiquez le motif');
+  if (b.action !== 'approve' && !b.note) throw badRequest('Indique le motif');
   const status = b.action === 'approve' ? 'approved' : b.action === 'reject' ? 'rejected' : 'revoked';
   let expires: string | null = null;
   if (b.action === 'approve' && p.duration_days > 0) {
@@ -198,7 +198,7 @@ router.post('/payments/:id/decide', requirePerm('market.manage'), (req, res) => 
   // Désactiver un vendeur : toutes ses activations en cours tombent, pas seulement la ligne cliquée (renouvellements cumulés)
   if (b.action === 'revoke') run("UPDATE market_payments SET status = 'revoked', note = COALESCE(note, ?), decided_by = ?, decided_at = ? WHERE user_id = ? AND status = 'approved' AND (expires_at IS NULL OR expires_at > ?)", b.note, req.user!.id, now(), p.user_id, now());
   audit(req, `market.payment_${status}`, 'market_payment', p.id, { user: p.user_id, note: b.note }, status === 'approved' ? 'info' : 'warning');
-  const title = status === 'approved' ? 'Votre compte vendeur est activé' : status === 'rejected' ? 'Paiement non validé' : 'Compte vendeur désactivé';
+  const title = status === 'approved' ? 'Ton compte vendeur est activé' : status === 'rejected' ? 'Paiement non validé' : 'Compte vendeur désactivé';
   notify([p.user_id], { category: 'community', title, body: b.note || undefined, link: '/marketplace/vendre', dedupeKey: `market-decision:${p.id}:${status}` });
   res.json({ ok: true, status, expires_at: expires });
 });
@@ -274,7 +274,7 @@ const listingSchema = z.object({
 });
 
 function requireSeller(u: AuthUser) {
-  if (!isStudent(u) || !isActiveSeller(u.id)) throw new HttpError(403, 'Activez votre compte vendeur pour publier une annonce.', 'seller_inactive');
+  if (!isStudent(u) || !isActiveSeller(u.id)) throw new HttpError(403, 'Active ton compte vendeur pour publier une annonce.', 'seller_inactive');
 }
 function attachPhoto(u: AuthUser, fileId: number, listingId: number) {
   const f = get<any>('SELECT mime FROM files WHERE id = ?', fileId);
@@ -287,7 +287,7 @@ router.post('/listings', requirePerm('market.use'), (req, res) => {
   requireSeller(u);
   const b = parse(listingSchema, req.body);
   if (get<{ n: number }>("SELECT COUNT(*) AS n FROM market_listings WHERE seller_id = ? AND status = 'active'", u.id)!.n >= MAX_ACTIVE)
-    throw new HttpError(429, `Vous avez déjà ${MAX_ACTIVE} annonces en ligne.`, 'quota');
+    throw new HttpError(429, `Tu as déjà ${MAX_ACTIVE} annonces en ligne.`, 'quota');
   const id = tx(() => {
     const r = run('INSERT INTO market_listings(seller_id, kind, title, description, category, price) VALUES (?,?,?,?,?,?)', u.id, b.kind, b.title, b.description, b.category, b.price);
     if (b.photo_file_id) attachPhoto(u, b.photo_file_id, r.id);
@@ -300,7 +300,7 @@ router.post('/listings', requirePerm('market.use'), (req, res) => {
 router.patch('/listings/:id', requirePerm('market.use'), (req, res) => {
   const u = req.user!;
   const l = load(u, Number(req.params.id));
-  if (l.seller_id !== u.id) throw forbidden('Vous ne pouvez modifier que vos propres annonces');
+  if (l.seller_id !== u.id) throw forbidden('Tu ne peux modifier que tes propres annonces');
   if (l.status === 'removed') throw forbidden('Cette annonce a été retirée par la modération');
   requireSeller(u);
   const b = parse(listingSchema.partial(), req.body);
@@ -315,7 +315,7 @@ router.patch('/listings/:id', requirePerm('market.use'), (req, res) => {
 router.post('/listings/:id/status', requirePerm('market.use'), (req, res) => {
   const u = req.user!;
   const l = load(u, Number(req.params.id));
-  if (l.seller_id !== u.id) throw forbidden('Vous ne pouvez modifier que vos propres annonces');
+  if (l.seller_id !== u.id) throw forbidden('Tu ne peux modifier que tes propres annonces');
   if (l.status === 'removed') throw forbidden('Cette annonce a été retirée par la modération');
   const { status } = parse(z.object({ status: z.enum(['active', 'sold', 'archived']) }), req.body);
   if (status === 'active') requireSeller(u);
@@ -335,7 +335,7 @@ router.post('/listings/:id/remove', requirePerm('market.manage'), (req, res) => 
 
 router.post('/listings/:id/contact', requirePerm('market.use'), (req, res) => {
   const l = load(req.user!, Number(req.params.id));
-  if (l.seller_id === req.user!.id) throw badRequest('C’est votre annonce');
+  if (l.seller_id === req.user!.id) throw badRequest('C’est ton annonce');
   res.json({ conversation_id: openDirectConversation(req.user!.id, l.seller_id, { entity: 'market_listing', id: l.id }) });
 });
 

@@ -120,7 +120,7 @@ router.post('/:id/leave', requirePerm('groups.use'), (req, res) => {
   const gid = Number(req.params.id);
   const m = activeMember(gid, req.user!.id);
   if (m.role === 'lead' && get<any>("SELECT COUNT(*) AS n FROM workgroup_members WHERE group_id = ? AND role = 'lead' AND status = 'active'", gid).n === 1 && memberIds(gid).length > 1) {
-    throw badRequest('Désignez un autre responsable avant de quitter le groupe');
+    throw badRequest('Désigne un autre responsable avant de quitter le groupe');
   }
   run('DELETE FROM workgroup_members WHERE group_id = ? AND user_id = ?', gid, req.user!.id);
   log(gid, req.user!.id, 'A quitté le groupe');
@@ -159,7 +159,7 @@ router.delete('/:id/members/:userId', requirePerm('groups.use'), (req, res) => {
   const gid = Number(req.params.id);
   lead(gid, req.user!.id);
   const target = Number(req.params.userId);
-  if (target === req.user!.id) throw badRequest('Utilisez « Quitter le groupe »');
+  if (target === req.user!.id) throw badRequest('Utilise « Quitter le groupe »');
   run('DELETE FROM workgroup_members WHERE group_id = ? AND user_id = ?', gid, target);
   run('UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ? AND project_id IN (SELECT id FROM projects WHERE group_id = ?)', target, gid);
   log(gid, req.user!.id, 'Membre retiré');

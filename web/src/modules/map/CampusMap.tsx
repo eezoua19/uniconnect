@@ -42,7 +42,7 @@ export function CampusMapPage() {
     <div className="stack" style={{ ['--gap' as any]: '18px' }}>
       <PageHead eyebrow="UniMap" title="Carte du campus" subtitle={plan.name}
         actions={can('map.manage') && <><Button onClick={() => setManaging(true)}><I.link size={16} /> Points d’intérêt</Button><Button variant="primary" onClick={() => setEditing('new')}><I.plus /> Ajouter un bâtiment</Button></>} />
-      <p className="small muted" style={{ marginTop: -6 }}>Choisissez un lieu pour le voir sur la carte, puis « Itinéraire » pour vous y rendre à pied avec Google Maps.</p>
+      <p className="small muted" style={{ marginTop: -6 }}>Choisis un lieu pour le voir sur la carte, puis « Itinéraire » pour t’y rendre à pied avec Google Maps.</p>
       <div className="map-layout">
         <aside className="card stack" style={{ ['--gap' as any]: '12px', alignSelf: 'start' }}>
           <input className="input" placeholder="Rechercher un lieu, une salle…" aria-label="Rechercher un lieu" value={q} onChange={(e) => setQ(e.target.value)} />

@@ -212,6 +212,6 @@ export function parseTimetable(words: Word[], opts: { exact?: boolean } = {}): P
   }
   out.blocks.sort((a, b) => a.day - b.day || a.start - b.start);
   if (!out.blocks.length) warnings.push('Aucun créneau n’a été reconnu dans le tableau.');
-  if (!out.monday) warnings.push('Les dates de la semaine n’ont pas été lues : indiquez le lundi.');
+  if (!out.monday) warnings.push('Les dates de la semaine n’ont pas été lues : indique le lundi.');
   return out;
 }
