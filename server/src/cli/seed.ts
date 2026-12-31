@@ -190,7 +190,7 @@ run("INSERT INTO official_results(student_id, subject_id, semester_id, grade, pu
 
 console.log('UniCampus : annonces, calendrier…');
 run("INSERT INTO announcements(title, summary, body, category, is_official, pinned, author_id, publish_at) VALUES (?,?,?,'communique',1,1,?,?)",
-  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rendez-vous dans UniSupport pour toute difficulté.', comms, daysFromNow(-3));
+  `Ouverture des inscriptions pédagogiques ${label}`, 'Exemple de communiqué : les inscriptions sont ouvertes jusqu’au 30 septembre.', 'Contenu de démonstration. La scolarité informe l’ensemble des étudiants de l’ouverture des inscriptions pédagogiques. Rends-toi dans UniSupport pour toute difficulté.', comms, daysFromNow(-3));
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at, target_program_id, target_level_id) VALUES (?,?,?,'examen',1,?,?,?,?)",
   'Calendrier des examens du semestre 1', 'Exemple : les examens se tiendront du 20 au 31 janvier.', 'Contenu de démonstration, pas un calendrier réel. Le planning détaillé est consultable dans UniPlanning. Pense à vérifier tes salles.', comms, daysFromNow(-1), prog, l2);
 run("INSERT INTO announcements(title, summary, body, category, is_official, author_id, publish_at) VALUES (?,?,?,'actualite',0,?,?)",

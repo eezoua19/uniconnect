@@ -43,6 +43,8 @@ export const config = {
   // ouvertes) ne peut pas remplir le disque à lui seul, et le site ne tombe pas en panne disque pleine.
   userQuotaMb: Number(env.USER_QUOTA_MB ?? 300),
   minFreeDiskMb: Number(env.MIN_FREE_DISK_MB ?? 300),
+  // Espace libre (Mo) sous lequel les administrateurs reçoivent une alerte (au moins le double de minFreeDiskMb).
+  diskWarnMb: Number(env.DISK_WARN_MB ?? 1000),
   allowRegistration: (env.ALLOW_REGISTRATION ?? 'true') === 'true',
   // Confirmation par e-mail à l'inscription : activée par défaut en production (nécessite un SMTP configuré), désactivée en développement.
   requireEmailVerification: (env.REQUIRE_EMAIL_VERIFICATION || (env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',

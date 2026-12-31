@@ -1,4 +1,4 @@
-// Enregistre votre clé Gemini dans server/.env SANS qu'elle s'affiche ni transite par un tiers : npm run ai:setup -w server
+// Enregistre ta clé Gemini dans server/.env SANS qu'elle s'affiche ni transite par un tiers : npm run ai:setup -w server
 // La saisie est masquée. Seul ce fichier local reçoit la clé ; elle n'est jamais écrite dans le code, les journaux ni le dépôt.
 import fs from 'node:fs';
 import path from 'node:path';

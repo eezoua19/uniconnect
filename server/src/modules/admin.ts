@@ -8,6 +8,7 @@ import { audit } from '../lib/audit.ts';
 import { publish } from '../lib/bus.ts';
 import { hashPassword, passwordIssues } from '../lib/security.ts';
 import { notify } from '../lib/notify.ts';
+import { diskStatus } from '../lib/diskwatch.ts';
 import { parseCsv, norm } from '../lib/csv.ts';
 
 export const router = Router();
@@ -225,6 +226,7 @@ router.get('/stats', requirePerm('stats.read', 'stats.global'), (req, res) => {
         WHERE r.code IN ('admin','superadmin') AND s.revoked_at IS NULL AND s.expires_at > ?`, now()).n,
       superadmins: get<any>("SELECT COUNT(*) AS n FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'superadmin'").n,
     };
+    base.disk = diskStatus();
     base.backups = { last: get<any>('SELECT file_name, created_at, status, size FROM backups ORDER BY id DESC LIMIT 1') ?? null, total: get<any>('SELECT COUNT(*) AS n FROM backups').n };
     base.modules = all(`SELECT module, COUNT(*) AS n FROM activity_log WHERE at > ? GROUP BY module ORDER BY n DESC`, new Date(Date.now() - 30 * 86400_000).toISOString());
     base.ai = { configured: config.ai.provider !== 'none', provider: config.ai.provider, conversations: get<any>('SELECT COUNT(*) AS n FROM assistant_conversations').n };

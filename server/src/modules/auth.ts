@@ -1,6 +1,6 @@
 import { spamGuard } from '../lib/antispam.ts';
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { all, get, run, tx, now } from '../db.ts';
@@ -32,7 +32,16 @@ const limiter = (limit: number, onlyFailures: boolean) => rateLimit({
   message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans quelques minutes.' } },
 });
 const registerLimiter = limiter(60, false);       // création de comptes : tout appel compte, pour freiner le spam
-const loginLimiter = limiter(40, true);           // connexion : échecs uniquement (le verrouillage par compte s'ajoute)
+// Connexion, deux plafonds sur les ÉCHECS seulement : par adresse + e-mail (une personne qui se trompe ne bloque que son propre essai,
+// pas le campus entier) et, en plus large, par adresse seule (filet contre quelqu'un qui essaie beaucoup d'e-mails depuis un même poste).
+// Le verrouillage du compte (5 échecs) s'ajoute. LOGIN_IP_LIMIT permet de régler le plafond par adresse.
+const loginPairLimiter = rateLimit({
+  windowMs: 15 * 60_000, limit: isTest ? 1000 : 10, skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 160)}`,
+  message: { error: { code: 'rate_limited', message: 'Trop de tentatives. Réessaie dans quelques minutes.' } },
+});
+const loginLimiter = limiter(Number(process.env.LOGIN_IP_LIMIT) || 200, true);
 const codeLimiter = limiter(30, true);            // codes e-mail / TOTP : échecs uniquement
 const mailLimiter = limiter(30, false);           // actions qui envoient un e-mail : tout appel compte
 const reauthLimiter = limiter(30, true);
@@ -193,7 +202,7 @@ router.post('/resend-verification', mailLimiter, spamGuard((res) => res.json(SEN
 // ── Connexion ──
 const loginSchema = z.object({ email: z.string().trim().toLowerCase().max(160), password: z.string().max(200) });
 
-router.post('/login', loginLimiter, (req, res) => {
+router.post('/login', loginLimiter, loginPairLimiter, (req, res) => {
   const { email, password } = parse(loginSchema, req.body);
   const u = get<any>('SELECT * FROM users WHERE email = ?', email);
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 300);

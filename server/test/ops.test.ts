@@ -95,25 +95,40 @@ describe('Sauvegarde et restauration', () => {
 });
 
 describe('Limitation de débit (rate limiting) en conditions réelles', () => {
-  test('la 41ᵉ tentative de connexion ÉCHOUÉE en 15 min est bloquée (HTTP 429), sans verrouiller les autres routes', async () => {
-    // Le limiteur est volontairement désactivé en NODE_ENV=test : on lance donc un vrai serveur en mode développement.
+  // Le limiteur est volontairement désactivé en NODE_ENV=test : on lance donc un vrai serveur en mode développement.
+  const startServer = async (extraEnv: Record<string, string> = {}) => {
     const port = await new Promise<number>((res) => { const s = net.createServer(); s.listen(0, () => { const p = (s.address() as any).port; s.close(() => res(p)); }); });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uc-rl-'));
     const child = spawn(process.execPath, [path.resolve(import.meta.dirname, '../src/index.ts')], {
-      env: { ...process.env, NODE_ENV: 'development', PORT: String(port), DATABASE_PATH: path.join(dir, 'rl.db'), STORAGE_DIR: path.join(dir, 's'), BACKUP_DIR: path.join(dir, 'b'), SMTP_URL: '' },
+      env: { ...process.env, NODE_ENV: 'development', PORT: String(port), DATABASE_PATH: path.join(dir, 'rl.db'), STORAGE_DIR: path.join(dir, 's'), BACKUP_DIR: path.join(dir, 'b'), SMTP_URL: '', ...extraEnv },
       stdio: 'ignore',
     });
+    const base = `http://127.0.0.1:${port}`;
+    for (let i = 0; i < 60; i++) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* démarrage */ } await new Promise((r) => setTimeout(r, 150)); }
+    const login = (email: string) => fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'x' }) });
+    return { child, base, login };
+  };
+  test('la 11ᵉ tentative ÉCHOUÉE pour un même e-mail est bloquée (429), mais un autre étudiant sur la même adresse se connecte normalement', async () => {
+    const { child, base, login } = await startServer();
     try {
-      const base = `http://127.0.0.1:${port}`;
-      for (let i = 0; i < 60; i++) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* démarrage */ } await new Promise((r) => setTimeout(r, 150)); }
       const statuses: number[] = [];
-      for (let i = 0; i < 44; i++) statuses.push((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `nobody${i}@x.ci`, password: 'x' }) })).status);
-      assert.deepEqual(statuses.slice(0, 40).filter((s) => s !== 401), [], 'les 40 premières tentatives doivent être traitées normalement');
-      assert.ok(statuses.slice(40).every((s) => s === 429), `attendu 429 après 40 échecs, obtenu ${statuses.slice(40)}`);
+      for (let i = 0; i < 12; i++) statuses.push((await login('meme.personne@x.ci')).status);
+      assert.deepEqual(statuses.slice(0, 10).filter((s) => s !== 401), [], 'les 10 premières tentatives sont traitées normalement');
+      assert.ok(statuses.slice(10).every((s) => s === 429), `attendu 429 après 10 échecs, obtenu ${statuses.slice(10)}`);
+      assert.equal((await login('autre.personne@x.ci')).status, 401, 'un autre e-mail, même adresse IP : pas bloqué (réponse normale, pas 429)');
       assert.equal((await fetch(`${base}/api/health`)).status, 200, 'les autres routes restent disponibles');
-      const limited = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const limited = await login('meme.personne@x.ci');
       assert.match((await limited.json()).error.message, /Trop de tentatives/);
       assert.ok(limited.headers.get('ratelimit') || limited.headers.get('ratelimit-policy') || limited.headers.get('retry-after'), 'en-têtes de limitation absents');
+    } finally { child.kill(); }
+  });
+  test('filet par adresse : beaucoup d’e-mails différents depuis un même poste finissent bloqués (plafond réglable)', async () => {
+    const { child, login } = await startServer({ LOGIN_IP_LIMIT: '25' });
+    try {
+      const statuses: number[] = [];
+      for (let i = 0; i < 28; i++) statuses.push((await login(`inconnu${i}@x.ci`)).status);
+      assert.deepEqual(statuses.slice(0, 25).filter((s) => s !== 401), []);
+      assert.ok(statuses.slice(25).every((s) => s === 429), `attendu 429 après 25 échecs, obtenu ${statuses.slice(25)}`);
     } finally { child.kill(); }
   });
 });

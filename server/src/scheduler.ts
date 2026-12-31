@@ -14,6 +14,7 @@ import { purgePreviews } from './lib/linkPreview.ts';
 import { purgeOldPreregistrations } from './modules/admissions.ts';
 import { remindClassesAndDeadlines } from './lib/reminders.ts';
 import { tickTournaments } from './modules/tournaments.ts';
+import { checkDisk } from './lib/diskwatch.ts';
 
 let timer: NodeJS.Timeout | undefined;
 let lastPurge = 0;
@@ -104,6 +105,14 @@ export function tick() {
 }
 
 /** Sauvegarde automatique : une par période (BACKUP_EVERY_HOURS) si la dernière réussie est plus ancienne. Jamais en test. */
+let lastDiskCheck = 0;
+/** Alerte les administrateurs quand l'espace disque devient bas (contrôle toutes les 30 min). */
+function diskWatch() {
+  if (config.env === 'test' || Date.now() - lastDiskCheck < 30 * 60_000) return;
+  lastDiskCheck = Date.now();
+  try { checkDisk(); } catch (e) { console.error('[disque]', e); }
+}
+
 function autoBackup() {
   if (config.env === 'test' || config.backupEveryHours <= 0) return;
   try {
@@ -119,6 +128,7 @@ export function startScheduler(intervalMs = 60_000) {
     try { tick(); } catch (e) { console.error('[scheduler]', e); }
     flushMail().catch((e) => console.error('[mail]', e?.message));
     autoBackup();
+    diskWatch();
     try { maybeSyncExternalOffers(); } catch (e) { console.error('[opportunités]', e); }
     if (Date.now() - lastPurge > 6 * 3600_000) { lastPurge = Date.now(); try { purgeExpired(); } catch (e) { console.error('[purge]', e); } }
   }, intervalMs);

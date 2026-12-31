@@ -36,12 +36,35 @@ export function createBackup(createdBy: number | null = null) {
         run('INSERT INTO backups(file_name, status, created_by) VALUES (?, ?, ?)', `${path.basename(file)} (copie externe)`, 'failed', createdBy);
       }
     }
+    if (config.backupCopyDir) mirrorFiles();
     return { file, size, sha256: sha, copied };
   } catch (e) {
     run('INSERT INTO backups(file_name, status, created_by) VALUES (?, ?, ?)', path.basename(file), 'failed', createdBy);
     fs.rmSync(file, { force: true });
     throw e;
   }
+}
+
+/**
+ * Copie les fichiers envoyés (photos, documents) qui manquent encore dans BACKUP_COPY_DIR/files. Les noms stockés sont uniques et
+ * ne changent jamais : on ne copie que ce qui est nouveau, et on ne supprime rien (un fichier retiré de l'application reste récupérable).
+ */
+export function mirrorFiles(): { copied: number; failed: number } {
+  const out = { copied: 0, failed: 0 };
+  if (!config.backupCopyDir) return out;
+  try {
+    const dest = path.join(config.backupCopyDir, 'files');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const name of fs.readdirSync(config.storageDir)) {
+      const from = path.join(config.storageDir, name), to = path.join(dest, name);
+      try {
+        if (!fs.statSync(from).isFile() || fs.existsSync(to)) continue;
+        fs.copyFileSync(from, to + '.part'); fs.renameSync(to + '.part', to); out.copied++;
+      } catch { out.failed++; }
+    }
+  } catch (err: any) { console.error('[backup] copie des fichiers impossible :', err?.message); out.failed++; }
+  if (out.failed) run('INSERT INTO backups(file_name, status) VALUES (?, ?)', `fichiers envoyés (${out.failed} non copiés)`, 'failed');
+  return out;
 }
 
 export interface RestoreResult { restoredFrom: string; safetyCopy: string; tables: number; integrity: string }

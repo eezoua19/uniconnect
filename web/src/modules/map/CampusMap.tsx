@@ -27,7 +27,7 @@ export function CampusMapPage() {
   const mapQuery = (b: any | undefined) => (b ? (b.lat != null && b.lng != null ? `${b.lat},${b.lng}` : `${b.name}, ${d?.plan.google}`) : d?.plan.google ?? '');
 
   const d = map.data;
-  const buildings: any[] = d?.buildings ?? [];
+  const buildings = useMemo<any[]>(() => d?.buildings ?? [], [d]);
   const sel = buildings.find((b) => b.id === selected);
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();

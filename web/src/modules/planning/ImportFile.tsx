@@ -52,7 +52,8 @@ export function ImportFile({ onClose }: { onClose: () => void }) {
   const [replace, setReplace] = useState(true);
   const [res, setRes] = useState<any>(null);
 
-  const groups: any[] = refs.data?.groups ?? [], teachers: any[] = refs.data?.teachers ?? [], rooms: any[] = refs.data?.rooms ?? [];
+  const groups: any[] = refs.data?.groups ?? [], rooms: any[] = refs.data?.rooms ?? [];
+  const teachers = useMemo<any[]>(() => refs.data?.teachers ?? [], [refs.data]);
   const group = groups.find((g) => String(g.id) === groupId);
   const subjects: any[] = useMemo(() => (refs.data?.subjects ?? []).filter((s: any) => group && s.program_id === group.program_id && s.level_id === group.level_id), [refs.data, group]);
 

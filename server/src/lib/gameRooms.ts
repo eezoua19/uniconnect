@@ -63,13 +63,17 @@ function view(r: Room, uid?: number) {
   }
   return base;
 }
-/** Pousse l'état tout de suite (petit salon) ou au plus une fois par 700 ms (salon très peuplé : un envoi par réponse serait ruineux). */
+/**
+ * Pousse l'état tout de suite (petit salon) ou au plus une fois par 700 ms (salon très peuplé : un envoi par réponse, par arrivée ou
+ * par départ serait ruineux, car chacun est renvoyé à tous les joueurs). Si la phase change entre-temps, ce changement a déjà été poussé.
+ */
 const pending = new Set<string>();
 const pushSoon = (r: Room) => {
   if (r.players.size <= BIG_ROOM) return push(r);
   if (pending.has(r.code)) return;
   pending.add(r.code);
-  const t = setTimeout(() => { pending.delete(r.code); if (rooms.get(r.code) === r && r.phase === 'question') push(r); }, 700);
+  const phase = r.phase, index = r.index;
+  const t = setTimeout(() => { pending.delete(r.code); if (rooms.get(r.code) === r && r.phase === phase && r.index === index) push(r); }, 700);
   t.unref?.();
 };
 const push = (r: Room) => { for (const id of r.players.keys()) tell([id], 'game:state', view(r, id)); };
@@ -161,7 +165,7 @@ function leave(r: Room, userId: number) {
       r.hostId = r.players.keys().next().value!;
     }
     tell([userId], 'game:closed', { code: r.code, reason: '' });
-    return push(r);
+    return pushSoon(r);
   }
   // partie en cours
   if (r.mode === 'duel') { p.connected = false; tell([userId], 'game:closed', { code: r.code, reason: '' }); return finish(r, userId); }
@@ -220,7 +224,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     if (!r) return fail('Code inconnu ou partie terminée');
     const known = r.players.get(me.id);
     if (known) {   // retour après une coupure
-      clearTimeout(known.drop); known.connected = true; inRoom.set(me.id, r.code); push(r);
+      clearTimeout(known.drop); known.connected = true; inRoom.set(me.id, r.code); pushSoon(r);
       return { ok: true, state: view(r, me.id) };
     }
     if (r.phase !== 'lobby') return fail('La partie a déjà commencé');
@@ -228,7 +232,7 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     const other = inRoom.get(me.id) && rooms.get(inRoom.get(me.id)!);
     if (other) { if (other.phase === 'lobby' || other.phase === 'done') leave(other, me.id); else return fail('Tu es déjà dans une partie en cours'); }
     r.players.set(me.id, { id: me.id, name: me.name, score: 0, choice: null, answeredAt: null, gained: 0, connected: true });
-    inRoom.set(me.id, r.code); push(r);
+    inRoom.set(me.id, r.code); pushSoon(r);
     return { ok: true, state: view(r, me.id) };
   }));
 
@@ -275,6 +279,6 @@ export function registerGameHandlers(io: Server, socket: Socket) {
     pl.drop = setTimeout(() => { if (!pl.connected) leave(r, me.id); }, TIMINGS.dropMs);
     pl.drop.unref?.();
     maybeReveal(r);
-    push(r);
+    pushSoon(r);
   });
 }

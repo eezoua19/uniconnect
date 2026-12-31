@@ -31,7 +31,7 @@ export function BrandSync() {
       set('icon', '/icons/icon.svg', 'image/svg+xml');
       set('apple-touch-icon', '/icons/apple-touch-icon.png');
     }
-  }, [data?.custom, data?.version]);
+  }, [data]);
   return null;
 }
 
