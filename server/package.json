@@ -9,6 +9,7 @@
     "seed": "node --env-file-if-exists=.env src/cli/seed.ts",
     "bootstrap:superadmin": "node --env-file-if-exists=.env src/cli/bootstrap-superadmin.ts",
     "backup": "node --env-file-if-exists=.env src/cli/backup.ts",
+    "purge:demo": "node --env-file-if-exists=.env src/cli/purge-demo.ts",
     "ai:setup": "node src/cli/ai-setup.ts",
     "ai:check": "node --env-file-if-exists=.env src/cli/ai-check.ts",
     "test": "node --test --test-concurrency=2 \"test/*.test.ts\" && node --test test-perf/perf.test.ts",

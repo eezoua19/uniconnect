@@ -7,8 +7,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -30,13 +30,13 @@ jobs:
       fail-fast: false
       matrix: { shard: [1, 2, 3] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
       - run: npx playwright test --shard=${{ matrix.shard }}/3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: 'e2e-chrome-${{ matrix.shard }}', path: .e2e-data/results, retention-days: 7 }
 
@@ -49,8 +49,8 @@ jobs:
       fail-fast: false
       matrix: { engine: [firefox, webkit] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
@@ -62,7 +62,7 @@ jobs:
       - if: steps.e2e.outcome == 'failure'
         run: |
           echo "::warning::Des tests ${{ matrix.engine }} ont échoué (à titre indicatif) : voir le journal de l'étape e2e et l'artefact."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: steps.e2e.outcome == 'failure'
         with: { name: 'e2e-${{ matrix.engine }}', path: .e2e-data/results, retention-days: 7 }
 
@@ -70,7 +70,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: docker build -t uniconnect:ci .
       - name: Démarrage et sonde de santé
         run: |

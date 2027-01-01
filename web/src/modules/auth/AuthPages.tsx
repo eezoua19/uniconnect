@@ -106,6 +106,7 @@ function VerifyCodeForm({ initialEmail, intro }: { initialEmail: string; intro?:
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [left, restart] = useCountdown();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- au montage seulement : un code vient d'être envoyé
   useEffect(() => { if (intro) restart(); }, []);   // un code vient d'être envoyé : renvoi possible dans une minute
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');

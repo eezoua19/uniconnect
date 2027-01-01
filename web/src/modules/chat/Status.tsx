@@ -88,6 +88,7 @@ export function StatusViewer({ groups, start, mine, onClose }: { groups: Group[]
     if (!s || mine || s.seen || viewed.current.has(s.id)) return;
     viewed.current.add(s.id);
     api.post(`/status/${s.id}/view`, {}).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se relance au changement de statut (id) seulement, pas à chaque nouvel objet `s`
   }, [s?.id, mine]);
 
   // Avance automatique (en pause pendant la saisie d'une réponse ou un appui long)
@@ -97,6 +98,7 @@ export function StatusViewer({ groups, start, mine, onClose }: { groups: Group[]
     const step = 50;
     const t = window.setInterval(() => setProgress((p) => { const n = p + step / DURATION_MS; if (n >= 1) { window.clearInterval(t); window.setTimeout(next, 0); return 1; } return n; }), step);
     return () => window.clearInterval(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se relance au changement de statut (id) seulement, pas à chaque nouvel objet `s`
   }, [s?.id, hold, next]);
 
   useEffect(() => {

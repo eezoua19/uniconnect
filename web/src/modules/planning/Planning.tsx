@@ -38,6 +38,7 @@ export function PlanningPage() {
   const step = view === 'month' ? 30 : view === 'day' ? 1 : 7;
   const move = (dir: number) => setCursor(view === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1) : addDays(cursor, dir * step));
   const title = view === 'month' ? cursor.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : view === 'day' ? fmtDate(cursor.toISOString(), { weekday: 'long', day: 'numeric', month: 'long' }) : view === 'list' ? 'Prochaines séances' : `Semaine du ${fmtDate(range.from.toISOString(), { day: 'numeric', month: 'long' })}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- au montage seulement : on retire le paramètre ?date= de l'adresse une fois lu
   useEffect(() => { if (params.get('date')) setParams({}, { replace: true }); }, []);
 
   return (
@@ -285,6 +286,7 @@ function EntryForm({ entry, onClose }: { entry: any | null; onClose: () => void 
     if (!complete) { setCheck(null); return; }
     const t = setTimeout(() => api.post(`/planning/check${entry ? `?exclude=${entry.id}` : ''}`, payload()).then(setCheck).catch(() => setCheck(null)), 350);
     return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- vérification des conflits : seulement quand un des champs saisis change (payload() est recréée à chaque rendu)
   }, [f.subject_id, f.teacher_id, f.room_id, f.group_id, f.starts_at, f.ends_at]);
   const save = useMutation({
     mutationFn: () => (entry ? api.patch(`/planning/${entry.id}`, payload()) : api.post('/planning', payload())),

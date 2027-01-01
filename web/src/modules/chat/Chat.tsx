@@ -205,6 +205,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
   }
   // lien direct vers un message (recherche générale, favoris)
   const target = Number(params.get('m')) || null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lien direct : ne se déclenche qu'à l'arrivée d'une cible ; jump() et setParams() sont recréées à chaque rendu
   useEffect(() => { if (target && msgs.length) { setParams({}, { replace: true }); void jump(target); } }, [target, msgs.length > 0]);
 
   const markRead = (last: number) => api.post(`/chat/conversations/${conv.id}/read`, { last_id: last }).then(() => { qc.invalidateQueries({ queryKey: ['conversations'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }); qc.invalidateQueries({ queryKey: ['notifications'] }); }).catch(() => {});
@@ -232,6 +233,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
       onSocket('message_deleted', (r: any) => { if (r.conversationId === conv.id) setMsgs((cur) => cur.map((m) => (m.id === r.id ? { ...m, body: null, deleted_at: new Date().toISOString(), file_id: null, reactions: [] } : m))); }),
     ];
     return () => offs.forEach((o) => o());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- abonnements temps réel : on ne se réabonne que quand la conversation change (load, markRead et myId sont recréées à chaque rendu)
   }, [conv.id]);
 
   useEffect(() => {
@@ -241,6 +243,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
     else if (!target) endRef.current?.scrollIntoView({ block: 'end' });
     const last = [...msgs].reverse().find((m) => typeof m.id === 'number');
     if (last && last.sender_id !== myId && (reads[myId] ?? 0) < Number(last.id)) markRead(Number(last.id));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- défilement et accusé de lecture : seulement quand le nombre de messages ou le premier message change, pas à chaque mise à jour des lectures
   }, [msgs.length, msgs[0]?.id]);
   // menu d'actions ouvert sous le dernier message : le garder visible
   useEffect(() => { if (menu) boxRef.current?.querySelector('.msg-menu')?.scrollIntoView({ block: 'nearest' }); }, [menu]);
@@ -397,6 +400,7 @@ function Thread({ conv, typingUser, onBack }: { conv: any; typingUser?: number; 
               {newDay && <div className="day-sep"><span>{dayLabel(m.created_at)}</span></div>}
               <div data-mid={m.id} className={`msg ${flash === m.id ? 'flash' : ''} ${!mine && m.mentions?.includes(myId) ? 'cites-me' : ''} ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${reactions.length ? 'has-reactions' : ''} ${sel === m.id ? 'selected' : ''}`} {...(numeric && !m.deleted_at ? swipe(m) : {})}>
                 {numeric && !m.deleted_at && <span className="swipe-hint" aria-hidden="true"><I.reply size={16} /></span>}
+                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- le clic ne sert qu'aux écrans tactiles (afficher les actions) ; au clavier, les boutons .msg-tools sont atteignables par Tab (focus-within) et font la même chose */}
                 <div className={`bubble ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`} onClick={() => { if (!swiped.current) setSel(sel === m.id ? null : m.id); }}>
                   {!mine && !cont && conv.kind === 'group' && <button type="button" className="bubble-author" aria-haspopup="dialog" style={{ color: nameColor(m.sender_id) }} onClick={() => { const p = conv.members.find((x: any) => x.id === m.sender_id); if (p) openPerson(p); }}>{nameOf(m.sender_id)}</button>}
                   {m.deleted_at ? <em className="bubble-deleted">🚫 Message supprimé</em> : <>

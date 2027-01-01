@@ -47,6 +47,15 @@ npm run bootstrap:superadmin -w server -- --email prenom.nom@universite.ci --nam
 
 Le mot de passe est demandé (ou généré). La MFA est enrôlée à la première connexion. Le nombre de Super Administrateurs est plafonné (`MAX_SUPERADMINS`).
 
+### Supprimer les comptes de démonstration (en gardant les comptes réels)
+
+```bash
+npm run purge:demo -w server              # simulation : affiche ce qui serait supprimé, ne change rien
+npm run purge:demo -w server -- --apply   # sauvegarde la base, puis supprime
+```
+
+Supprime les comptes `@demo.uniconnect.ci` et tout ce qui en dépend (messages, devoirs, présences…), sans toucher aux autres comptes. Refusé s'il ne resterait aucun compte réel (ajouter `--allow-empty` pour forcer). Sur un hébergement sans accès à la console : mettre `PURGE_DEMO_ON_BOOT=true`, redémarrer une fois, puis retirer la variable.
+
 ## Commandes
 
 | Commande | Rôle |

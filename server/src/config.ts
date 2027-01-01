@@ -101,6 +101,9 @@ export const config = {
   // Premier démarrage d'un hébergement de démonstration (aucune copie distante) : base créée avec le jeu de démonstration,
   // et ce mot de passe donné à tous les comptes @demo.uniconnect.ci. Vide = base vide (créez le Super Administrateur vous-même).
   firstBootDemoPassword: env.FIRST_BOOT_DEMO_PASSWORD ?? '',
+  // Mettre PURGE_DEMO_ON_BOOT=true pour supprimer, au prochain démarrage, les comptes @demo.uniconnect.ci (comptes réels conservés).
+  // À retirer ensuite. Refusé tant qu'aucun compte réel n'existe.
+  purgeDemoOnBoot: (env.PURGE_DEMO_ON_BOOT ?? 'false') === 'true',
   // Appels voix et vidéo (WebRTC, de poste à poste). Le serveur ne relaie que la signalisation, jamais le son ni l'image.
   // STUN : permet de découvrir son adresse publique (sans STUN : appels seulement sur le même réseau). Par défaut : service public de Google,
   // qui voit l'adresse IP des deux participants. Mettez CALL_STUN_URLS= (vide) pour le désactiver, ou indiquez votre propre serveur.

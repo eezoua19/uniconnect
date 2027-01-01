@@ -1,4 +1,5 @@
-// Test de charge du Salon de quiz avec de VRAIS clients Socket.IO : npm run ... ou  node scripts/load-quiz.mjs [joueurs=300] [questions=5]
+// Test de charge du Salon de quiz avec de VRAIS clients Socket.IO : node scripts/load-quiz.mjs [joueurs=300] [questions=5] [coupures=0.15]
+// `coupures` = part des joueurs dont la connexion tombe en pleine 2ᵉ question puis revient 1 à 3 s plus tard (téléphones qui perdent le réseau).
 // Démarre un vrai serveur sur une base temporaire (jamais votre base), crée N comptes étudiants avec leur session, les connecte tous,
 // ouvre un salon sans limite, fait rejoindre tout le monde, lance la partie et fait répondre chacun à chaque question.
 // Mesure : temps d'accusé de réception (p50/p95/max), délai de réception de l'état de jeu, mémoire et temps processeur du serveur.
@@ -14,6 +15,7 @@ import { io } from 'socket.io-client';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const N = Math.max(3, Number(process.argv[2]) || 300);
 const QUESTIONS = Math.max(3, Math.min(20, Number(process.argv[3]) || 5));
+const DROP = Math.max(0, Math.min(0.9, process.argv[4] === undefined ? 0.15 : Number(process.argv[4]) || 0));
 const PORT = 4104, BASE = `http://127.0.0.1:${PORT}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uc-load-'));
 const env = { ...process.env, NODE_ENV: 'development', PORT: String(PORT), PUBLIC_URL: BASE, DATABASE_PATH: path.join(dir, 'l.db'), STORAGE_DIR: path.join(dir, 'f'), BACKUP_DIR: path.join(dir, 'b'), AI_PROVIDER: 'none', SMTP_URL: '', BACKUP_EVERY_HOURS: '0' };
@@ -59,13 +61,14 @@ try {
   const before = stats();
   const sockets = [];
   const tConn = performance.now();
-  await Promise.all(tokens.map((t, i) => new Promise((res) => {
-    const s = io(BASE, { path: '/socket.io', transports: ['websocket'], extraHeaders: { cookie: `uc_session=${t}` }, reconnection: false });
-    s.data = { states: 0, lastState: null, lastAt: 0 };
-    s.on('game:state', (st) => { s.data.states++; s.data.lastState = st; s.data.lastAt = performance.now(); });
-    s.on('connect', () => { sockets[i] = s; res(); });
-    s.on('connect_error', () => { sockets[i] = null; failed++; res(); });
-  })));
+  const connect = (t) => new Promise((res) => {
+    const so = io(BASE, { path: '/socket.io', transports: ['websocket'], extraHeaders: { cookie: `uc_session=${t}` }, reconnection: false });
+    so.data = { token: t, states: 0, lastState: null, lastAt: 0 };
+    so.on('game:state', (st) => { so.data.states++; so.data.lastState = st; so.data.lastAt = performance.now(); });
+    so.on('connect', () => res(so));
+    so.on('connect_error', () => { failed++; res(null); });
+  });
+  await Promise.all(tokens.map(async (t, i) => { sockets[i] = await connect(t); }));
   const live = sockets.filter(Boolean);
   console.log(`\nSalon de quiz : ${N} joueurs, ${QUESTIONS} questions — vrai serveur, vrais sockets`);
   console.log(`  connexions réussies : ${live.length}/${N} en ${Math.round(performance.now() - tConn)} ms`);
@@ -101,6 +104,26 @@ try {
     const shown = live.filter((s) => s.data.lastState?.phase === 'question' && s.data.lastState.index === q).length;
     const ats = live.filter((s) => s.data.lastState?.phase === 'question' && s.data.lastState.index === q).map((s) => s.data.lastAt);
     pushLag.push(Math.max(...ats) - Math.min(...ats));   // écart entre le premier et le dernier joueur à recevoir la question
+    if (q === 2 && DROP > 0) {
+      // Coupure réseau : une part des joueurs perd la connexion en pleine question, puis revient et rejoint le salon avec le même code
+      const victims = live.map((_, i) => i).filter((i) => i > 0).sort(() => Math.random() - 0.5).slice(0, Math.round(live.length * DROP));
+      for (const i of victims) live[i].close();
+      await sleep(1000 + Math.random() * 2000);
+      const rejoinMs = [];
+      let rejoinRefused = 0, back = 0;
+      for (let k = 0; k < victims.length; k += 50) {
+        await Promise.all(victims.slice(k, k + 50).map(async (i) => {
+          const so = await connect(live[i].data.token);
+          if (!so) { rejoinRefused++; return; }
+          live[i] = so;
+          const { ms, r } = await emit(so, 'game:join', { code }); rejoinMs.push(ms); if (!r.ok) rejoinRefused++; else if (r.state?.phase === 'question' && r.state.index === q) back++;   // l'accusé contient déjà la question en cours
+        }));
+      }
+      await sleep(500);
+      line(`retour après coupure (${victims.length} joueurs)`, rejoinMs);
+      console.log(`  revenus dans la partie en cours : ${back}/${victims.length}, refus : ${rejoinRefused}`);
+      if (back < victims.length || rejoinRefused) wrongCount += victims.length - back;
+    }
     if (shown < live.length) { wrongCount += live.length - shown; console.log(`  question ${q} : affichée à ${shown}/${live.length} joueurs seulement`); }
     await Promise.all(live.map(async (s) => { await sleep(500 + Math.random() * 3500); const { ms, r } = await emit(s, 'game:answer', { code, choice: Math.floor(Math.random() * 2) }); ansMs.push(ms); if (!r.ok && r.error !== 'Réponse déjà donnée') wrongCount++; }));
     const t1 = performance.now();

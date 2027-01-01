@@ -111,6 +111,7 @@ export function useZoom(on: boolean, resetKey: string, onTap: () => void) {
     const wheel = (e: WheelEvent) => { e.preventDefault(); setZ((o) => around(o, o.s * Math.exp(-e.deltaY / 400), e.clientX, e.clientY)); };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- l'écouteur ne se rattache que quand le zoom s'active ; around() est recréée à chaque rendu
   }, [on]);
   const up = (e: React.PointerEvent) => {
     if (!pts.current.delete(e.pointerId) || pts.current.size || e.type === 'pointercancel') return;

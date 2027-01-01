@@ -10,6 +10,8 @@ import { initRealtime, closeRealtime } from './realtime.ts';
 import { startScheduler, stopScheduler, tick } from './scheduler.ts';
 import { mailProvider } from './lib/mailer.ts';
 import { assertSecretsConfigured, assertSafeEnvironment } from './lib/security.ts';
+import { createBackup } from './lib/backup.ts';
+import { purgeDemoAccounts } from './lib/purgeDemo.ts';
 
 assertSecretsConfigured();
 assertSafeEnvironment();
@@ -49,8 +51,24 @@ if (!get("SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.
   console.warn('[⚠] Aucun Super Administrateur. Exécute : npm run bootstrap:superadmin -w server');
 }
 
+let purged = false;
+if (config.purgeDemoOnBoot) {
+  // Suppression demandée par l'administrateur (PURGE_DEMO_ON_BOOT=true) : sauvegarde d'abord, comptes réels jamais touchés.
+  const plan = purgeDemoAccounts(false);
+  if (!plan.demoAccounts) console.log('[démo] aucun compte de démonstration à supprimer (retire PURGE_DEMO_ON_BOOT)');
+  else if (!plan.realAccounts) console.error('[démo] suppression refusée : aucun compte réel ne resterait, plus personne ne pourrait se connecter');
+  else {
+    try {
+      createBackup(null);
+      const done = purgeDemoAccounts(true);
+      purged = true;
+      console.log(`[démo] ${done.demoAccounts} compte(s) de démonstration supprimé(s), ${done.realAccounts} compte(s) réel(s) conservé(s). Retire PURGE_DEMO_ON_BOOT.`);
+    } catch (e: any) { console.error('[démo] suppression annulée, rien n’a été modifié :', e?.message); }
+  }
+}
+
 startCloudSync(getDb);
-if (seeded) await snapshotDb(true);
+if (seeded || purged) await snapshotDb(true);
 if (cloudEnabled()) console.log(`[cloud] copie de la base toutes les ${config.cloud.syncSeconds} s si elle change, et à l'arrêt`);
 
 const app = createApp();

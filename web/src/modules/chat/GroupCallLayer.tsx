@@ -40,6 +40,7 @@ export function GroupCallLayer() {
   const zoom = useZoom(!!shown && !g.minimized, `${shown?.id}-${turn}-${g.minimized}`, () => setClean((v) => !v));
   const bare = clean && !!shown && !g.minimized;
   const shareText = g.share === 'image' ? `Tu présentes${g.shareCount > 1 ? ` (page ${g.shareIndex + 1} sur ${g.shareCount})` : ''}` : g.share ? 'Tu partages ton écran' : shown ? `${shown.name} ${shown.share === 'image' ? 'présente un document' : 'partage son écran'}` : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- remise à zéro quand l'identité du partage change ; `shown` est recalculé à chaque rendu
   useEffect(() => { if (!shown) { setTurn(0); setClean(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); } }, [shown?.id]);
   const cap = useCaptions();
   useEffect(() => { pauseCaptionsForMute(g.muted); }, [g.muted]);

@@ -103,6 +103,7 @@ export function GroupDetail() {
           {COLUMNS.map(([key, label]) => {
             const col = allTasks.filter((t) => t.status === key);
             return (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- le glisser-déposer est un raccourci souris ; l'équivalent clavier existe : la liste « Déplacer » de chaque carte
               <div key={key} className="kanban-col" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const tid = Number(e.dataTransfer.getData('text/task')); const t = allTasks.find((x) => x.id === tid); if (t && t.status !== key) move.mutate({ id: tid, status: key }); }}>
                 <div className="row spread kanban-head"><strong>{label}</strong><span className="badge">{col.length}</span></div>
                 <div className="stack" style={{ ['--gap' as any]: '8px', minHeight: 60 }}>
