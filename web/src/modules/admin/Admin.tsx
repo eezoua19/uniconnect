@@ -176,6 +176,69 @@ function Moderation() {
   return <div className="stack">{q.data.map((r: any) => <div key={r.id} className="card row" style={{ alignItems: 'flex-start' }}><div className="grow"><div className="row wrap" style={{ ['--gap' as any]: '6px' }}><Badge kind="warning">{{ lost_item: 'Objet perdu', message: 'Message', map_building: 'Lieu', club_post: 'Publication de club' }[r.entity as string] ?? r.entity}</Badge><span className="small faint">signalé par {r.reporter_name} · {relative(r.created_at)}</span></div><p style={{ marginTop: 6 }}>{r.reason}</p>{linkOf(r) && <Link className="small" to={linkOf(r)}>Voir le contenu</Link>}</div><div className="row"><Button size="sm" variant="primary" onClick={() => act.mutate({ id: r.id, action: 'resolve' })}>Traité</Button><Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'dismiss' })}>Rejeter</Button></div></div>)}</div>;
 }
 
+const AUDIENCE_LABEL: Record<string, string> = { all: 'Tous', students: 'Étudiants', teachers: 'Enseignants', staff: 'Personnel', me: 'Essai' };
+
+/** Historique des envois en masse : combien de messages le service d'envoi a réellement acceptés, avec sa référence pour chacun. */
+function BroadcastHistory() {
+  const [open, setOpen] = useState<number | null>(null);
+  const q = useQuery({
+    queryKey: ['mail-broadcasts'], queryFn: () => api.get('/admin/mail-broadcasts'),
+    refetchInterval: (query) => ((query.state.data as any)?.broadcasts ?? []).some((b: any) => b.queued > 0) ? 4000 : false,
+  });
+  const list: any[] = q.data?.broadcasts ?? [];
+  const state = (b: any) => b.queued > 0 ? { kind: 'warning' as const, text: 'En cours d’envoi' }
+    : b.failed > 0 ? { kind: 'danger' as const, text: `${b.failed} échec${b.failed > 1 ? 's' : ''}` }
+    : b.sent >= b.recipients ? { kind: 'success' as const, text: 'Tout est parti' }
+    : b.dev > 0 ? { kind: 'warning' as const, text: 'Non envoyé (aucun service)' } : { kind: 'warning' as const, text: 'Incomplet' };
+  return (
+    <div className="card stack">
+      <div><strong>Historique des envois</strong><div className="small muted">« Envoyé » veut dire que le service d’envoi{q.data?.provider === 'brevo' ? ' (Brevo)' : ''} a accepté le message et t’a donné une référence. La boîte du destinataire peut encore le classer en spam.</div></div>
+      {q.isLoading ? <ListSkeleton /> : !list.length ? <Empty title="Aucun envoi pour l’instant" /> : (
+        <div className="table-wrap"><table className="table"><thead><tr><th>Date</th><th>Objet</th><th>Groupe</th><th>Envoyés</th><th>Statut</th><th><span className="sr-only">Détails</span></th></tr></thead><tbody>
+          {list.map((b) => { const st = state(b); return (
+            <tr key={b.id}><td className="small">{fmtDateTime(b.created_at)}</td><td>{b.subject}</td><td>{AUDIENCE_LABEL[b.audience] ?? b.audience}</td>
+              <td><progress value={b.sent} max={b.recipients} aria-label={`${b.sent} envoyés sur ${b.recipients}`} style={{ width: 80, verticalAlign: 'middle' }} /> <span className="small">{b.sent} / {b.recipients}</span></td>
+              <td><Badge kind={st.kind}>{st.text}</Badge>{b.last_error && b.failed > 0 && <div className="small muted">{b.last_error}</div>}</td>
+              <td><Button size="sm" onClick={() => setOpen(b.id)}>Détails</Button></td></tr>
+          ); })}
+        </tbody></table></div>
+      )}
+      {open !== null && <BroadcastDetails id={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function BroadcastDetails({ id, onClose }: { id: number; onClose: () => void }) {
+  const toast = useToast(); const qc = useQueryClient(); const sensitive = useSensitive();
+  const q = useQuery({ queryKey: ['mail-broadcast', id], queryFn: () => api.get(`/admin/mail-broadcasts/${id}/messages`), refetchInterval: 4000 });
+  const msgs: any[] = q.data?.messages ?? [];
+  const failed = msgs.filter((m) => m.status === 'failed').length;
+  async function retry() {
+    try { await sensitive.run(() => api.post(`/admin/mail-broadcasts/${id}/retry`, {}), (r) => { toast(`${r.requeued} message${r.requeued > 1 ? 's' : ''} remis en file`, 'success'); qc.invalidateQueries({ queryKey: ['mail-broadcast', id] }); qc.invalidateQueries({ queryKey: ['mail-broadcasts'] }); }); }
+    catch (e) { toast(errMsg(e), 'error'); }
+  }
+  const label = (s: string) => ({ sent: 'Envoyé', queued: 'En attente', failed: 'Échec', dev: 'Non envoyé' }[s] ?? s);
+  return (
+    <Modal title={q.data ? `Envoi : ${q.data.broadcast.subject}` : 'Détails de l’envoi'} onClose={onClose} footer={<>{failed > 0 && <Button variant="primary" onClick={retry}>Renvoyer les {failed} échec{failed > 1 ? 's' : ''}</Button>}<Button variant="ghost" onClick={onClose}>Fermer</Button></>}>
+      {q.isLoading ? <ListSkeleton /> : (
+        <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, ['--gap' as any]: '0px' }}>
+          {msgs.map((m) => (
+            <li key={m.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border, #e5e7eb)' }}>
+              <div className="row wrap" style={{ justifyContent: 'space-between', ['--gap' as any]: '8px' }}>
+                <span style={{ overflowWrap: 'anywhere' }}>{m.to_email}</span>
+                <Badge kind={m.status === 'sent' ? 'success' : m.status === 'failed' ? 'danger' : 'warning'}>{label(m.status)}</Badge>
+              </div>
+              <div className="small faint" style={{ overflowWrap: 'anywhere' }}>{m.provider_id ? `Réf. du service : ${m.provider_id}` : 'Pas de référence du service'}</div>
+              <div className="small muted">{m.sent_at ? `Envoyé le ${fmtDateTime(m.sent_at)}` : 'Pas encore envoyé'}{m.last_error ? ` · ${m.last_error}` : ''}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sensitive.modal}
+    </Modal>
+  );
+}
+
 function Broadcast() {
   const toast = useToast(); const qc = useQueryClient(); const sensitive = useSensitive();
   const [audience, setAudience] = useState('all'); const [subject, setSubject] = useState(''); const [body, setBody] = useState('');
@@ -188,8 +251,8 @@ function Broadcast() {
     setBusy(true);
     try {
       await sensitive.run(() => api.post('/admin/mail-broadcast', { audience, subject, body, expected: count }), (r) => {
-        toast(r.sentNow ? `${r.queued} e-mail${r.queued > 1 ? 's' : ''} en cours d’envoi` : `${r.queued} e-mail${r.queued > 1 ? 's' : ''} conservé${r.queued > 1 ? 's' : ''} (aucun envoi configuré)`, 'success');
-        setConfirm(false); setSubject(''); setBody(''); qc.invalidateQueries({ queryKey: ['mail-outbox'] });
+        toast(r.sentNow ? `${r.queued} e-mail${r.queued > 1 ? 's' : ''} remis au service d’envoi : suis l’avancement dans l’historique` : `${r.queued} e-mail${r.queued > 1 ? 's' : ''} conservé${r.queued > 1 ? 's' : ''} (aucun envoi configuré)`, 'success');
+        setConfirm(false); setSubject(''); setBody(''); qc.invalidateQueries({ queryKey: ['mail-outbox'] }); qc.invalidateQueries({ queryKey: ['mail-broadcasts'] });
       });
     } catch (e) { toast(errMsg(e), 'error'); setConfirm(false); q.refetch(); } finally { setBusy(false); }
   }
@@ -208,6 +271,7 @@ function Broadcast() {
           <div className="stack"><p>Tu vas envoyer « <strong>{subject}</strong> » à <strong>{count}</strong> adresse{count > 1 ? 's' : ''} ({label}). Un e-mail parti ne peut pas être rappelé.</p></div>
         </Modal>
       )}
+      <BroadcastHistory />
       {sensitive.modal}
     </div>
   );

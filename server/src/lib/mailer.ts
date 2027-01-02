@@ -30,7 +30,7 @@ export function parseFrom(from: string): { name?: string; email: string } {
   return { email: from.trim() };
 }
 
-async function sendWithBrevo(to: string, subject: string, text: string) {
+async function sendWithBrevo(to: string, subject: string, text: string): Promise<string | null> {
   const r = await fetch(config.brevo.baseUrl + '/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': config.brevo.apiKey, 'content-type': 'application/json', accept: 'application/json' },
@@ -42,6 +42,8 @@ async function sendWithBrevo(to: string, subject: string, text: string) {
     try { const j: any = await r.json(); detail = j?.message ?? j?.code ?? ''; } catch { /* corps vide ou non JSON */ }
     throw new Error(`Brevo ${r.status}${detail ? ' : ' + detail : ''}`);
   }
+  // Brevo répond { messageId } quand il accepte le message : c'est la référence qui prouve l'envoi
+  try { const j: any = await r.json(); return j?.messageId ? String(j.messageId).slice(0, 200) : null; } catch { return null; }
 }
 
 function getTransport(): Transporter | null {
@@ -63,9 +65,10 @@ export async function flushMail(limit = 20) {
     let sent = 0, failed = 0;
     for (const m of rows) {
       try {
-        if (useBrevo) await sendWithBrevo(m.to_email, m.subject, m.body);
-        else await t!.sendMail({ from: fromHeader(), to: m.to_email, subject: m.subject, text: m.body });
-        run("UPDATE mail_outbox SET status = 'sent', sent_at = ?, attempts = attempts + 1, last_error = NULL WHERE id = ?", now(), m.id);
+        let providerId: string | null = null;
+        if (useBrevo) providerId = await sendWithBrevo(m.to_email, m.subject, m.body);
+        else { const info: any = await t!.sendMail({ from: fromHeader(), to: m.to_email, subject: m.subject, text: m.body }); providerId = info?.messageId ? String(info.messageId).slice(0, 200) : null; }
+        run("UPDATE mail_outbox SET status = 'sent', sent_at = ?, attempts = attempts + 1, last_error = NULL, provider_id = ? WHERE id = ?", now(), providerId, m.id);
         if (!useBrevo && config.smtp.url === 'json') sentLog.push({ to: m.to_email, subject: m.subject });
         sent++;
       } catch (e: any) {
@@ -90,7 +93,7 @@ export function flushMailSoon() {
 export function flushMailAll() {
   if (config.env === 'test' || !mailEnabled()) return;
   setImmediate(async () => {
-    try { for (let i = 0; i < 200; i++) { const r = await flushMail(50); if (r.sent + r.failed === 0) break; } }
+    try { for (let i = 0; i < 400; i++) { if (running) { await new Promise((ok) => setTimeout(ok, 1000)); continue; } const r = await flushMail(50); if (r.sent + r.failed === 0) break; } }
     catch (e: any) { console.error('[mail]', e?.message); }
   });
 }

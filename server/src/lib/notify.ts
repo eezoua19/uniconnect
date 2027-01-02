@@ -144,10 +144,11 @@ export function sendDigests(nowMs = Date.now()) {
   return mails;
 }
 
-export function queueMail(to: string, subject: string, body: string) {
+export function queueMail(to: string, subject: string, body: string, broadcastId: number | null = null): number {
   // Sans transport SMTP configuré, le message est conservé avec le statut « dev » (visible par les administrateurs)
-  run('INSERT INTO mail_outbox(to_email, subject, body, status) VALUES (?,?,?,?)', to, subject, body, mailEnabled() ? 'queued' : 'dev');
+  const { id } = run('INSERT INTO mail_outbox(to_email, subject, body, status, broadcast_id) VALUES (?,?,?,?,?)', to, subject, body, mailEnabled() ? 'queued' : 'dev', broadcastId);
   if (!config.isProd && !mailEnabled() && process.env.NODE_ENV !== 'test') console.log(`[mail:dev] → ${to} : ${subject}`);
+  return id;
 }
 
 /** Utilisateurs ayant une permission donnée (ex. responsables à prévenir). */

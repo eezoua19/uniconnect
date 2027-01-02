@@ -286,9 +286,47 @@ router.post('/mail-broadcast', requirePerm('mail.broadcast'), requireRecentReaut
   const sender = get<any>('SELECT first_name, last_name FROM users WHERE id = ?', req.user!.id);
   const body = `${b.body}\n\n—\nMessage de l’administration UniConnect (${sender.first_name} ${sender.last_name}).\n${config.publicUrl}`;
   const subject = b.audience === 'me' ? `[Essai] ${b.subject}` : b.subject;
-  tx(() => { for (const email of to) queueMail(email, subject, body); });
+  const broadcastId = tx(() => {
+    const bid = run('INSERT INTO mail_broadcasts(sender_id, audience, subject, recipients) VALUES (?,?,?,?)', req.user!.id, b.audience, subject, to.length).id;
+    for (const email of to) queueMail(email, subject, body, bid);
+    return bid;
+  });
   audit(req, 'admin.mail_broadcast', 'mail', null, { audience: b.audience, recipients: to.length, subject: b.subject }, 'warning');
   flushMailAll();
-  res.status(201).json({ queued: to.length, sentNow: mailEnabled(), provider: mailProvider() });
+  res.status(201).json({ id: broadcastId, queued: to.length, sentNow: mailEnabled(), provider: mailProvider() });
+});
+
+// Journal des envois en masse : preuve, message par message, que le service d'envoi les a acceptés
+router.get('/mail-broadcasts', requirePerm('mail.broadcast'), (_req, res) => {
+  const rows = all<any>(
+    `SELECT b.id, b.audience, b.subject, b.recipients, b.created_at, u.first_name || ' ' || u.last_name AS sender,
+       (SELECT COUNT(*) FROM mail_outbox m WHERE m.broadcast_id = b.id AND m.status = 'sent') AS sent,
+       (SELECT COUNT(*) FROM mail_outbox m WHERE m.broadcast_id = b.id AND m.status = 'queued') AS queued,
+       (SELECT COUNT(*) FROM mail_outbox m WHERE m.broadcast_id = b.id AND m.status = 'failed') AS failed,
+       (SELECT COUNT(*) FROM mail_outbox m WHERE m.broadcast_id = b.id AND m.status = 'dev') AS dev,
+       (SELECT m.last_error FROM mail_outbox m WHERE m.broadcast_id = b.id AND m.last_error IS NOT NULL ORDER BY m.id DESC LIMIT 1) AS last_error
+     FROM mail_broadcasts b LEFT JOIN users u ON u.id = b.sender_id ORDER BY b.id DESC LIMIT 30`);
+  res.json({ broadcasts: rows, provider: mailProvider(), configured: mailEnabled() });
+});
+
+router.get('/mail-broadcasts/:id/messages', requirePerm('mail.broadcast'), (req, res) => {
+  const id = Number(req.params.id);
+  const b = get<any>('SELECT id, subject, created_at, recipients FROM mail_broadcasts WHERE id = ?', id);
+  if (!b) throw notFound('Envoi');
+  const status = String(req.query.status ?? '');
+  const messages = all<any>(
+    `SELECT id, to_email, status, sent_at, attempts, last_error, provider_id FROM mail_outbox
+     WHERE broadcast_id = ? AND (? = '' OR status = ?) ORDER BY id LIMIT 500`, id, status, status);
+  res.json({ broadcast: b, messages });
+});
+
+// Remet en file les messages échoués (limite journalière du service, panne passagère) pour les renvoyer
+router.post('/mail-broadcasts/:id/retry', requirePerm('mail.broadcast'), requireRecentReauth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!get('SELECT 1 FROM mail_broadcasts WHERE id = ?', id)) throw notFound('Envoi');
+  const n = run("UPDATE mail_outbox SET status = 'queued', attempts = 0, last_error = NULL WHERE broadcast_id = ? AND status = 'failed'", id).changes;
+  audit(req, 'admin.mail_broadcast_retry', 'mail', id, { requeued: n }, 'warning');
+  if (n) flushMailAll();
+  res.json({ requeued: n });
 });
 
