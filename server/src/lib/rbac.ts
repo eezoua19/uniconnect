@@ -66,6 +66,7 @@ export const PERMISSIONS: { code: string; module: string; description: string; s
   { code: 'market.manage', module: 'Marketplace', description: 'Activer les comptes vendeurs et retirer des annonces', sensitive: true },
   { code: 'games.play', module: 'UniJeux', description: 'Jouer seul ou avec des camarades aux jeux éducatifs' },
   { code: 'games.author', module: 'UniJeux', description: 'Créer et retirer des contenus de jeux (questions, termes, énigmes)' },
+  { code: 'mail.broadcast', module: 'Administration', description: 'Envoyer un e-mail à tous les utilisateurs ou à un groupe', sensitive: true },
   { code: 'clubs.moderate', module: 'UniCommunauté', description: 'Modérer les clubs et les annonces d’entraide' },
 ];
 
@@ -78,6 +79,6 @@ export const ROLE_DEFAULTS: Record<RoleCode, string[]> = {
   secretary: [...COMMON, 'planning.manage'],
   communication: [...COMMON, 'campus.publish', 'campus.official', 'events.organize', 'stats.read'],
   officer: [...COMMON, 'learn.read', 'campus.publish', 'academic.manage', 'support.handle', 'events.organize', 'opportunities.approve', 'stats.read', 'results.publish', 'admissions.manage', 'games.author'],
-  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'admissions.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate', 'market.manage', 'games.author'],
+  admin: [...COMMON, 'learn.read', 'learn.manage', 'users.read', 'users.manage', 'admissions.manage', 'moderation.handle', 'lost.moderate', 'campus.publish', 'events.organize', 'planning.manage', 'map.manage', 'id.manage', 'opportunities.approve', 'support.handle', 'support.supervise', 'stats.read', 'automation.manage', 'clubs.moderate', 'market.manage', 'games.author', 'mail.broadcast'],
   superadmin: PERMISSIONS.map((p) => p.code),
 };

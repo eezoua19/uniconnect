@@ -387,6 +387,8 @@
 | POST | `/api/admin/moderation/:id` | perm: `moderation.handle` |  |
 | GET | `/api/admin/stats` | perm: `stats.read`, `stats.global` |  |
 | GET | `/api/admin/mail-outbox` | perm: `settings.manage` |  |
+| GET | `/api/admin/mail-audience` | perm: `mail.broadcast` |  |
+| POST | `/api/admin/mail-broadcast` | perm: `mail.broadcast` | Réauth |
 
 ## Super administration
 
@@ -536,4 +538,4 @@
 | POST | `/api/site/audience` | public |  |
 
 ---
-**344 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.
+**346 routes** dans les modules — dont 18 publiques (référentiels d'inscription, inscription, connexion, mot de passe oublié, réinitialisation, vérification de carte étudiante). S'y ajoute `GET /api/health` (sonde de disponibilité, sans donnée). Limite globale : 300 requêtes / minute / IP sur `/api`.

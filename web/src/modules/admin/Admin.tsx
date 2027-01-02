@@ -40,12 +40,12 @@ export function useSensitive() {
 
 export function AdminHome() {
   const { can } = useAuth();
-  const [tab, setTab] = useState<'overview' | 'copilot' | 'users' | 'moderation' | 'mail'>('overview');
+  const [tab, setTab] = useState<'overview' | 'copilot' | 'users' | 'moderation' | 'mail' | 'broadcast'>('overview');
   return (
     <div className="stack" style={{ ['--gap' as any]: '20px' }}>
       <PageHead eyebrow="Administration" title="Administration de la plateforme" />
-      <Tabs value={tab} onChange={setTab} items={[{ id: 'overview', label: 'Vue d’ensemble' }, { id: 'copilot', label: 'Copilote' }, { id: 'users', label: 'Utilisateurs' }, ...(can('moderation.handle') ? [{ id: 'moderation' as const, label: 'Modération' }] : []), ...(can('settings.manage') ? [{ id: 'mail' as const, label: 'E-mails (file locale)' }] : [])]} />
-      {tab === 'overview' && <Overview />}{tab === 'copilot' && <CopilotPanel />}{tab === 'users' && <Users />}{tab === 'moderation' && <Moderation />}{tab === 'mail' && <Mail />}
+      <Tabs value={tab} onChange={setTab} items={[{ id: 'overview', label: 'Vue d’ensemble' }, { id: 'copilot', label: 'Copilote' }, { id: 'users', label: 'Utilisateurs' }, ...(can('moderation.handle') ? [{ id: 'moderation' as const, label: 'Modération' }] : []), ...(can('mail.broadcast') ? [{ id: 'broadcast' as const, label: 'Envoyer un e-mail' }] : []), ...(can('settings.manage') ? [{ id: 'mail' as const, label: 'E-mails (file locale)' }] : [])]} />
+      {tab === 'overview' && <Overview />}{tab === 'copilot' && <CopilotPanel />}{tab === 'users' && <Users />}{tab === 'moderation' && <Moderation />}{tab === 'broadcast' && <Broadcast />}{tab === 'mail' && <Mail />}
     </div>
   );
 }
@@ -174,6 +174,43 @@ function Moderation() {
   if (q.error) return <ErrorBox error={q.error} />;
   if (!q.data.length) return <Empty title="Aucun signalement en attente" icon={<I.check size={36} />}>La file de modération est vide.</Empty>;
   return <div className="stack">{q.data.map((r: any) => <div key={r.id} className="card row" style={{ alignItems: 'flex-start' }}><div className="grow"><div className="row wrap" style={{ ['--gap' as any]: '6px' }}><Badge kind="warning">{{ lost_item: 'Objet perdu', message: 'Message', map_building: 'Lieu', club_post: 'Publication de club' }[r.entity as string] ?? r.entity}</Badge><span className="small faint">signalé par {r.reporter_name} · {relative(r.created_at)}</span></div><p style={{ marginTop: 6 }}>{r.reason}</p>{linkOf(r) && <Link className="small" to={linkOf(r)}>Voir le contenu</Link>}</div><div className="row"><Button size="sm" variant="primary" onClick={() => act.mutate({ id: r.id, action: 'resolve' })}>Traité</Button><Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'dismiss' })}>Rejeter</Button></div></div>)}</div>;
+}
+
+function Broadcast() {
+  const toast = useToast(); const qc = useQueryClient(); const sensitive = useSensitive();
+  const [audience, setAudience] = useState('all'); const [subject, setSubject] = useState(''); const [body, setBody] = useState('');
+  const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const q = useQuery({ queryKey: ['mail-audience', audience], queryFn: () => api.get(`/admin/mail-audience?audience=${audience}`) });
+  const count: number = q.data?.count ?? 0;
+  const label = (q.data?.audiences ?? []).find((a: any) => a.id === audience)?.label ?? '';
+  const ready = subject.trim().length >= 3 && body.trim().length >= 5 && count > 0;
+  async function send() {
+    setBusy(true);
+    try {
+      await sensitive.run(() => api.post('/admin/mail-broadcast', { audience, subject, body, expected: count }), (r) => {
+        toast(r.sentNow ? `${r.queued} e-mail${r.queued > 1 ? 's' : ''} en cours d’envoi` : `${r.queued} e-mail${r.queued > 1 ? 's' : ''} conservé${r.queued > 1 ? 's' : ''} (aucun envoi configuré)`, 'success');
+        setConfirm(false); setSubject(''); setBody(''); qc.invalidateQueries({ queryKey: ['mail-outbox'] });
+      });
+    } catch (e) { toast(errMsg(e), 'error'); setConfirm(false); q.refetch(); } finally { setBusy(false); }
+  }
+  return (
+    <div className="stack">
+      {q.data && !q.data.configured && <div className="alert warning">Aucun service d’envoi n’est configuré (<code>BREVO_API_KEY</code> ou <code>SMTP_URL</code>) : les messages seront seulement conservés dans la file, sans partir.</div>}
+      {q.data?.provider === 'brevo' && <div className="alert info">Le plan gratuit de Brevo est limité à 300 e-mails par jour : au-delà, les envois sont retardés puis réessayés.</div>}
+      <div className="card stack">
+        <Field label="Destinataires" hint={q.isLoading ? 'Calcul…' : `${count} adresse${count > 1 ? 's' : ''} (comptes actifs)`}>{(id) => <select id={id} className="select" value={audience} onChange={(e) => setAudience(e.target.value)}>{(q.data?.audiences ?? [{ id: 'all', label: 'Tous les comptes actifs' }]).map((a: any) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>}</Field>
+        <TextField label="Objet" maxLength={150} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <Field label="Message" hint="Texte simple. Une signature de l’administration est ajoutée automatiquement.">{(id) => <textarea id={id} className="textarea" rows={9} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
+        <div className="row"><Button variant="primary" disabled={!ready} onClick={() => setConfirm(true)}>{audience === 'me' ? 'M’envoyer un essai' : 'Envoyer…'}</Button></div>
+      </div>
+      {confirm && (
+        <Modal title="Confirmer l’envoi" onClose={() => setConfirm(false)} footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Annuler</Button><Button variant="primary" loading={busy} onClick={send}>Envoyer à {count}</Button></>}>
+          <div className="stack"><p>Tu vas envoyer « <strong>{subject}</strong> » à <strong>{count}</strong> adresse{count > 1 ? 's' : ''} ({label}). Un e-mail parti ne peut pas être rappelé.</p></div>
+        </Modal>
+      )}
+      {sensitive.modal}
+    </div>
+  );
 }
 
 function Mail() {

@@ -85,3 +85,12 @@ export function flushMailSoon() {
   if (config.env === 'test' || !mailEnabled()) return;
   setImmediate(() => { flushMail().catch((e) => console.error('[mail]', e?.message)); });
 }
+
+/** Vide toute la file (envoi en masse) : lots successifs jusqu'à ce qu'il n'y ait plus rien à expédier. */
+export function flushMailAll() {
+  if (config.env === 'test' || !mailEnabled()) return;
+  setImmediate(async () => {
+    try { for (let i = 0; i < 200; i++) { const r = await flushMail(50); if (r.sent + r.failed === 0) break; } }
+    catch (e: any) { console.error('[mail]', e?.message); }
+  });
+}

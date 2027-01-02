@@ -7,7 +7,8 @@ import { parse, notFound, forbidden, badRequest, conflict, text, optText, optId,
 import { audit } from '../lib/audit.ts';
 import { publish } from '../lib/bus.ts';
 import { hashPassword, passwordIssues } from '../lib/security.ts';
-import { notify } from '../lib/notify.ts';
+import { notify, queueMail } from '../lib/notify.ts';
+import { flushMailAll, mailEnabled, mailProvider } from '../lib/mailer.ts';
 import { diskStatus } from '../lib/diskwatch.ts';
 import { parseCsv, norm } from '../lib/csv.ts';
 
@@ -239,3 +240,55 @@ router.get('/stats', requirePerm('stats.read', 'stats.global'), (req, res) => {
 router.get('/mail-outbox', requirePerm('settings.manage'), (_req, res) => {
   res.json(all('SELECT id, to_email, subject, status, created_at, attempts, last_error FROM mail_outbox ORDER BY id DESC LIMIT 50'));
 });
+
+// ── Envoi d'un e-mail à tous les utilisateurs (ou à un groupe), sans quitter l'application ──
+const AUDIENCES = { all: 'Tous les comptes actifs', students: 'Étudiants', teachers: 'Enseignants', staff: 'Personnel administratif', me: 'Moi seulement (essai)' } as const;
+type Audience = keyof typeof AUDIENCES;
+const STAFF_ROLES = ['secretary', 'communication', 'officer', 'admin', 'superadmin'];
+
+function audienceEmails(audience: Audience, selfId: number): string[] {
+  const active = "u.status = 'active' AND u.email LIKE '%@%'";
+  const byRoles = (codes: string[]) => all<{ email: string }>(
+    `SELECT DISTINCT u.email FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+     WHERE ${active} AND r.code IN (${codes.map(() => '?').join(',')})`, ...codes).map((r) => r.email);
+  let list: string[];
+  if (audience === 'me') list = all<{ email: string }>(`SELECT u.email FROM users u WHERE u.id = ? AND ${active}`, selfId).map((r) => r.email);
+  else if (audience === 'students') list = byRoles(['student']);
+  else if (audience === 'teachers') list = byRoles(['teacher']);
+  else if (audience === 'staff') list = byRoles(STAFF_ROLES);
+  else list = all<{ email: string }>(`SELECT u.email FROM users u WHERE ${active}`).map((r) => r.email);
+  return [...new Set(list.map((e) => e.toLowerCase()))];
+}
+
+router.get('/mail-audience', requirePerm('mail.broadcast'), (req, res) => {
+  const a = String(req.query.audience ?? 'all') as Audience;
+  if (!(a in AUDIENCES)) throw badRequest('Groupe inconnu');
+  res.json({
+    audience: a, count: audienceEmails(a, req.user!.id).length,
+    audiences: Object.entries(AUDIENCES).map(([id, label]) => ({ id, label })),
+    provider: mailProvider(), configured: mailEnabled(),
+  });
+});
+
+const broadcastSchema = z.object({
+  audience: z.enum(['all', 'students', 'teachers', 'staff', 'me']),
+  subject: z.string().trim().min(3).max(150).regex(/^[^\r\n]+$/, 'L’objet doit tenir sur une seule ligne'),
+  body: z.string().trim().min(5).max(10_000),
+  expected: z.number().int().min(0).optional(),
+});
+
+router.post('/mail-broadcast', requirePerm('mail.broadcast'), requireRecentReauth, (req, res) => {
+  const b = parse(broadcastSchema, req.body);
+  const to = audienceEmails(b.audience, req.user!.id);
+  if (!to.length) throw badRequest('Aucun destinataire pour ce groupe');
+  // Garde-fou : l'écran a montré un nombre de destinataires ; s'il a changé depuis, on redemande confirmation
+  if (b.expected !== undefined && b.expected !== to.length) throw conflict(`Le nombre de destinataires a changé (${to.length} au lieu de ${b.expected}). Vérifie puis renvoie.`);
+  const sender = get<any>('SELECT first_name, last_name FROM users WHERE id = ?', req.user!.id);
+  const body = `${b.body}\n\n—\nMessage de l’administration UniConnect (${sender.first_name} ${sender.last_name}).\n${config.publicUrl}`;
+  const subject = b.audience === 'me' ? `[Essai] ${b.subject}` : b.subject;
+  tx(() => { for (const email of to) queueMail(email, subject, body); });
+  audit(req, 'admin.mail_broadcast', 'mail', null, { audience: b.audience, recipients: to.length, subject: b.subject }, 'warning');
+  flushMailAll();
+  res.status(201).json({ queued: to.length, sentNow: mailEnabled(), provider: mailProvider() });
+});
+
