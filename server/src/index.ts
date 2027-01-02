@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openDb, migrate, get, getDb, closeDb } from './db.ts';
+import { syncNewPermissions } from './cli/seed-helpers.ts';
 import { restoreDbFromCloud, startCloudSync, snapshotDb, flushCloud, cloudEnabled } from './lib/cloud.ts';
 import { initRealtime, closeRealtime } from './realtime.ts';
 import { startScheduler, stopScheduler, tick } from './scheduler.ts';
@@ -46,6 +47,8 @@ function seedDemo(password: string) {
 openDb();
 const applied = migrate();
 if (applied.length) console.log(`[db] migrations appliquées : ${applied.join(', ')}`);
+const newPerms = get('SELECT 1 FROM roles LIMIT 1') ? syncNewPermissions() : [];
+if (newPerms.length) console.log(`[droits] nouveaux droits ajoutés : ${newPerms.join(', ')}`);
 
 if (!get("SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'superadmin'")) {
   console.warn('[⚠] Aucun Super Administrateur. Exécute : npm run bootstrap:superadmin -w server');

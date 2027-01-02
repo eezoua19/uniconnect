@@ -18,3 +18,24 @@ export function syncRbac() {
     }
   });
 }
+
+/**
+ * Au démarrage : ajoute les droits NOUVEAUX du catalogue (et les donne aux rôles qui les ont par défaut), sans rien retirer ni rétablir.
+ * Un droit ajouté dans une mise à jour devient ainsi utilisable en ligne, alors que les réglages de rôles faits par le
+ * super-administrateur dans l'interface sont conservés (contrairement à syncRbac, réservé à l'installation).
+ */
+export function syncNewPermissions(): string[] {
+  const added: string[] = [];
+  tx(() => {
+    for (const p of PERMISSIONS) {
+      if (get('SELECT 1 FROM permissions WHERE code = ?', p.code)) continue;
+      run('INSERT INTO permissions(code, module, description, sensitive) VALUES (?,?,?,?)', p.code, p.module, p.description, p.sensitive ? 1 : 0);
+      for (const [role, perms] of Object.entries(ROLE_DEFAULTS)) {
+        if (!perms.includes(p.code)) continue;
+        run('INSERT OR IGNORE INTO role_permissions(role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = ? AND p.code = ?', role, p.code);
+      }
+      added.push(p.code);
+    }
+  });
+  return added;
+}
