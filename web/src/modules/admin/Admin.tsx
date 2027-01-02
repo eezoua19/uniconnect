@@ -60,6 +60,7 @@ function Overview() {
   return (
     <div className="stack">
       <div className="grid cols-4"><Stat l="Comptes" v={s.users.total} /><Stat l="Actifs (7 j)" v={s.users.active7d} /><Stat l="Demandes ouvertes" v={s.support.open} /><Stat l="Signalements" v={s.moderation.open} warn /></div>
+      {s.disk && <DiskCard d={s.disk} />}
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card"><h4 style={{ marginBottom: 12 }}>Répartition par rôle</h4>{s.users.byRole.map((r: any) => <div key={r.code} className="row spread" style={{ marginBottom: 8 }}><span>{r.name}</span><strong>{r.n}</strong></div>)}</div>
         <div className="card"><h4 style={{ marginBottom: 12 }}>Contenu publié</h4><div className="grid cols-2" style={{ ['--gap' as any]: '12px' }}>{([['Cours', s.content.courses], ['Ressources', s.content.resources], ['Annonces', s.content.announcements], ['Événements', s.content.events]] as const).map(([l, v]) => <div key={l}><div className="eyebrow">{l}</div><strong style={{ fontSize: '1.4rem' }}>{v}</strong></div>)}</div></div>
@@ -70,6 +71,29 @@ function Overview() {
           <div className="grid cols-4"><div><div className="eyebrow">Échecs de connexion (24 h)</div><strong style={{ fontSize: '1.4rem' }}>{s.security.failedLogins24h}</strong></div><div><div className="eyebrow">Comptes verrouillés</div><strong style={{ fontSize: '1.4rem' }}>{s.security.lockedAccounts}</strong></div><div><div className="eyebrow">Sessions admin</div><strong style={{ fontSize: '1.4rem' }}>{s.security.adminSessions}</strong></div><div><div className="eyebrow">Super administrateurs</div><strong style={{ fontSize: '1.4rem' }}>{s.security.superadmins}</strong></div></div>
           <hr /><div className="small muted">{s.backups.last ? <>Dernière sauvegarde : {fmtDateTime(s.backups.last.created_at)} — {s.backups.last.status === 'ok' ? 'réussie' : 'ÉCHEC'}</> : 'Aucune sauvegarde enregistrée.'} · Assistant IA : {s.ai.configured ? s.ai.provider : 'non configuré (recherche documentaire)'}</div></div>)}
       {s.modules && s.modules.length > 0 && <div className="card"><h4 style={{ marginBottom: 12 }}>Usage des modules (30 jours, actions réelles)</h4>{s.modules.map((m: any) => <div key={m.module} className="row spread" style={{ marginBottom: 6 }}><span>{m.module}</span><strong>{m.n}</strong></div>)}</div>}
+    </div>
+  );
+}
+
+const DISK_LEVEL = {
+  ok: { kind: 'success', label: 'Espace suffisant', hint: 'Rien à faire.' },
+  warn: { kind: 'warning', label: 'Espace bas', hint: 'Supprime d’anciens fichiers ou agrandis le disque avant que les envois soient refusés.' },
+  critical: { kind: 'danger', label: 'Disque presque plein', hint: 'Les envois de fichiers sont refusés. Libère de la place ou agrandis le disque maintenant.' },
+  unknown: { kind: undefined, label: 'Espace inconnu', hint: 'Le serveur ne sait pas mesurer l’espace libre sur cet hébergement.' },
+} as const;
+
+/** Espace disque du serveur : alerte avant que les envois de fichiers soient refusés (voir lib/diskwatch côté serveur). */
+function DiskCard({ d }: { d: { freeMb: number | null; warnMb: number; minFreeMb: number; storageMb: number; level: keyof typeof DISK_LEVEL } }) {
+  const lv = DISK_LEVEL[d.level] ?? DISK_LEVEL.unknown;
+  const free = d.freeMb === null ? '—' : d.freeMb >= 1024 ? `${(d.freeMb / 1024).toFixed(1).replace('.', ',')} Go` : `${d.freeMb} Mo`;
+  return (
+    <div className="card" role="group" aria-label="Espace disque du serveur">
+      <div className="card-head"><h4>Espace disque</h4><Badge kind={lv.kind} dot>{lv.label}</Badge></div>
+      <div className="row wrap" style={{ ['--gap' as any]: '24px' }}>
+        <div><div className="eyebrow">Libre sur le serveur</div><strong style={{ fontSize: '1.4rem' }}>{free}</strong></div>
+        <div><div className="eyebrow">Fichiers déposés</div><strong style={{ fontSize: '1.4rem' }}>{d.storageMb >= 1024 ? `${(d.storageMb / 1024).toFixed(1).replace('.', ',')} Go` : `${d.storageMb} Mo`}</strong></div>
+      </div>
+      <div className="small muted" style={{ marginTop: 8 }}>{lv.hint} Alerte sous {d.warnMb >= 1024 ? `${(d.warnMb / 1024).toFixed(1).replace('.', ',')} Go` : `${d.warnMb} Mo`}, envois refusés sous {d.minFreeMb} Mo.</div>
     </div>
   );
 }

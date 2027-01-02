@@ -39,6 +39,14 @@ describe('Disque : alerte aux administrateurs et copie des fichiers', () => {
     assert.equal(r.status, 200);
     assert.ok(r.json.disk && 'freeMb' in r.json.disk && r.json.disk.warnMb >= r.json.disk.minFreeMb * 2);
   });
+  test('l’espace disque est montré aux administrateurs, pas aux autres rôles qui lisent les statistiques', async () => {
+    const adm = await as(w, 'admin', true);
+    assert.ok((await adm.get('/api/admin/stats')).json.disk, 'l’administrateur reçoit l’alerte, il doit voir la carte');
+    const off = await as(w, 'officer');
+    const r = await off.get('/api/admin/stats');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.disk, undefined);
+  });
   test('les fichiers envoyés sont copiés hors du disque, sans recopier ni supprimer', () => {
     fs.mkdirSync(config.storageDir, { recursive: true });
     const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uc-copy-'));

@@ -22,8 +22,10 @@ describe('Suppression des comptes de démonstration', () => {
     db.run("INSERT INTO notifications(user_id, category, title, dedupe_key) VALUES (?, 'learn', 'démo', 'purge-1')", d1);
     db.run("INSERT INTO notifications(user_id, category, title, dedupe_key) VALUES (?, 'learn', 'réel', 'purge-2')", real);
 
+    db.run("INSERT INTO settings(key, value) VALUES ('demo.mode','true') ON CONFLICT(key) DO UPDATE SET value='true'");
     const dry = purgeDemoAccounts(false);
     assert.equal(dry.applied, false);
+    assert.equal(db.get<any>("SELECT value FROM settings WHERE key = 'demo.mode'").value, 'true', 'la simulation ne change pas le réglage');
     assert.equal(dry.demoAccounts, 2);
     assert.equal(db.get<any>("SELECT COUNT(*) AS n FROM users WHERE email LIKE '%@demo.uniconnect.ci'").n, 2, 'la simulation ne supprime rien');
     assert.equal(db.get<any>('SELECT COUNT(*) AS n FROM messages WHERE id = ?', msg).n, 1);
@@ -36,6 +38,7 @@ describe('Suppression des comptes de démonstration', () => {
     assert.equal(db.get<any>('SELECT COUNT(*) AS n FROM conversations WHERE id = ?', conv).n, 0);
     assert.equal(db.get<any>("SELECT COUNT(*) AS n FROM notifications WHERE dedupe_key = 'purge-2'").n, 1, 'la notification du compte réel reste');
     assert.equal(db.all<any>('PRAGMA foreign_key_check').length, 0, 'aucune ligne orpheline');
+    assert.equal(db.get<any>("SELECT value FROM settings WHERE key = 'demo.mode'").value, 'false', 'la pastille « Démo » est retirée');
     assert.equal(purgeDemoAccounts(true).demoAccounts, 0, 'rien à refaire une seconde fois');
   });
   test('le mot de passe public ne peut plus ouvrir de compte après la suppression', async () => {

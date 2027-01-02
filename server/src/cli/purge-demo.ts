@@ -15,6 +15,10 @@ const plan = purgeDemoAccounts(false);
 console.log(`Comptes de démonstration (${DEMO_EMAIL_LIKE}) : ${plan.demoAccounts} — comptes réels conservés : ${plan.realAccounts}`);
 for (const [t, n] of Object.entries(plan.tables).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(6)}  ${t}`);
 for (const [t, n] of Object.entries(plan.detached).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(6)}  ${t} : lien retiré, ligne conservée`);
+if (Object.keys(plan.leftovers).length) {
+  console.log('\nRestera (organisation d’exemple, non liée aux comptes supprimés) : ' + Object.entries(plan.leftovers).map(([t, n]) => `${t} ${n}`).join(', '));
+  console.log('Ces lignes ne sont pas supprimées : des comptes réels (filière, groupe…) peuvent s’y rattacher. À remplacer par la vraie organisation dans l’administration.');
+}
 if (!plan.demoAccounts) { console.log('Rien à supprimer.'); process.exit(0); }
 if (!apply) { console.log('\nSimulation seulement : rien n’a été supprimé. Ajoute --apply pour supprimer.'); process.exit(0); }
 if (!plan.realAccounts && !allowEmpty) {

@@ -218,6 +218,8 @@ router.get('/stats', requirePerm('stats.read', 'stats.global'), (req, res) => {
     moderation: { open: get<any>("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'").n },
     activity14d: all(`SELECT date(at) AS day, COUNT(*) AS n FROM activity_log WHERE at > ? GROUP BY date(at) ORDER BY day`, new Date(Date.now() - 14 * 86400_000).toISOString()),
   };
+  // L'espace disque concerne ceux qui reçoivent l'alerte (administrateurs et super-administrateurs), pas les autres rôles de statistiques
+  if (global || req.user!.roles.includes('admin')) base.disk = diskStatus();
   if (global) {
     base.security = {
       failedLogins24h: get<any>('SELECT COUNT(*) AS n FROM login_history WHERE success = 0 AND created_at > ?', new Date(Date.now() - 86400_000).toISOString()).n,
@@ -226,7 +228,6 @@ router.get('/stats', requirePerm('stats.read', 'stats.global'), (req, res) => {
         WHERE r.code IN ('admin','superadmin') AND s.revoked_at IS NULL AND s.expires_at > ?`, now()).n,
       superadmins: get<any>("SELECT COUNT(*) AS n FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'superadmin'").n,
     };
-    base.disk = diskStatus();
     base.backups = { last: get<any>('SELECT file_name, created_at, status, size FROM backups ORDER BY id DESC LIMIT 1') ?? null, total: get<any>('SELECT COUNT(*) AS n FROM backups').n };
     base.modules = all(`SELECT module, COUNT(*) AS n FROM activity_log WHERE at > ? GROUP BY module ORDER BY n DESC`, new Date(Date.now() - 30 * 86400_000).toISOString());
     base.ai = { configured: config.ai.provider !== 'none', provider: config.ai.provider, conversations: get<any>('SELECT COUNT(*) AS n FROM assistant_conversations').n };

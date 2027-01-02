@@ -7,7 +7,7 @@ import { getDb, all, get, run, tx } from '../db.ts';
 export const DEMO_EMAIL_LIKE = '%@demo.uniconnect.ci';
 
 interface Fk { table: string; from: string; parent: string; to: string; onDelete: string; nullable: boolean }
-export interface PurgeReport { demoAccounts: number; realAccounts: number; tables: Record<string, number>; detached: Record<string, number>; applied: boolean }
+export interface PurgeReport { demoAccounts: number; realAccounts: number; tables: Record<string, number>; detached: Record<string, number>; leftovers: Record<string, number>; applied: boolean }
 
 const chunks = <T>(a: T[], n = 400) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, (i + 1) * n));
 const ph = (n: number) => Array(n).fill('?').join(',');
@@ -62,7 +62,7 @@ export function purgeDemoAccounts(apply: boolean): PurgeReport {
   const report: PurgeReport = {
     demoAccounts: count('SELECT COUNT(*) AS n FROM users WHERE email LIKE ?', DEMO_EMAIL_LIKE),
     realAccounts: count('SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE ?', DEMO_EMAIL_LIKE),
-    tables: {}, detached: {}, applied: false,
+    tables: {}, detached: {}, leftovers: {}, applied: false,
   };
   const ROLLBACK = new Error('dry-run');
   try {
@@ -84,6 +84,12 @@ export function purgeDemoAccounts(apply: boolean): PurgeReport {
       // Traces techniques portant l'adresse e-mail seule (pas de lien vers le compte)
       for (const [table, col] of [['login_history', 'email'], ['mail_outbox', 'to_email']] as const) {
         try { const n = run(`DELETE FROM ${q(table)} WHERE ${q(col)} LIKE ?`, DEMO_EMAIL_LIKE).changes; if (n) report.tables[table] = (report.tables[table] ?? 0) + n; } catch { /* table absente */ }
+      }
+      // La pastille « Démo » du haut de l'application n'a plus lieu d'être : les contenus d'exemple liés aux comptes ont disparu
+      run("INSERT INTO settings(key, value) VALUES ('demo.mode', 'false') ON CONFLICT(key) DO UPDATE SET value = 'false', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
+      // Ce qui reste d'exemple et n'est lié à aucun compte : l'organisation (facultés, filières, salles…), qu'un vrai compte peut utiliser
+      for (const t of ['faculties', 'departments', 'programs', 'class_groups', 'rooms', 'subjects', 'clubs', 'services', 'map_buildings', 'academic_calendar']) {
+        try { const n = count(`SELECT COUNT(*) AS n FROM ${q(t)}`); if (n) report.leftovers[t] = n; } catch { /* table absente */ }
       }
       const orphans = all<any>('PRAGMA foreign_key_check');
       if (orphans.length) throw new Error(`suppression annulée : ${orphans.length} ligne(s) orpheline(s), par exemple dans « ${orphans[0].table} »`);
